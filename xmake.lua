@@ -6,6 +6,14 @@ includes("xmake/dependencies/common.lua")
 set_languages("c++23")
 set_runtimes("MT")
 
+target("occupied-node-cycle-tests")
+    set_kind("binary")
+    set_default(false)
+    add_files("tests/occupied_node_cycle.cc")
+    add_includedirs("mods/src")
+    set_exceptions("cxx")
+target_end()
+
 includes("xmake/rules/stfc_identity.lua")
 
 if is_plat("windows") then
@@ -26,6 +34,17 @@ add_rules("mode.releasedbg")
 includes("xmake/rules/protobuf_sccache.lua")
 includes("xmake/rules/cxx_sccache.lua")
 includes("mods")
+
+target("navigation-binding-tests")
+    set_kind("binary")
+    set_default(false)
+    add_files("tests/navigation_binding.cc")
+    add_includedirs("mods/src")
+    add_packages("libil2cpp", "eastl")
+    set_exceptions("cxx")
+    if is_plat("windows") then
+        add_linkdirs("mods/src/il2cpp")
+    end
 
 target("il2cpp-checked-tests")
     set_kind("binary")

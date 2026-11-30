@@ -1,117 +1,79 @@
-# Experimental occupied mining-node inspection
+# Occupied mining-node inspection
 
-This contribution seeks help completing a native inspection cycle:
+The complete inspection cycle is implemented:
 
-mining-node information -> occupying ship loot -> ship strength -> original mining-node information.
+**Mining-node information -> occupying ship loot -> ship strength -> original mining-node information.**
 
-**The complete cycle has not been demonstrated successfully.** The current PR
-selects the occupying player fleet and requests its native rewards panel. Native
-ActionView handles rewards/strength after selection. Returning to the original
-node is the unresolved step. This is an experimental contribution, not a claim
-of a completed feature.
+The contributor reported the cycle complete and ready for review on November 30,
+2026. This is a user-reported live result; it is separate from the automated build
+and fixture results below.
 
-## Build validation
+## Behavior
 
-The separate saved-node restoration experiment has compiled as a Windows x64
-release DLL and passed its identity/binding regressions. Its installer also passed
-embedded-payload and install/rollback checks in [the isolated test workflow](https://github.com/MorbidKittyLabs/Run17-builds/actions/runs/46022115033).
-These are build/fixture results, not a successful in-game inspection cycle.
+ActionView captures the original node's POI ID and galaxy/system/instance before
+selecting the occupying player fleet. The native target rewards controller shows
+loot. The second press hides rewards to expose ship strength; the third resolves
+and selects the original live node POI. Restoration is confirmed only when that
+node's native mining viewer is visible again.
 
-## show_info_pending: origin and revision scope
+Only numeric identities and navigation address survive a frame. Hidden pooled
+viewers and battle-context pointers are never restoration sources. An unrelated
+selection, navigation change or changed displayed fleet cancels inspection state.
+Binding waits are bounded to two seconds, and a failed restore is logged without
+pretending success or silently toggling back to loot. The next cycle reads the
+current occupant afresh.
 
-The PR is based on `main` at `8b7013e4643e85b4fe08e849d5f211d594b88c8e`.
-In that revision, `mods/src/patches/parts/hotkeys.cc` already declares:
+The existing Scan, MineClicked and OnEngageButtonClicked paths are unchanged.
+Saved inspection identities are never supplied to attack or course-setting calls.
+The cycle itself does not invoke Scan or change navigation sections.
 
-```cpp
-static int show_info_pending = 0;
-```
+## Validation and provenance
 
-It is a translation-unit-local, short-lived cargo display request counter. The
-ActionView handler sets it to 5. During subsequent eligible ScreenManager update
-calls, the existing loop looks for a visible PreScanTargetWidget, obtains its
-rewards controller, calls Show(true) if needed, and decrements the counter.
-Five means update attempts, not seconds. No mining-node identity is stored there.
+The implementation and regression fixtures are unchanged from tested commit
+`fb508b9e3a64a19378ea074969f3f602f7e46c12` on the inspection test branch.
 
-The declaration is at line 76; the delayed-show loop is at lines 1234-1254 in that
-base. The original contribution adds an assignment after selecting the occupant,
-because the new native ship card/rewards controller may bind on a later frame.
-The declaration and loop were not omitted from this base; they are unchanged
-upstream code and therefore absent from the PR diff.
+[Windows validation](https://github.com/MorbidKittyLabs/Run17-builds/actions/runs/46022115033)
+succeeded for the full Windows x64 release DLL, occupied-node identity/state
+regressions, checked navigation bindings, existing IL2CPP helpers, and installer
+payload/installation/rollback checks. The built package was checked against its
+hash manifest and embedded DLL provenance. No macOS validation is claimed.
 
-This state was already present in the original public source commit
-`875c617ea993509b16ec83962f961bb55fbb5eda` (2023-02-22), in
-`src/patches/parts/hotkeys.cc:34`. The 2024 xmake layout change moved that code
-under mods/src. It did not originate with this contribution.
+The fixture tests cover 64-bit IDs, unrelated/replacement selection, system and
+instance changes, binding deadlines, signature drift, null results and managed
+invocation exceptions. They do not establish that every edge case was exercised
+in live gameplay. The contributor's subsequent completion report confirms the
+intended full cycle; no additional live-test matrix is inferred from that report.
 
-The current dev revision inspected was
-`abae1d5353b89a44b2b2598da2ddf19c7ac63c9c`. Its implementation differs: cargo
-state lives in `src/mod/features/fleet_actions.cc` as `show_cargo_frames`, with
-ToggleTargetCargo/ShowPendingTargetCargo. The old show_info_pending global is
-absent. The November 14 ownership refactor (#366,
-`0af9b261b5b95ee7ea1d6e5bf8080d9f253697b0`) removed it from the old hotkey file.
-This explains a possible main/dev mismatch; it does not establish which revision
-was being reviewed. Porting to dev should integrate with its current cargo owner,
-rather than adding a duplicate global declaration.
+## Earlier show_info_pending feedback
 
-## Dependencies missing from the original PR extract
+The original extract referenced `show_info_pending`, an existing file-local
+cargo-display retry counter in this PR's `main` base,
+`8b7013e4643e85b4fe08e849d5f211d594b88c8e`:
 
-The original PR changed only hotkeys.cc and referenced three wrappers that were
-not supplied by the pinned upstream headers:
+- Declaration: `mods/src/patches/parts/hotkeys.cc:76`.
+- Delayed native rewards display: the loop starting at line 1234 in that base.
+- A value of 5 means up to five eligible update attempts, not five seconds.
+- The counter predates this contribution and appears in initial public commit
+  `875c617ea993509b16ec83962f961bb55fbb5eda` (2023-02-22).
 
-- FleetDeployedData::GetId64(): reads the managed Int64 ID without truncating it
-  to Windows C++ long (32-bit).
-- NavigationManager::CanSelectPoi(Int64): native Boolean-returning selection check.
-- NavigationManager::SelectPoi(Int64): native Boolean-returning selection entry.
+Neither its original declaration nor its original handler was missing from that
+base; they were unchanged upstream code. The extract did omit binding definitions,
+which were subsequently supplied. The completed occupied-node handler now owns a
+bounded wait for the matching selected target and no longer references the old
+cargo counter. The pre-existing upstream counter and its other callers remain
+unchanged. The earlier GetId64 wrapper is removed because the completed handler
+uses its checked Int64 binding directly.
 
-These are now included, together with navigation_binding.h, which checks the
-managed method signature and handles managed invocation failures. Existing
-TryGetFleetType() is already present in the PR base. No duplicate
-show_info_pending declaration is needed for that base.
+## 1.2.x integration
 
-## Historical inspection evidence
+This implementation targets the existing PR base on main. It does not claim to be
+a completed port to the 1.2.x architecture. On the dev revision previously
+inspected (`abae1d5353b89a44b2b2598da2ddf19c7ac63c9c`), cargo state had moved to
+`src/mod/features/fleet_actions.cc` as `show_cargo_frames`, with
+ToggleTargetCargo/ShowPendingTargetCargo; the old hotkey global was absent.
 
-In the recovered inspection-only diagnostic sequence 112-125, the mining scan
-buttons' battle context becomes null as the mining viewer hides, and the same
-battle context/fleet subsequently binds to PreScanTargetWidget. The target card
-starts showing about 500 ms after the ActionView request. The original node POI
-identity was not logged. These observations do not establish any valid hidden
-widget restoration path and must not be treated as evidence that a battle context
-is the inherited navigation context. A bounded wait for the matching live target
-is more reliable than assuming the new card is available immediately.
-
-## Findings relevant to restoring the node
-
-The recovered October 24 GameAssembly.dll/global-metadata.dat pair was inspected
-with Il2CppDumper (metadata version 31), and relevant native code was disassembled.
-This verifies the recovered client, not all subsequent client versions.
-
-- MiningObjectViewerWidget inherits ObjectViewerBaseWidget, which inherits
-  Widget<NavigationInteractionUIContext>. Its inherited Context is distinct from
-  ScanEngageButtonsWidget.Context (BattleTargetData).
-- NavigationInteractionUIContext has a public POI reference field named Poi.
-  POI exposes Int64 ID and NodeAddress Address.
-- NavigationManager.CanSelectPoi(Int64) and SelectPoi(Int64) both return Boolean.
-  Native code looks up the live POI with POI.Get(Int64), then SelectPoi forwards
-  that POI through native selection. These are not Scan calls.
-- MiningObjectViewerWidget.ScanButtonClickedEventHandler jumps to its
-  SetPoiToSelect method, which reads inherited Context.Poi.ID for native return
-  selection. This is evidence for capturing the original POI identity before
-  selecting the fleet; the scan handler itself should not be invoked to cycle.
-- NavigationManager.ViewData.ViewingAddress exposes the current NodeAddress;
-  Galaxy/System/Instance can distinguish navigation state without retaining
-  pooled viewer pointers.
-
-A restoration experiment is being tested separately: capture original node POI
-ID and galaxy/system/instance, keep occupant fleet ID separately, and on the third
-ActionView press resolve and select the original POI. Confirm the actual native
-mining viewer has rebound before clearing inspection state. Clear state on
-unrelated selection/section changes and report failed restoration explicitly.
-The node is a saved identity, not a saved hidden widget or battle context.
-
-Native Scan, MineClicked and OnEngageButtonClicked routing is unchanged. Saved
-inspection IDs should never override native attack targeting. A replacement
-occupant must be read afresh on the next node inspection.
-
-Help is requested confirming the preferred selection/restoration entry point
-and how this should integrate with the current dev cargo owner. The unresolved
-behavior and revision mismatch should not be hidden behind a successful compile.
+netniV's November 30 feedback about avoiding new methods and using the 1.2.x
+coding style remains relevant to integration review. The supplied CanSelectPoi
+and SelectPoi wrappers invoke existing native game methods; they do not introduce
+new methods into the game. Their expression through 1.2.x binding conventions can
+be adjusted during that review. No duplicate legacy cargo global is proposed.
