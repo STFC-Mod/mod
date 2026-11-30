@@ -1013,6 +1013,10 @@ store_bundles = false
 # Sync faction store offer data. Requires mod 1.1.10 or newer.
 store_offers = false
 
+# Sync the results of refining store purchases, one record per order, bulk purchases included (the bundle, what was paid and what each chest granted).
+# Only orders of bundles received in the same session are recorded. A retried record can arrive twice; bid and at recognise it.
+store_orders = false
+
 # Do you want to sync owned forbidden tech data?
 tech = true
 

@@ -87,26 +87,37 @@ namespace
   }
 
   // Platform responses (store offers among them) pass through the same registry code as game server responses. Only
-  // store offers are read from them, and only while a target wants the stream that reads them: unlike the categories
-  // above, a target that turns them on waits for the next store refresh. Each processor runs only for its own
-  // option, and a target receives only the streams it enables.
+  // the store groups are read from them, and only while a target wants a stream that reads them: unlike the
+  // categories above, a target that turns them on waits for the next store refresh. Each processor runs only for its
+  // own options, and a target receives only the streams it enables. Store bundles are also kept while only the
+  // order stream is on, because orders are resolved against the last snapshot.
   void HandlePlatformResponse(PlatformServiceResponse* response)
   {
     const auto  config  = Config::Sync::Get();
     const auto& options = config->options;
     for (auto* entity_group : il2cpp::Items(response->EntityGroups())) {
-      auto* group = entity_group && entity_group->Type() == PlatformEntityGroup::Kind::StoreOffers
-                        ? entity_group->Group()
-                        : nullptr;
+      if (!entity_group)
+        continue;
+      const auto kind = entity_group->Type();
+      const bool order_kind =
+          kind == PlatformEntityGroup::Kind::OrderVirtualGood || kind == PlatformEntityGroup::Kind::OrdersVirtualGood;
+      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind ? entity_group->Group() : nullptr;
       if (!group)
         continue;
       const auto bytes = group->Span();
+      const auto push  = [&](Processor process) {
+        pending_jobs.Push({process, {.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}}});
+      };
+      if (order_kind) {
+        // One order, or the list of orders a bulk purchase arrives as.
+        if (options.store_orders)
+          push(kind == PlatformEntityGroup::Kind::OrderVirtualGood ? ProcessStoreOrder : ProcessStoreOrders);
+        continue;
+      }
       if (options.store_offers)
-        pending_jobs.Push(
-            {ProcessStoreOffers, {.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}}});
-      if (options.store_bundles)
-        pending_jobs.Push(
-            {ProcessStoreBundles, {.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}}});
+        push(ProcessStoreOffers);
+      if (options.store_bundles || options.store_orders)
+        push(ProcessStoreBundles);
     }
   }
 
@@ -132,10 +143,12 @@ namespace
     if (service_response && service_response->Is<ServiceResponse>()) {
       for (auto* group : il2cpp::Items(service_response->EntityGroups()))
         HandleEntityGroup(group);
-    } else if (service_response
-               && (Config::Sync::Get()->options.store_offers || Config::Sync::Get()->options.store_bundles)) {
-      if (auto* platform = service_response->As<PlatformServiceResponse>())
-        HandlePlatformResponse(platform);
+    } else if (service_response) {
+      const auto  config  = Config::Sync::Get();
+      const auto& options = config->options;
+      if (options.store_offers || options.store_bundles || options.store_orders)
+        if (auto* platform = service_response->As<PlatformServiceResponse>())
+          HandlePlatformResponse(platform);
     }
     return original(_this, parsing_context, service_response, method);
   }
@@ -367,6 +380,13 @@ void FlushBattleAcks()
     file.saved_at = now;
     NoteBattleAckFailure(file, "the file could not be written");
   }
+}
+
+std::shared_ptr<const json> LoadRecord(Stream stream, const json& key, uint64_t generation)
+{
+  auto&            state = State();
+  std::scoped_lock lock(state.mutex);
+  return generation == state.records.Generation() ? state.records.Find(stream, key) : nullptr;
 }
 
 // Starts, reconfigures and retires target threads to match [sync] after a settings reload. Runs every frame, so

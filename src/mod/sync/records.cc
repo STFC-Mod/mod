@@ -967,6 +967,98 @@ void ProcessStoreBundles(const Input& input)
     Publish(Stream::kStoreBundles, std::move(records), input.generation);
 }
 
+// A refining store purchase: the platform's result of an order, resolved against the last store bundle snapshot.
+// The order says which bundle it bought but not what it cost, so the paid price is the cost entry whose quantity is
+// the number of items granted. Anything that cannot be resolved exactly is not sent. The order id only keys the
+// record, so a repeated response is skipped for as long as the order is among the kRecentStoreOrders most recent kept;
+// an older one has been pruned and would be sent again. It is never part of the event or of a log line.
+// Adds the record to `records` when the order resolves; an order that does not is skipped on its own.
+void AddStoreOrder(const content::Order& order, uint64_t generation, RecordSet& records)
+{
+  const auto skip = [](std::string_view reason) { logging::Debug("process", "store order", "not sent: {}", reason); };
+  if (order.orderid().empty() || !order.has_created() || order.created().seconds() <= 0 || order.orderitems().empty())
+    return skip("the order is incomplete");
+  if (LoadRecord(Stream::kStoreOrders, order.orderid(), generation))
+    return;
+  const uint32_t bundle_id = order.orderitems(0).bundleid();
+  if (bundle_id == 0 || !std::ranges::all_of(order.orderitems(), [bundle_id](const content::OrderItem& item) {
+        return item.bundleid() == bundle_id;
+      }))
+    return skip("the items do not share one bundle");
+
+  json        bundle;
+  std::string category;
+  for (const auto name : kBundleCategories) {
+    const auto snapshot = LoadRecord(Stream::kStoreBundles, std::string(name), generation);
+    if (!snapshot)
+      continue;
+    const auto found = std::ranges::find_if(snapshot->at("bundles"), [bundle_id](const json& candidate) {
+      return candidate.at("bid").get<int64_t>() == bundle_id;
+    });
+    if (found != snapshot->at("bundles").end()) {
+      bundle   = *found;
+      category = std::string(name);
+      break;
+    }
+  }
+  if (category.empty())
+    return skip("no store snapshot lists the bundle");
+  if (category != "refining_materials" && category != "refining_ship_parts")
+    return skip("the bundle is not in a refining category");
+
+  const auto  count = static_cast<int64_t>(order.orderitems_size());
+  const json* tier  = nullptr;
+  size_t      index = 0;
+  size_t      match = 0;
+  size_t      at    = 0;
+  for (const auto& cost : bundle.at("cost")) {
+    if (cost.at("qty").get<int64_t>() == count) {
+      tier  = &cost;
+      index = at;
+      ++match;
+    }
+    ++at;
+  }
+  if (match != 1)
+    return skip(match ? "several prices match the item count" : "no price matches the item count");
+  if (tier->at("res").empty())
+    return skip("the matching price has no resources");
+
+  auto chests = json::array();
+  for (const auto& item : order.orderitems()) {
+    const auto& customized = item.content().customized();
+    chests.push_back(customized.empty() ? json::array() : BundleItems(customized.Get(0).contents()));
+  }
+  records[order.orderid()] = {{"bid", bundle_id}, {"at", order.created().seconds()}, {"category", category},
+                              {"tier", index},    {"paid", tier->at("res")},         {"chests", std::move(chests)}};
+}
+
+// One order, delivered alone as the platform's order result.
+void ProcessStoreOrder(const Input& input)
+{
+  const auto parsed = Parse<content::Order>(input, "store order");
+  if (!parsed)
+    return;
+  RecordSet records;
+  AddStoreOrder(*parsed, input.generation, records);
+  if (!records.empty())
+    Publish(Stream::kStoreOrders, std::move(records), input.generation);
+}
+
+// A list of orders, which the game delivers for a bulk purchase: every order goes through the same rules as a single
+// one, an order that fails them is skipped on its own, and the records of one response are published together.
+void ProcessStoreOrders(const Input& input)
+{
+  const auto parsed = Parse<content::Orders>(input, "store orders");
+  if (!parsed)
+    return;
+  RecordSet records;
+  for (const auto& order : parsed->orders_())
+    AddStoreOrder(order, input.generation, records);
+  if (!records.empty())
+    Publish(Stream::kStoreOrders, std::move(records), input.generation);
+}
+
 // UserProfiles responses also list other players; only the local player's record is read. The level is the in-memory
 // Level captured with the response: it lags one own-record response after a level-up. (The record's own level is a
 // fixed32 field; it read 0 while it was declared as a varint.)
