@@ -272,6 +272,9 @@ bool HandleShortcuts()
     return true;
   }
 
+  if (!typing && SpeedupShortcuts())
+    return true;
+
   if (SelectShipShortcuts())
     return true;
 

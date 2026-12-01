@@ -4,11 +4,13 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "shortcuts.h"
 
 #include "game/inventory.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
+#include <unity/tracker.h>
 
 #include <algorithm>
 #include <utility>
@@ -189,6 +191,24 @@ bool InstallArtifactExchange()
   return hooks.Commit();
 }
 } // namespace
+
+// The primary action uses the same speedup button as a normal click, including its confirmation flow.
+bool SpeedupShortcuts()
+{
+  if (!Shortcut::IsDown(Action::kActionPrimary))
+    return false;
+  auto* popup = unity::Newest<InventoryUsePopupViewController>();
+  if (!popup || !popup->isActiveAndEnabled())
+    return false;
+  auto* widget = popup->oneClickSpeedupButton();
+  if (!widget || !widget->isActiveAndEnabled())
+    return false;
+  auto* listener = widget->semaphoreButtonListener();
+  if (widget->Interactable() && listener && listener->isActiveAndEnabled() && listener->Interactable())
+    listener->Press();
+  // Consume the press even while unavailable, so it cannot command a fleet behind the popup.
+  return true;
+}
 
 const Feature kGiftsAutoOpen{"GiftsAutoOpen", &Config::Patches::giftsbulkclaimhooks, InstallGiftsAutoOpen};
 const Feature kShopLimits{"ShopLimits", &Config::Patches::miscpatches, InstallShopLimits};

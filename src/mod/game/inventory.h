@@ -34,8 +34,11 @@ struct InventoryUseRowWidget : Widget<InventoryForPopup> {
 };
 
 // The use popup, which also exchanges artifact shards.
-struct InventoryUsePopupViewController : il2cpp::Object {
+struct InventoryUsePopupViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventoryUsePopupViewController">;
+
+  GenericButtonWidget* oneClickSpeedupButton()
+  { return Field<"_oneClickSpeedupButton", GenericButtonWidget*>(); }
 
   // Only artifact bulk conversion uses this button, not the inventory entry button or single exchanges.
   unity::Component* convertAllButton()

@@ -1,14 +1,16 @@
 #pragma once
 
 // The mod's version, for the logs, the loading screen and the Windows version resource. CI
-// stamps VERSION_COMMIT_HASH, so keep that line's shape.
+// can stamp VERSION_COMMIT_HASH; Zig supplies it directly from Git.
 
 // clang-format off
 #define VERSION_MAJOR               1
 #define VERSION_MINOR               1
 #define VERSION_REVISION            11
 #define VERSION_PATCH               1
+#ifndef VERSION_COMMIT_HASH
 #define VERSION_COMMIT_HASH         ""
+#endif
 
 #define VERSION_STRINGIFY_(s)       #s
 #define VERSION_STRINGIFY(s)        VERSION_STRINGIFY_(s)
