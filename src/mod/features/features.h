@@ -169,6 +169,7 @@ extern const Feature kOfficerSort;
 // Presses a button a screen shortcut opened a screen for, once the screen is up. True when one was pressed.
 bool PressAwaitedButton();
 // The shortcuts that open, step through, or search game screens. True when the key must not reach the game.
+bool SpeedupShortcuts();
 bool ScreenShortcuts();
 void ResetScreenShortcuts();
 
