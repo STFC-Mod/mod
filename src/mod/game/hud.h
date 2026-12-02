@@ -4,6 +4,7 @@
 // galactic anomaly the viewed system may have.
 
 #include "fleet.h"
+#include "navigation.h"
 #include "ui.h"
 
 #include <il2cpp/il2cpp.h>
@@ -27,8 +28,7 @@ struct FactionInformation : il2cpp::Object {
   { return Field<"_systemName", il2cpp::List<unity::Component*>*>(); }
 };
 
-// Galactic anomalies and navigation view data are read on their runtime classes: the mod only needs a few members,
-// and these classes have moved between client builds.
+// Galactic anomalies are read on their runtime classes: this class has moved between client builds.
 
 // Digit.PrimeServer.Models.GalacticAnomaly
 struct GalacticAnomaly : il2cpp::Object {
@@ -36,11 +36,6 @@ struct GalacticAnomaly : il2cpp::Object {
   { return Get<"IsActive", bool>(); }
   TimerDataContext* EndTimeTimerDataContext()
   { return Get<"EndTimeTimerDataContext", TimerDataContext*>(); }
-};
-
-struct NavigationViewData : il2cpp::Object {
-  NodeAddress* ViewingAddress()
-  { return Get<"ViewingAddress", NodeAddress*>(); }
 };
 
 struct HudNavigationViewController : unity::Behaviour {

@@ -204,7 +204,7 @@ bool SpeedupShortcuts()
   if (!widget || !widget->isActiveAndEnabled())
     return false;
   auto* listener = widget->semaphoreButtonListener();
-  if (widget->Interactable() && listener && listener->isActiveAndEnabled() && listener->Interactable())
+  if (widget->Interactable() && listener && listener->isActiveAndEnabled())
     listener->Press();
   // Consume the press even while unavailable, so it cannot command a fleet behind the popup.
   return true;

@@ -72,6 +72,11 @@ Actions depend on the selected ship and target.
 | Cycle instant-warp confirmation | `ALT-I` | `toggle_instant_warp` |
 
 The Kir'Shara queue requires the artifact.
+On a mining node occupied by another player, `action_view` opens the occupying ship's cargo, then toggles between
+cargo and ship strength without returning to the plain mining card. With `show_cargo_default` and `show_player_cargo`
+enabled, selecting the occupied node opens cargo automatically. Changing targets or leaving the system cancels the
+inspection. If the viewer cannot load within two seconds, select the node again.
+
 `[control].select_timer` sets the ship-selection double-tap interval in milliseconds.
 In ship management (Manage), the ship selection shortcuts switch to the corresponding dock's ship.
 Numbering follows the fleet bar, skipping locked docks just as it does outside management.
