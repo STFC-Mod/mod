@@ -935,7 +935,7 @@ show_station_cargo = true
 # Failed uploads retry; pending changes to an entity use its latest value.
 # Up to 300 recent battle journals are retained per session. Journals replay after
 # restarting or logging in again only to targets that have not acknowledged them;
-# the last 600 per target are remembered in community_patch_battle_acks.json (delete
+# the last 600 per target are remembered in community_patch_battlelogs.json (delete
 # it to replay everything). A target whose url changes starts over.
 
 # Subgroup: Data

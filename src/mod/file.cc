@@ -24,7 +24,7 @@ namespace
 constexpr std::string_view kDefaultConfig     = "community_patch_settings.toml";
 constexpr std::string_view kDefaultVars       = "community_patch_runtime.vars";
 constexpr std::string_view kDefaultLog        = "community_patch.log";
-constexpr std::string_view kDefaultBattleAcks = "community_patch_battle_acks.json";
+constexpr std::string_view kDefaultBattleAcks = "community_patch_battlelogs.json";
 
 // Names used by older releases; "path" is their typo.
 constexpr std::string_view kLegacyVars   = "community_path_runtime.vars";
@@ -145,7 +145,7 @@ void Init()
   config_name      = with_extension(".toml");
   vars_name        = with_extension(".vars");
   log_name         = with_extension(".log");
-  battle_acks_name = with_extension(".battle_acks.json");
+  battle_acks_name = with_extension(".battlelogs.json");
 }
 
 const std::string& Config()
