@@ -159,7 +159,7 @@ message EventMetadata {
 }
 
 message EventModel {
-  EventRank ranks = 12;
+  repeated EventRank ranks = 12;
   string configId = 1;
   string source = 2;
   string eventType = 3;
@@ -253,8 +253,8 @@ message Instance {
   string name = 2;
   uint32 priority = 3;
   Region region = 4;
-  int32 status = 5;
-  int64 maintenance = 6;
+  sint32 status = 5;
+  sint64 maintenance = 6;
   PlayerTransferState playerTransferState = 7;
 }
 

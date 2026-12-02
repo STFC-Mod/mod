@@ -62,7 +62,7 @@ message ContentItem {
   string id = 1;
   int64 quantity = 2;
   string type = 3;
-  uint32 level = 4;
+  fixed32 level = 4;
   uint32 rewardIdx = 5;
 }
 
@@ -254,7 +254,7 @@ message Cost {
 
 message Resource {
   fixed32 amount = 1;
-  uint32 amountOld = 2;
+  fixed32 amountOld = 2;
   string id = 3;
   string type = 4;
   int32 unavailableDisplayMode = 5;

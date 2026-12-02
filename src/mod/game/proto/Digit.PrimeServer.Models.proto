@@ -1452,7 +1452,7 @@ enum OutpostMarauderType {
   map<int64, int32> shipLevels = 24;
   map<int64, float> shipLevelPercentages = 25;
   int64 battleOpponentFleetId = 26;
-  bool battleWon = 27;
+  google.protobuf.BoolValue battleWon = 27;
   google.protobuf.Timestamp battleStartTime = 28;
   map<int64, DeployedShip> deployedShips = 29;
   int64 armadaAttackId = 30;
@@ -1652,7 +1652,7 @@ message StarbaseConstructionParams {
 }
 
 message ActiveMission {
-  MissionObjective activeObjective = 5;
+  ActiveObjective activeObjective = 5;
   int64 id = 1;
   int64 missionId = 2;
   int64 assignedFleetId = 3;
@@ -2793,11 +2793,11 @@ message UserHistoryResponse {
 message UserProfile {
   string userId = 1;
   string name = 2;
-  fixed32 level = 3;
-  fixed32 levelLastAwarded = 4;
+  sfixed32 level = 3;
+  sfixed32 levelLastAwarded = 4;
   uint64 xp = 5;
   int64 allianceId = 6;
-  int32 ftueStage = 7;
+  sfixed32 ftueStage = 7;
   uint64 militaryMight = 8;
   uint64 battleRating = 9;
   map<int64, int64> cosmetics = 10;
@@ -2835,7 +2835,7 @@ message Wormhole {
 message UserTemplateHeader {
   string templateName = 1;
   string userId = 2;
-  int32 level = 3;
+  sfixed32 level = 3;
 }
 
 message UserTemplateHeadersResponse {
@@ -3606,10 +3606,8 @@ enum Type {
 
 message ServiceResponse {
   repeated EntityGroup entityGroups = 1;
-  google.protobuf.Timestamp serverTime = 3;
-  string userId = 4;
-  string serverVersion = 5;
-  Error error = 6;
+  google.protobuf.Timestamp serverTime = 2;
+  Error error = 3;
 }
 
 message ShipXpConfig {
@@ -4140,7 +4138,7 @@ message ActionSpec {
   int64 id = 1;
   Domain domain = 2;
   ActionType actionType = 3;
-  ActionBehaviours behaviours = 4;
+  int32 behaviours = 4; // ActionBehaviours flags
 }
 
 message ActivatedAbilitySpec {
@@ -5682,7 +5680,7 @@ message BridgeCrewOfficer {
   int64 id = 1;                                   // id
   int32 level = 2;                                // level
   int32 rank = 3;                                 // rank
-  int64 slotIndex = 4;                            // slot_index (absent = slot 0)
+  int32 slotIndex = 4;                            // slot_index (absent = slot 0)
 }
 
 message CargoProto {
@@ -5715,5 +5713,5 @@ message JournalMultitargetArmadaInfo {
 
 message JournalGalacticAnomalyData {
   int64 tournamentId = 1;                         // tournament_id
-  map<int64, int64> systemBuffs = 2;              // system_buffs
+  map<int64, int32> systemBuffs = 2;              // system_buffs
 }
