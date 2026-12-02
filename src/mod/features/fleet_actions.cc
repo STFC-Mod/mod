@@ -1,9 +1,11 @@
 // The selected fleet and the target viewers in space: selecting ships with the number keys, engaging, scanning,
 // mining, queueing, warping, recalling and repairing from the keyboard, dismissing viewers with Escape, opening a
-// target's cargo when it is scanned, the action queue switch, and re-enabling ability buttons whose cooldown ended.
+// target's cargo when it is scanned, inspecting occupied mining nodes, the action queue switch, and re-enabling
+// ability buttons whose cooldown ended.
 
 #include "config.h"
 #include "features/features.h"
+#include "features/occupied_node_cycle.h"
 #include "shortcuts.h"
 
 #include "game/app.h"
@@ -327,6 +329,178 @@ VisibilityController* ShownTargetCargo(PreScanTargetWidget* pre_scan)
   return cargo && ControllerShown(pre_scan->visibilityController()) ? cargo : nullptr;
 }
 
+// --- Occupied mining-node inspection ---
+
+occupied_node::Cycle occupied_cycle;
+using InspectionPhase = occupied_node::Cycle::Phase;
+occupied_node::AutoOpen occupied_auto_open;
+bool                    InspectOccupiedNode();
+
+std::optional<occupied_node::Address> InspectionAddress(NodeAddress* address)
+{
+  // Zero is a valid galaxy/instance. A missing property must not impersonate either.
+  if (!address || !NodeAddress::Class::HasProperty<"Galaxy", int64_t>()
+      || !NodeAddress::Class::HasProperty<"Instance", int32_t>())
+    return std::nullopt;
+  occupied_node::Address value{address->Galaxy(), address->System(), address->Instance()};
+  return value.system > 0 ? std::optional(value) : std::nullopt;
+}
+
+NavigationManager* InspectionNavigation()
+{
+  if (Hub::CurrentSection() != SectionID::Navigation_System)
+    return nullptr;
+  auto* section = NavigationSectionManager::Instance();
+  return section ? section->NavigationManager() : nullptr;
+}
+
+POI* ViewerPoi(ObjectViewerBaseWidget* viewer)
+{
+  auto* context = viewer->Context();
+  return context ? context->Poi() : nullptr;
+}
+
+FleetDeployedData* InspectionFleet(ScanEngageButtonsWidget* buttons)
+{
+  auto* context = buttons ? buttons->Context() : nullptr;
+  return context ? context->TargetFleetDeployedData() : nullptr;
+}
+
+struct InspectionSelection {
+  MiningObjectViewerWidget* mine = nullptr;
+  PreScanTargetWidget*      ship = nullptr;
+  int64_t                   poi = 0, fleet = 0;
+};
+
+InspectionSelection SelectedInspectionTarget()
+{
+  for (auto* mine : unity::Instances<MiningObjectViewerWidget>())
+    if (ControllerShown(mine->visibilityController())) {
+      auto* poi = ViewerPoi(mine);
+      return {mine, nullptr, poi ? poi->ID() : 0, 0};
+    }
+  for (auto* ship : unity::Instances<PreScanTargetWidget>())
+    if (ControllerShown(ship->visibilityController())) {
+      auto* poi   = ViewerPoi(ship);
+      auto* fleet = InspectionFleet(ship->scanEngageButtonsWidget());
+      return {nullptr, ship, poi ? poi->ID() : 0, fleet ? fleet->Id() : 0};
+    }
+  return {};
+}
+
+void ClearOccupiedInspection()
+{
+  occupied_cycle.Clear();
+  show_cargo_frames = 0;
+}
+
+void OccupiedInspectionFrame()
+{
+  auto*      navigation = InspectionNavigation();
+  auto*      view       = navigation ? navigation->ViewData() : nullptr;
+  const auto address    = InspectionAddress(view ? view->ViewingAddress() : nullptr);
+  const auto selected   = SelectedInspectionTarget();
+  if (!occupied_cycle.Active()) {
+    const auto& ui         = Config::Get().ui;
+    auto*       fleet      = selected.mine ? InspectionFleet(selected.mine->scanEngageButtonsWidget()) : nullptr;
+    auto*       visibility = selected.mine ? selected.mine->visibilityController() : nullptr;
+    auto*       parent     = selected.mine ? selected.mine->Parent() : nullptr;
+    const bool  eligible   = address && selected.mine && visibility && visibility->state() == VisibilityState::Visible
+                             && parent && parent->IsShowing() && fleet && fleet->Id() > 0
+                             && selected.mine->occupiedState() == OccupiedState::OtherPlayerOccupied
+                             && fleet->FleetType() == DeployedFleetType::Player;
+    if (occupied_auto_open.Observe(eligible ? *address : occupied_node::Address{}, eligible ? selected.poi : 0,
+                                   eligible ? fleet->Id() : 0, ui.show_cargo_default && ui.show_player_cargo,
+                                   occupied_node::Cycle::Clock::now())) {
+      static int32_t trace_remaining = 12;
+      if (trace_remaining > 0) {
+        --trace_remaining;
+        spdlog::info("[OccupiedNodeInspection] delayed fallback: node={} fleet={}", selected.poi, fleet->Id());
+      }
+      InspectOccupiedNode();
+    }
+    return;
+  }
+  if (selected.ship)
+    occupied_auto_open = {};
+  if (!address || !occupied_cycle.Matches(*address, selected.poi, occupied_node::Cycle::Clock::now())
+      || (selected.ship && selected.fleet > 0 && selected.fleet != occupied_cycle.occupant)) {
+    if (occupied_cycle.Pending())
+      spdlog::debug("[OccupiedNodeInspection] selection changed or viewer timed out");
+    ClearOccupiedInspection();
+    return;
+  }
+  if (occupied_cycle.phase == InspectionPhase::kAwaitLoot && selected.ship && selected.poi == occupied_cycle.occupant
+      && selected.fleet == occupied_cycle.occupant) {
+    auto* rewards = selected.ship->rewardsButtonWidget();
+    auto* context = rewards ? rewards->Context() : nullptr;
+    auto* target  = context ? context->TargetFleetDeployedData() : nullptr;
+    if (!target || target->Id() != occupied_cycle.occupant)
+      return;
+    if (auto* cargo = ShownTargetCargo(selected.ship)) {
+      if (!cargo->IsShown())
+        cargo->Show(true);
+      if (cargo->IsShown())
+        occupied_cycle.phase = InspectionPhase::kLoot;
+    }
+  }
+}
+
+bool InspectOccupiedNode()
+{
+  if (occupied_cycle.Pending())
+    return true;
+  auto* navigation = InspectionNavigation();
+  if (!navigation)
+    return false;
+  auto*      view    = navigation->ViewData();
+  const auto address = InspectionAddress(view ? view->ViewingAddress() : nullptr);
+  if (!address)
+    return false;
+  const auto selected = SelectedInspectionTarget();
+  if (selected.mine) {
+    if (selected.mine->occupiedState() != OccupiedState::OtherPlayerOccupied)
+      return false;
+    auto*      fleet  = InspectionFleet(selected.mine->scanEngageButtonsWidget());
+    auto*      poi    = ViewerPoi(selected.mine);
+    const auto origin = InspectionAddress(poi ? poi->Address() : nullptr);
+    if (!fleet || fleet->FleetType() != DeployedFleetType::Player || origin != address
+        || !occupied_cycle.Begin(*address, selected.poi, fleet->Id(), occupied_node::Cycle::Clock::now()))
+      return true;
+    show_cargo_frames = 0;
+    if (!navigation->CanSelectPoi(occupied_cycle.occupant)) {
+      ClearOccupiedInspection();
+      return true;
+    }
+    navigation->HideInteraction();
+    if (!navigation->SelectPoi(occupied_cycle.occupant)) {
+      spdlog::debug("[OccupiedNodeInspection] occupant selection failed");
+      ClearOccupiedInspection();
+    }
+    return true;
+  }
+  if (!occupied_cycle.Active())
+    return false;
+  if (!selected.ship || selected.poi != occupied_cycle.occupant || selected.fleet != occupied_cycle.occupant) {
+    ClearOccupiedInspection();
+    return false;
+  }
+  auto* cargo = ShownTargetCargo(selected.ship);
+  if (!cargo) {
+    ClearOccupiedInspection();
+    return true;
+  }
+  show_cargo_frames = 0;
+  // Use the visible state so clicking the rewards button and the shortcut stay in sync.
+  if (cargo->IsShown()) {
+    cargo->Hide();
+    occupied_cycle.phase = InspectionPhase::kStrength;
+  } else {
+    occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+  }
+  return true;
+}
+
 void ToggleTargetCargo()
 {
   for (auto* pre_scan : unity::Instances<PreScanTargetWidget>()) {
@@ -373,6 +547,8 @@ bool ShowsCargoByDefault(RewardsButtonWidget* widget)
 
 void ShowCargoByDefault(RewardsButtonWidget* widget)
 {
+  if (occupied_cycle.Active())
+    return;
   if (auto* cargo = widget ? widget->rewardsController() : nullptr; cargo && ShowsCargoByDefault(widget)) {
     cargo->Show(true);
     show_cargo_frames = 1;
@@ -441,6 +617,8 @@ bool TargetViewerShown()
 
 void ResetFleetShortcuts()
 {
+  ClearOccupiedInspection();
+  occupied_auto_open = {};
   pending_replay.reset();
   fleet_last_press = {};
   fleet_last_index = -1;
@@ -540,7 +718,7 @@ bool FleetActionShortcuts()
   if (pressed.Any() && Hub::IsInSystemOrGalaxyOrStarbase() && !Hub::IsInChat())
     ActOnSelectedFleet(pressed);
 
-  if (Shortcut::IsDown(Action::kActionView))
+  if (Shortcut::IsDown(Action::kActionView) && !InspectOccupiedNode())
     ToggleTargetCargo();
   if (show_cargo_frames > 0)
     ShowPendingTargetCargo();
@@ -559,3 +737,6 @@ void InstallFleetActions()
 const Feature kQueueSwitch{"QueueSwitch", &Config::Patches::testpatches, InstallQueueSwitch};
 // Frame work only, installed with the hotkeys it was introduced with.
 const Feature kAbilityButtons{"AbilityButtons", &Config::Patches::hotkeyhooks, nullptr, AbilityButtonsFrame};
+
+const Feature kOccupiedNodeInspection{"OccupiedNodeInspection", &Config::Patches::hotkeyhooks, nullptr,
+                                      OccupiedInspectionFrame};

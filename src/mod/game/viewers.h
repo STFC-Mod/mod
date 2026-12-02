@@ -94,8 +94,12 @@ enum class OccupiedState : int32_t {
 struct MiningObjectViewerWidget : ObjectViewerBaseWidget {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ObjectViewer", "MiningObjectViewerWidget">;
 
+  OccupiedState occupiedState()
+  { return Field<"_occupiedState", OccupiedState>(); }
   ScanEngageButtonsWidget* scanEngageButtonsWidget()
   { return Field<"_scanEngageButtonsWidget", ScanEngageButtonsWidget*>(); }
+  void Show()
+  { Call<"Show", void()>(); }
   void MineClicked()
   { Call<"MineClicked">(); }
 };

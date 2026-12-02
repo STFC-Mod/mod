@@ -148,6 +148,7 @@ constexpr const Feature* kFeatures[] = {
     // fleet_actions.cc
     &kQueueSwitch,
     &kAbilityButtons,
+    &kOccupiedNodeInspection,
     // fleet_labels.cc
     &kFleetLabels,
     // forbidden_tech_ship_name.cc
