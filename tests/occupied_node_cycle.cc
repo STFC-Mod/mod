@@ -1,0 +1,65 @@
+#include "features/occupied_node_cycle.h"
+
+#include <cassert>
+
+int main()
+{
+  using namespace occupied_node;
+  using namespace std::chrono_literals;
+  Cycle         cycle;
+  const auto    start = Cycle::Clock::time_point{};
+  const Address origin{4, 5'000'000'011LL, 1};
+  const int64_t node = 9'000'000'011LL, fleet = 8'000'000'022LL;
+  assert(!cycle.Begin(origin, node, node, start));
+  assert(!cycle.Active());
+  assert(!cycle.Begin({}, node, fleet, start));
+  assert(cycle.Begin(origin, node, fleet, start));
+  assert(cycle.node == node && cycle.occupant == fleet);
+  assert(cycle.Matches(origin, node, start));
+  assert(cycle.Matches(origin, 0, start + 1s));
+  assert(cycle.Matches(origin, fleet, start + 1s));
+  assert(!cycle.Matches(origin, fleet + 1, start + 1s));
+  assert(!cycle.Matches({4, origin.system + 1, 1}, fleet, start));
+  assert(!cycle.Matches({4, origin.system, 2}, fleet, start));
+  assert(!cycle.Matches({5, origin.system, 1}, fleet, start));
+  assert(!cycle.Matches(origin, fleet, start + 2s));
+
+  for (auto phase : {Cycle::Phase::kLoot, Cycle::Phase::kStrength}) {
+    cycle.phase = phase;
+    assert(cycle.Matches(origin, fleet, start + 100s));
+    assert(!cycle.Matches(origin, node, start + 100s));
+    assert(!cycle.Matches(origin, 0, start + 100s));
+  }
+  cycle.Wait(Cycle::Phase::kAwaitLoot, start + 100s);
+  assert(cycle.Active() && cycle.Pending());
+  assert(cycle.Matches(origin, node, start + 101s));
+  assert(cycle.Matches(origin, 0, start + 101s));
+  assert(cycle.Matches(origin, fleet, start + 101s));
+  assert(!cycle.Matches(origin, node, start + 102s));
+  // Reopening cargo keeps the same occupant, never restores the plain mining card.
+  cycle.phase = Cycle::Phase::kLoot;
+  assert(cycle.Matches(origin, fleet, start + 103s));
+  assert(!cycle.Matches(origin, node, start + 103s));
+  cycle.Clear();
+  assert(!cycle.Active() && cycle.node == 0 && cycle.occupant == 0);
+  assert(cycle.Begin(origin, node, fleet + 1, start + 105s));
+  assert(cycle.occupant == fleet + 1);
+  AutoOpen auto_open;
+  assert(!auto_open.Observe(origin, node, fleet, false, start));
+  assert(!auto_open.Observe(origin, node, fleet, true, start));
+  assert(!auto_open.Observe(origin, node, fleet, true, start + 249ms));
+  assert(auto_open.Observe(origin, node, fleet, true, start + 250ms));
+  assert(!auto_open.Observe(origin, node, fleet, true, start + 1s)); // no repeated selection
+  assert(!auto_open.Observe({}, 0, 0, true, start + 2s));            // card loading/dismissed
+  assert(!auto_open.Observe(origin, node, fleet, true, start + 3s));
+  assert(auto_open.Observe(origin, node, fleet, true, start + 3250ms));
+  // A rebound pooled card or a different instance must settle again.
+  assert(!auto_open.Observe(origin, node, fleet + 1, true, start + 4s));
+  assert(!auto_open.Observe(origin, node, fleet + 2, true, start + 4200ms));
+  assert(!auto_open.Observe(origin, node, fleet + 2, true, start + 4300ms));
+  assert(auto_open.Observe(origin, node, fleet + 2, true, start + 4450ms));
+  assert(!auto_open.Observe({4, origin.system, 2}, node, fleet, true, start + 5s));
+  assert(!auto_open.Observe(origin, node, fleet, false, start + 6s));
+  assert(!auto_open.Observe(origin, node, fleet, true, start + 6s));
+  assert(auto_open.Observe(origin, node, fleet, true, start + 6250ms));
+}

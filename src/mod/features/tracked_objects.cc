@@ -31,6 +31,7 @@ bool InstallObjectTracker()
   unity::Track<FullScreenChatViewController>();
   unity::Track<HousingObjectViewerWidget>();
   unity::Track<InventoryListViewController>();
+  unity::Track<InventoryUsePopupViewController>("OnDidBindCanvasContext", "OnAboutToReleaseCanvasContext");
   unity::Track<MiningObjectViewerWidget>();
   unity::Track<MissionsObjectViewerWidget>();
   unity::Track<NavigationInteractionUIViewController>();

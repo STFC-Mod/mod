@@ -69,6 +69,7 @@ pub fn add(ctx: *const Ctx, libs: []const Lib) void {
     // translation units compile alongside its dependencies instead of after them.
     const module = ctx.createModule(true);
     module.addIncludePath(b.path("src/mod"));
+    if (commitHash(b)) |hash| module.addCMacro("VERSION_COMMIT_HASH", b.fmt("\"{s}\"", .{hash}));
     if (ctx.options.moddbg) module.addCMacro("_MODDBG", "1");
     if (ctx.options.use_original_bg) module.addCMacro("_USE_ORIGINAL_BG", "1");
     for (libs) |lib| lib.includeInto(module);
@@ -110,6 +111,19 @@ pub fn add(ctx: *const Ctx, libs: []const Lib) void {
     if (ctx.isMacos()) addLoader(ctx, flags);
 }
 
+/// Resolve HEAD on every configuration, including detached CI checkouts and worktrees. Without Git,
+/// version.h retains its stamped value (or the empty default for source archives).
+fn commitHash(b: *std.Build) ?[]const u8 {
+    compat.poisonCache(b);
+    var exit_code: u8 = 0;
+    const output = b.runAllowFail(&.{ "git", "-C", compat.pathFromRoot(b, ""), "rev-parse", "--verify", "HEAD" }, &exit_code, .ignore) catch
+        return null;
+    const hash = std.mem.trim(u8, output, " \r\n\t");
+    if (hash.len < 8 or hash.len > 64) return null;
+    for (hash) |char| if (!std.ascii.isHex(char)) return null;
+    return hash[0..8];
+}
+
 fn addModSources(ctx: *const Ctx, module: *std.Build.Module, flags: []const []const u8) void {
     const b = ctx.b;
     const root = b.path("src/mod");
@@ -143,13 +157,12 @@ fn identityDefines(ctx: *const Ctx) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.allocator, &.{ "/D", b.fmt("STFC_BUILD_MODE=\"{s}\"", .{mode}) }) catch @panic("OOM");
     inline for (.{
-        .{ "stfc_source_state_id", "STFC_SOURCE_STATE_ID", "unknown" },
-        .{ "stfc_base_commit", "STFC_BASE_COMMIT", "unknown" },
-        .{ "stfc_build_invocation_id", "STFC_BUILD_INVOCATION_ID", "zig-direct" },
-        .{ "stfc_build_channel", "STFC_BUILD_CHANNEL", "local" },
+        .{ "stfc_source_state_id", "STFC_SOURCE_STATE_ID", ctx.options.stfc_source_state_id },
+        .{ "stfc_base_commit", "STFC_BASE_COMMIT", ctx.options.stfc_base_commit },
+        .{ "stfc_build_invocation_id", "STFC_BUILD_INVOCATION_ID", ctx.options.stfc_build_invocation_id },
+        .{ "stfc_build_channel", "STFC_BUILD_CHANNEL", ctx.options.stfc_build_channel },
     }) |field| {
-        const option, const name, const default = field;
-        const value = b.option([]const u8, option, "Build identity value") orelse default;
+        const option, const name, const value = field;
         // Values land inside an RC string literal; keep them to characters that need no escaping.
         if (value.len == 0 or value.len > 160) std.debug.panic("{s} must contain 1–160 characters", .{option});
         for (value) |char| if (!std.ascii.isAlphanumeric(char) and std.mem.indexOfScalar(u8, "._:+/-", char) == null)

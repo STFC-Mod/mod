@@ -84,6 +84,9 @@ The default developer build is `ReleaseFast` with debug symbols (`releasedbg`). 
 unoptimized debug build. Production packages also pass `-Dstrip=true`.
 Windows release builds enable link-time optimization. Disable it with `-Dlto=false`.
 The Swift launcher compiles as one module and links after the native archives are ready.
+Zig reads the first eight characters of Git HEAD into the mod's build version. Beta/dev versions
+(`VERSION_PATCH != 0`) include this SHA in the startup log; stable versions keep the plain version number.
+Source archives without Git use the value in `src/mod/version.h`, which CI can stamp before packaging.
 macOS `ReleaseFast` builds batch feature sources to share header parsing; sync sources compile separately.
 A batch is one translation unit, so it is also the only build that catches two features with the same file-scope name.
 Zig does not support Mach-O LTO, so macOS builds use ordinary optimized compilation.
