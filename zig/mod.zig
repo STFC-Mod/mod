@@ -157,13 +157,12 @@ fn identityDefines(ctx: *const Ctx) []const []const u8 {
     var flags: std.ArrayList([]const u8) = .empty;
     flags.appendSlice(b.allocator, &.{ "/D", b.fmt("STFC_BUILD_MODE=\"{s}\"", .{mode}) }) catch @panic("OOM");
     inline for (.{
-        .{ "stfc_source_state_id", "STFC_SOURCE_STATE_ID", "unknown" },
-        .{ "stfc_base_commit", "STFC_BASE_COMMIT", "unknown" },
-        .{ "stfc_build_invocation_id", "STFC_BUILD_INVOCATION_ID", "zig-direct" },
-        .{ "stfc_build_channel", "STFC_BUILD_CHANNEL", "local" },
+        .{ "stfc_source_state_id", "STFC_SOURCE_STATE_ID", ctx.options.stfc_source_state_id },
+        .{ "stfc_base_commit", "STFC_BASE_COMMIT", ctx.options.stfc_base_commit },
+        .{ "stfc_build_invocation_id", "STFC_BUILD_INVOCATION_ID", ctx.options.stfc_build_invocation_id },
+        .{ "stfc_build_channel", "STFC_BUILD_CHANNEL", ctx.options.stfc_build_channel },
     }) |field| {
-        const option, const name, const default = field;
-        const value = b.option([]const u8, option, "Build identity value") orelse default;
+        const option, const name, const value = field;
         // Values land inside an RC string literal; keep them to characters that need no escaping.
         if (value.len == 0 or value.len > 160) std.debug.panic("{s} must contain 1–160 characters", .{option});
         for (value) |char| if (!std.ascii.isAlphanumeric(char) and std.mem.indexOfScalar(u8, "._:+/-", char) == null)

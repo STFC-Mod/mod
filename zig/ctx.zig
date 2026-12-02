@@ -28,6 +28,10 @@ pub const Options = struct {
     test_optimize: ?OptimizeMode,
     msvc_sysroot: ?[]const u8,
     macos_sdk: ?[]const u8,
+    stfc_source_state_id: []const u8,
+    stfc_base_commit: []const u8,
+    stfc_build_invocation_id: []const u8,
+    stfc_build_channel: []const u8,
 
     /// Declare the shared options. Call once from `build`.
     pub fn parse(b: *Build) Options {
@@ -48,6 +52,11 @@ pub const Options = struct {
             ),
             .msvc_sysroot = b.option([]const u8, "msvc-sysroot", "Path to an extracted MSVC + Windows SDK toolchain"),
             .macos_sdk = b.option([]const u8, "macos-sdk", "Path to a MacOSX.sdk directory"),
+            // Declare identity options before lazy dependencies can end this configuration pass.
+            .stfc_source_state_id = b.option([]const u8, "stfc_source_state_id", "Build identity value") orelse "unknown",
+            .stfc_base_commit = b.option([]const u8, "stfc_base_commit", "Build identity value") orelse "unknown",
+            .stfc_build_invocation_id = b.option([]const u8, "stfc_build_invocation_id", "Build identity value") orelse "zig-direct",
+            .stfc_build_channel = b.option([]const u8, "stfc_build_channel", "Build identity value") orelse "local",
         };
     }
 };
