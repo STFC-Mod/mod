@@ -27,25 +27,26 @@ struct SyncConfig {
   };
 
   std::string proxy;
-  bool        verify_ssl       = true;
-  bool        away_assignments = false;
-  bool        battlelogs       = false;
-  bool        buffs            = false;
-  bool        buildings        = false;
-  bool        fleets           = false;
-  bool        haven            = false;
-  bool        inventory        = false;
-  bool        jobs             = false;
-  bool        missions         = false;
-  bool        officers         = false;
-  bool        profile          = false;
-  bool        research         = false;
-  bool        resources        = false;
-  bool        ships            = false;
-  bool        slots            = false;
-  bool        store_offers     = false;
-  bool        tech             = false;
-  bool        traits           = false;
+  bool        verify_ssl           = true;
+  bool        away_assignments     = false;
+  bool        battlelogs           = false;
+  bool        buffs                = false;
+  bool        buildings            = false;
+  bool        fleets               = false;
+  bool        haven                = false;
+  bool        inventory            = false;
+  bool        jobs                 = false;
+  bool        mission_requirements = false;
+  bool        missions             = false;
+  bool        officers             = false;
+  bool        profile              = false;
+  bool        research             = false;
+  bool        resources            = false;
+  bool        ships                = false;
+  bool        slots                = false;
+  bool        store_offers         = false;
+  bool        tech                 = false;
+  bool        traits               = false;
 
   bool operator==(const SyncConfig&) const = default;
 };
@@ -60,6 +61,7 @@ constexpr auto SyncOptions = std::to_array<SyncConfig::Option>({
     {"haven", &SyncConfig::haven},
     {"inventory", &SyncConfig::inventory},
     {"jobs", &SyncConfig::jobs},
+    {"mission_requirements", &SyncConfig::mission_requirements},
     {"missions", &SyncConfig::missions},
     {"officers", &SyncConfig::officers, "officer"},
     {"profile", &SyncConfig::profile},
@@ -216,7 +218,9 @@ public:
     bool              free_resize         = true;
     bool              allow_cursor        = true;
     float             keyboard_zoom_speed = 350.0f;
-    // TODO(tashcan): read (with enable_experimental) but nothing applies it.
+    float             system_pan_speed    = 1.0f;
+    float             galaxy_pan_speed    = 1.0f;
+    // Retained compatibility key; use system_pan_speed for panning speed.
     float system_pan_momentum = 0.4f;
     // How much of the pan speed is kept each frame after a drag or key is released.
     float system_pan_momentum_falloff = 0.8f;
