@@ -175,6 +175,7 @@ public:
     bool panhooks                   = true;
     bool pinnedshipclicktoggle      = true;
     bool pinnedshiphooks            = true;
+    bool protoschemahooks           = true;
     bool queueaddressguardhooks     = true;
     bool revealconfirmhooks         = true;
     bool syncpatches                = true;
@@ -352,6 +353,8 @@ public:
   struct Game {
     std::string settings_url;
     std::string assets_url_override;
+    // Writes the client's protobuf schemas to a file once, each time this turns on.
+    bool dump_proto_schemas = false;
   } game;
 
   // Settings from a parsed settings file; an empty table gives the defaults. `effective` receives every value

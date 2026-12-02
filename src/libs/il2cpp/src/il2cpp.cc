@@ -435,8 +435,16 @@ namespace detail
     char text[512]{};
     if (exception)
       il2cpp_format_exception(exception, text, sizeof(text) - 1);
-    Report(std::format("[IL2CPP] {}.{} threw{}{} (further exceptions from this method are not logged)",
-                       ClassName(method->klass), method->name, exception ? ": " : "", text));
+    // A wrapper such as TypeInitializationException says nothing about the cause; its inner exceptions do.
+    std::string causes;
+    for (auto [inner, depth] = std::pair{exception ? exception->inner_ex : nullptr, 0}; inner && depth < 4;
+         inner = inner->inner_ex, ++depth) {
+      char cause[512]{};
+      il2cpp_format_exception(inner, cause, sizeof(cause) - 1);
+      causes += std::format(" <- {}", cause);
+    }
+    Report(std::format("[IL2CPP] {}.{} threw{}{}{} (further exceptions from this method are not logged)",
+                       ClassName(method->klass), method->name, exception ? ": " : "", text, causes));
   }
 
   Il2CppObject* InvokeBoxed(const MethodInfo* method, void* target, void** args)

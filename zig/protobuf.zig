@@ -100,6 +100,17 @@ pub fn generate(ctx: *const Ctx, runtime: Lib) ?Lib {
     b.step("test-codegen", "Check protobuf descriptor selection against independent protoc fixtures")
         .dependOn(hostTests(b, "zig/tools/select_proto_tests.zig"));
 
+    // Compare every checked-in schema with the client's own, from the mod's [config] dump_proto_schemas file.
+    const check = b.step("check-proto", "Compare the game schemas with a client dump (-Dgame-schemas=<file>)");
+    if (b.option([]const u8, "game-schemas", "community_patch_proto_schemas.binpb written by the mod")) |dump| {
+        const compare = b.addRunArtifact(hostTool(b, "compare-proto", "zig/tools/compare_proto.zig", .Debug));
+        compare.addFileArg(descriptors);
+        compare.addFileArg(.{ .cwd_relative = dump });
+        check.dependOn(&compare.step);
+    } else {
+        check.dependOn(&b.addFail("check-proto needs -Dgame-schemas=<community_patch_proto_schemas.binpb>").step);
+    }
+
     // 3. Emit lite C++ for every schema in the trimmed set.
     const emit = std.Build.Step.Run.create(b, "protoc-cpp");
     emit.addFileArg(protoc);

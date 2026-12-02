@@ -129,11 +129,12 @@ fn addReferences(
     }
 }
 
-/// One protobuf field: `encoded` is the whole tag, length and payload; `data` is the payload alone.
-const Field = struct { number: u32, encoded: []const u8, data: []const u8 };
+/// One protobuf field: `encoded` is the whole tag, length and payload; `data` is the payload alone. `value` holds a
+/// varint's value and is 0 for other wire types.
+pub const Field = struct { number: u32, encoded: []const u8, data: []const u8, value: u64 = 0 };
 
 /// Reads the fields of one encoded message in order.
-const Fields = struct {
+pub const Fields = struct {
     bytes: []const u8,
     offset: usize = 0,
 
@@ -150,15 +151,16 @@ const Fields = struct {
         return error.InvalidVarint;
     }
 
-    fn next(self: *Fields) !?Field {
+    pub fn next(self: *Fields) !?Field {
         if (self.offset == self.bytes.len) return null;
         const start = self.offset;
         const tag = try self.varint();
         const number = std.math.cast(u32, tag >> 3) orelse return error.InvalidField;
         if (number == 0) return error.InvalidField;
+        var value: u64 = 0;
         const size: usize = switch (tag & 7) {
             0 => blk: {
-                _ = try self.varint();
+                value = try self.varint();
                 break :blk 0;
             },
             1 => 8,
@@ -169,12 +171,12 @@ const Fields = struct {
         if (size > self.bytes.len - self.offset) return error.TruncatedDescriptor;
         const data = self.bytes[self.offset..][0..size];
         self.offset += size;
-        return .{ .number = number, .encoded = self.bytes[start..self.offset], .data = data };
+        return .{ .number = number, .encoded = self.bytes[start..self.offset], .data = data, .value = value };
     }
 };
 
 /// The payload of the first field `number` in `bytes`, for string and nested-message fields.
-fn stringField(bytes: []const u8, number: u32) !?[]const u8 {
+pub fn stringField(bytes: []const u8, number: u32) !?[]const u8 {
     var fields: Fields = .{ .bytes = bytes };
     while (try fields.next()) |field| {
         if (field.number == number) return field.data;
