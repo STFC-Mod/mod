@@ -771,80 +771,6 @@ std::string BattleReportBody(const game::JournalResponse& journal, int32_t type 
   group->set_group(journal.SerializeAsString());
   return response.SerializeAsString();
 }
-game::JournalResponse SyntheticJournal()
-{
-  game::JournalResponse journal;
-  journal.set_id(2'860'000'000'000'000'001);
-  journal.set_battleduration(5);
-  journal.mutable_battletime()->set_seconds(1'763'600'000);
-  journal.set_battletype(5);
-  journal.set_initiatorwins(true);
-  journal.set_initiatorid("player1");
-  journal.set_targetid("mar_30");
-  journal.set_systemid(1'234'567'890'123);
-  journal.mutable_coords()->set_x(1.1f);
-  journal.mutable_coords()->set_y(-2.5f);
-  for (const char* entry : {"-96", "1234567890123456789", "5.0", "1.2000000000000002", "-97"})
-    journal.add_battlelog(entry);
-  (*journal.mutable_resourcesdropped())[2] = 100;
-  journal.mutable_battlecontextdata();
-  auto* chest = journal.mutable_chestdrop()->add_chestsgained();
-  chest->set_type(game::INVENTORYITEMTYPE_INVENTORYCHEST);
-  chest->set_count(1);
-  chest->mutable_commonparams()->set_refid(77);
-  journal.mutable_chestdrop()->add_chestidrefs()->set_locaid(9);
-
-  auto* player = journal.mutable_initiatorfleetdata();
-  player->set_cargomax(1000);
-  player->set_officerrating(5);
-  player->add_hullids(11);
-  player->add_shipids(21);
-  player->add_initialshiplevels(30);
-  player->add_initialshiplevelpercentages(0.3f);
-  player->add_initialshiphps(5000);
-  player->mutable_initialcargo();
-  auto* crew = player->add_fleetsofficers();
-  crew->set_fleetid(31);
-  crew->set_crewsize(10);
-  auto* captain = crew->add_officers();
-  captain->set_id(41);
-  captain->set_level(50);
-  captain->set_rank(3);
-  auto* officer = crew->add_officers();
-  officer->set_id(42);
-  officer->set_level(40);
-  officer->set_rank(2);
-  officer->set_slotindex(3);
-  auto* fleet = player->mutable_deployedfleet();
-  fleet->set_uid("player1");
-  fleet->set_fleetid(31);
-  fleet->set_fleettype(game::DEPLOYEDFLEETTYPE_PLAYER);
-  fleet->set_causeofdestruction(game::DAMAGESOURCES_NOTSET);
-  fleet->add_shipids(21);
-  fleet->add_hullids(11);
-  (*fleet->mutable_attributes())[-9] = 1234.6f;
-  (*fleet->mutable_stats())[64]      = 16.7f;
-  (*fleet->mutable_stats())[63]      = 2.0f;
-  auto& ship                         = *(*fleet->mutable_shipstats())[21].mutable_shipattributes_();
-  ship[61]                           = 5000.0f;
-  ship[60]                           = 2500.4f;
-  (*fleet->mutable_shiplevels())[21] = 30;
-  (*fleet->mutable_shiptiers())[21]  = 4;
-  auto& components                   = (*fleet->mutable_deployedships())[21];
-  components.add_componentids(101);
-  components.add_componentids(-1);
-  (*player->mutable_deployedfleets())[31] = *fleet;
-
-  auto* npc = journal.mutable_targetfleetdata();
-  npc->mutable_refids()->set_locaid(555);
-  npc->add_shipids(0);
-  auto* npc_fleet = npc->mutable_deployedfleet();
-  npc_fleet->set_uid("mar_30");
-  npc_fleet->set_fleetid(61);
-  npc_fleet->set_fleettype(game::DEPLOYEDFLEETTYPE_MARAUDER);
-  (*npc->mutable_deployedfleets())[61] = *npc_fleet;
-  return journal;
-}
 void StoreBattle(uint64_t id)
 { store.Apply(Stream::kBattles, {{id, {{"journal", {{"id", id}}}, {"names", json::object()}}}}); }
 // Delivers whatever battle journals are pending, one per request, and returns the ids sent.
@@ -1092,6 +1018,80 @@ void AckedFetchDecision()
   targets.erase("b");
   Check(!EveryBattleTargetAcked(targets, 7), "no target syncing battle logs fetches as before");
 }
+game::JournalResponse SyntheticJournal()
+{
+  game::JournalResponse journal;
+  journal.set_id(2'860'000'000'000'000'001);
+  journal.set_battleduration(5);
+  journal.mutable_battletime()->set_seconds(1'763'600'000);
+  journal.set_battletype(5);
+  journal.set_initiatorwins(true);
+  journal.set_initiatorid("player1");
+  journal.set_targetid("mar_30");
+  journal.set_systemid(1'234'567'890'123);
+  journal.mutable_coords()->set_x(1.1f);
+  journal.mutable_coords()->set_y(-2.5f);
+  for (const char* entry : {"-96", "1234567890123456789", "5.0", "1.2000000000000002", "-97"})
+    journal.add_battlelog(entry);
+  (*journal.mutable_resourcesdropped())[2] = 100;
+  journal.mutable_battlecontextdata();
+  auto* chest = journal.mutable_chestdrop()->add_chestsgained();
+  chest->set_type(game::INVENTORYITEMTYPE_INVENTORYCHEST);
+  chest->set_count(1);
+  chest->mutable_commonparams()->set_refid(77);
+  journal.mutable_chestdrop()->add_chestidrefs()->set_locaid(9);
+
+  auto* player = journal.mutable_initiatorfleetdata();
+  player->set_cargomax(1000);
+  player->set_officerrating(5);
+  player->add_hullids(11);
+  player->add_shipids(21);
+  player->add_initialshiplevels(30);
+  player->add_initialshiplevelpercentages(0.3f);
+  player->add_initialshiphps(5000);
+  player->mutable_initialcargo();
+  auto* crew = player->add_fleetsofficers();
+  crew->set_fleetid(31);
+  crew->set_crewsize(10);
+  auto* captain = crew->add_officers();
+  captain->set_id(41);
+  captain->set_level(50);
+  captain->set_rank(3);
+  auto* officer = crew->add_officers();
+  officer->set_id(42);
+  officer->set_level(40);
+  officer->set_rank(2);
+  officer->set_slotindex(3);
+  auto* fleet = player->mutable_deployedfleet();
+  fleet->set_uid("player1");
+  fleet->set_fleetid(31);
+  fleet->set_fleettype(game::DEPLOYEDFLEETTYPE_PLAYER);
+  fleet->set_causeofdestruction(game::DAMAGESOURCES_NOTSET);
+  fleet->add_shipids(21);
+  fleet->add_hullids(11);
+  (*fleet->mutable_attributes())[-9] = 1234.6f;
+  (*fleet->mutable_stats())[64]      = 16.7f;
+  (*fleet->mutable_stats())[63]      = 2.0f;
+  auto& ship                         = *(*fleet->mutable_shipstats())[21].mutable_shipattributes_();
+  ship[61]                           = 5000.0f;
+  ship[60]                           = 2500.4f;
+  (*fleet->mutable_shiplevels())[21] = 30;
+  (*fleet->mutable_shiptiers())[21]  = 4;
+  auto& components                   = (*fleet->mutable_deployedships())[21];
+  components.add_componentids(101);
+  components.add_componentids(-1);
+  (*player->mutable_deployedfleets())[31] = *fleet;
+
+  auto* npc = journal.mutable_targetfleetdata();
+  npc->mutable_refids()->set_locaid(555);
+  npc->add_shipids(0);
+  auto* npc_fleet = npc->mutable_deployedfleet();
+  npc_fleet->set_uid("mar_30");
+  npc_fleet->set_fleetid(61);
+  npc_fleet->set_fleettype(game::DEPLOYEDFLEETTYPE_MARAUDER);
+  (*npc->mutable_deployedfleets())[61] = *npc_fleet;
+  return journal;
+}
 void ProtobufJournals()
 {
   const auto body      = BattleReportBody(SyntheticJournal());
@@ -1220,9 +1220,6 @@ int main()
   run("battle bound", OnlyBattlesArePruned);
   run("category gating", UnwantedCategories);
   run("queues", Queues);
-  run("name caches", NameCaches);
-  run("logging", SyncLogging);
-  run("protobuf journals", ProtobufJournals);
   run("acked battles", AckedAcrossSessions);
   run("acked endpoint", AckedEndpointChange);
   run("acked adoption", AckedAdoption);
@@ -1232,6 +1229,9 @@ int main()
   run("acked replay trigger", AckedReplayTrigger);
   run("acked fetch decision", AckedFetchDecision);
   run("header list merge", HeaderListMerge);
+  run("name caches", NameCaches);
+  run("logging", SyncLogging);
+  run("protobuf journals", ProtobufJournals);
   if (!failures)
     std::cout << "Sync wire and delivery tests passed\n";
   return failures ? 1 : 0;
