@@ -3608,6 +3608,8 @@ message ServiceResponse {
   repeated EntityGroup entityGroups = 1;
   google.protobuf.Timestamp serverTime = 2;
   Error error = 3;
+  // Sent by the server (its build, e.g. "v15-58-0-alpha-2-m96-…") but not declared in the client's schema.
+  string serverVersion = 5;
 }
 
 message ShipXpConfig {
