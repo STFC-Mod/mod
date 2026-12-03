@@ -83,6 +83,10 @@ assets_url_override = ""
 # Ignore this section, developer stuff only
 settings_url = ""
 
+# Write the game's own protobuf schemas to community_patch_proto_schemas.binpb (a FileDescriptorSet) next to the log,
+# once each time this turns on. Developer diagnostic: compare them with `zig build check-proto -Dgame-schemas=<file>`.
+dump_proto_schemas = false
+
 #  <[===============================================================================================]>
 #
 #        ****                 *                     *           ****                          *
@@ -349,6 +353,9 @@ pinnedshipclicktoggle = true
 
 # Pin configured ships to the front of the fleet management dock
 pinnedshiphooks = true
+
+# Let [config] dump_proto_schemas read schemas whose descriptors this client cannot build.
+protoschemahooks = true
 
 # Enable queue protection after address changes.
 queueaddressguardhooks = true

@@ -23,6 +23,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace il2cpp
 {
@@ -35,6 +36,15 @@ void SetErrorHandler(void (*handler)(std::string_view message));
 void Report(std::string_view message);
 // "Namespace.Outer/Inner", for diagnostics.
 std::string ClassName(Il2CppClass* klass);
+
+// --- Metadata scans ---
+
+// Every class of every loaded assembly, for diagnostics that look for classes by shape rather than by name. Walks
+// every image, so call it rarely and on a thread the runtime knows.
+std::vector<Il2CppClass*> AllClasses();
+// The value of a static, parameterless property on a class found at run time, after its class constructor has run.
+// Null when the class has no such getter, the getter returns a value type, or it throws (reported once).
+Il2CppObject* StaticProperty(Il2CppClass* klass, std::string_view name);
 
 // --- Bindings ---
 

@@ -264,7 +264,8 @@ namespace
       result["battle_opponent_fleet_id"] = *side.opponent_fleet_id;
     if (fleet.has_battlestarttime())
       result["battle_start_time"] = Time(fleet.battlestarttime());
-    result["battle_won"]           = fleet.battlewon() || side.won;
+    // The wire carries battle_won as a BoolValue, not always set; the side's own result covers the rest.
+    result["battle_won"]           = fleet.battlewon().value() || side.won;
     result["cause_of_destruction"] = static_cast<int32_t>(fleet.causeofdestruction());
     if (fleet.courseid() != 0)
       result["course_id"] = fleet.courseid();

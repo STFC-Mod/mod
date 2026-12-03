@@ -166,6 +166,9 @@ extern const Feature kDailyClaimFilter;
 // officers.cc
 extern const Feature kOfficerSort;
 
+// proto_schemas.cc
+extern const Feature kProtoSchemas;
+
 // screens.cc: shortcut helpers only, so no descriptor.
 // Presses a button a screen shortcut opened a screen for, once the screen is up. True when one was pressed.
 bool PressAwaitedButton();

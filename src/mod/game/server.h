@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 
 struct ByteString : il2cpp::Object {
   using Class = il2cpp::Class<"Google.Protobuf", "Google.Protobuf", "ByteString">;
@@ -18,6 +19,21 @@ struct ByteString : il2cpp::Object {
   // The payload. This client's ByteString owns its whole array (Length is bytes.Length), so that is all of it.
   std::span<const uint8_t> Span()
   { return il2cpp::Items(bytes()); }
+};
+
+// Generated protobuf code decodes each schema it embeds with FromBase64String, which calls FromBase64CharPtr.
+using SystemConvert = il2cpp::Class<"mscorlib", "System", "Convert">;
+
+// One .proto file as the client's generated code registered it. Each generated `XxxReflection` class exposes its
+// file through a static `Descriptor` property.
+struct FileDescriptor : il2cpp::Object {
+  using Class = il2cpp::Class<"Google.Protobuf", "Google.Protobuf.Reflection", "FileDescriptor">;
+
+  // The encoded FileDescriptorProto the generated code was built from.
+  ByteString* serializedData()
+  { return Field<"SerializedData", ByteString*>(); }
+  std::string Name()
+  { return il2cpp::ToUtf8(Get<"Name", Il2CppString*>()); }
 };
 
 struct EntityGroup : il2cpp::Object {

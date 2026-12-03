@@ -26,7 +26,7 @@ pub fn il2cpp(ctx: *const Ctx, spud: Lib) Lib {
     spud.includeInto(module);
     module.addCSourceFiles(.{
         .root = b.path("src/libs/il2cpp"),
-        .files = &.{ "src/api.cc", "src/hook.cc", "src/il2cpp.cc" },
+        .files = &.{ "src/api.cc", "src/hook.cc", "src/il2cpp.cc", "src/scan.cc" },
         .flags = ctx.cxxFlags("c++23", &.{}),
     });
     const artifact = ctx.staticLib("il2cpp", module);

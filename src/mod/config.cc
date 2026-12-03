@@ -560,6 +560,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"panhooks", &Patches::panhooks},
       {"pinnedshipclicktoggle", &Patches::pinnedshipclicktoggle},
       {"pinnedshiphooks", &Patches::pinnedshiphooks},
+      {"protoschemahooks", &Patches::protoschemahooks},
       {"queueaddressguardhooks", &Patches::queueaddressguardhooks},
       {"revealconfirmhooks", &Patches::revealconfirmhooks},
       {"syncpatches", &Patches::syncpatches},
@@ -761,6 +762,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   // [config]
   r.Read("config", "settings_url", game.settings_url);
   r.Read("config", "assets_url_override", game.assets_url_override);
+  r.Read("config", "dump_proto_schemas", game.dump_proto_schemas);
 
   shortcuts_ = Shortcut::Parse(file, effective, control.hotkeys_extended, control.enable_experimental);
   sync_      = std::move(sync);
