@@ -1164,6 +1164,13 @@ void WireTypes()
   // Resource.amountUlong (6) is fixed64.
   const auto resource = ParseWire<content::Resource>(std::string("\x31\x00\x94\x35\x77\x00\x00\x00\x00", 9));
   Check(resource.amountulong() == 2000000000u, "resource amountUlong is fixed64");
+  // OrderItem: bundleId (1) and bundleVersion (2) are fixed32.
+  // Orders: field 1 repeated, length-delimited.
+  const auto orders = ParseWire<content::Orders>(std::string("\x0a\x03\x0a\x01x\x0a\x05\x0a\x01y\x12\x00", 12));
+  Check(orders.orders__size() == 2 && orders.orders_(0).orderid() == "x" && orders.orders_(1).orderid() == "y",
+        "an order list holds repeated orders at field 1");
+  const auto item = ParseWire<content::OrderItem>(std::string("\x0d\x1e\x00\x00\x00\x15\x02\x00\x00\x00", 10));
+  Check(item.bundleid() == 30 && item.bundleversion() == 2, "order item bundle id and version are fixed32");
   const auto profile = ParseWire<game::UserProfile>(std::string("\x1d\x28\x00\x00\x00\x25\x27\x00\x00\x00", 10));
   Check(profile.level() == 40 && profile.levellastawarded() == 39, "profile levels are fixed32");
 }
@@ -1197,7 +1204,8 @@ std::map<std::string, json> Drain(Delivery& target)
 {
   std::map<std::string, json> uploads;
   while (auto upload = target.Next(store, now)) {
-    uploads[upload->Type()] = upload->Records();
+    for (auto& record : upload->Records())
+      uploads[upload->Type()].push_back(std::move(record));
     target.Complete(std::move(*upload), true, store.Generation(), now);
   }
   return uploads;
@@ -1319,6 +1327,227 @@ void StoreBundles()
   const auto got = Drain(other);
   Check(got.size() == 1 && got.contains("store_offer"), "store_bundles is honoured per target");
 }
+std::string OrderBytes(const std::string& id, const std::vector<uint32_t>& bundles, int64_t created = 1700000100)
+{
+  content::Order order;
+  order.set_orderid(id);
+  order.mutable_created()->set_seconds(created);
+  int64_t chest = 0;
+  for (const auto bundle : bundles) {
+    auto* item = order.add_orderitems();
+    item->set_bundleid(bundle);
+    auto* contents = item->mutable_content()->add_customized()->mutable_contents();
+    AddItem(contents, "21", "resource", 100 + chest);
+    AddItem(contents, "22", "resource", 5);
+    ++chest;
+  }
+  return order.SerializeAsString();
+}
+content::Bundles OrderSnapshot()
+{
+  content::Bundles response = StoreResponse();
+  // Bundle 31 has two prices of the same quantity.
+  auto* same = AddBundle(response, 31, "refining_ship_parts");
+  for (uint32_t quantity : {2u, 2u, 3u}) {
+    auto* cost = same->add_cost();
+    cost->set_quantity(quantity);
+    cost->add_cost_()->set_id("7");
+  }
+  // Bundles 32 and 33 have their own prices.
+  for (const auto& [id, category, rid] :
+       {std::tuple{32u, "refining_ship_parts", "4000000001"}, std::tuple{33u, "refining_materials", "4000000002"}}) {
+    auto* other = AddBundle(response, id, category);
+    for (uint32_t quantity : {1u, 2u, 5u}) {
+      auto* cost = other->add_cost();
+      cost->set_quantity(quantity);
+      auto* resource = cost->add_cost_();
+      resource->set_id(rid);
+      resource->set_amount(quantity * 100);
+    }
+  }
+  return response;
+}
+void StoreOrders()
+{
+  auto       target = Target();
+  const auto order  = [](const std::string& bytes) { ProcessStoreOrder({store.Generation(), bytes}); };
+  // Before any snapshot: nothing can be resolved.
+  order(OrderBytes("order-a", {30, 30}));
+  Check(Drain(target).empty(), "an order without a snapshot sends nothing");
+
+  ProcessStoreBundles({store.Generation(), OrderSnapshot().SerializeAsString()});
+  Drain(target);
+  order(OrderBytes("order-a", {30, 30}));
+  const auto sent = Drain(target);
+  Check(sent.size() == 1 && sent.at("store_order").size() == 1, "a refine order is sent");
+  const json expected = json::parse(R"({"type":"store_order","bid":30,"at":1700000100,"category":"refining_materials",
+    "tier":1,"paid":[{"rid":4000000000,"amount":2000}],
+    "chests":[[{"id":21,"kind":"resource","qty":100},{"id":22,"kind":"resource","qty":5}],
+              [{"id":21,"kind":"resource","qty":101},{"id":22,"kind":"resource","qty":5}]]})");
+  Check(sent.at("store_order")[0] == expected, "tier and paid come from the quantity match");
+  Check(sent.at("store_order")[0].dump().find("order-a") == std::string::npos, "the order id is not in the event");
+
+  // The same order again, even after the snapshot it resolves from changed, is not sent a second time: with the
+  // quantities swapped it would resolve to another tier and price.
+  order(OrderBytes("order-a", {30, 30}));
+  auto changed = OrderSnapshot();
+  changed.mutable_bundles_(0)->mutable_cost(0)->set_quantity(2);
+  changed.mutable_bundles_(0)->mutable_cost(1)->set_quantity(1);
+  ProcessStoreBundles({store.Generation(), changed.SerializeAsString()});
+  order(OrderBytes("order-a", {30, 30}));
+  Check(Drain(target).count("store_order") == 0, "a repeated order is not sent again");
+  ProcessStoreBundles({store.Generation(), OrderSnapshot().SerializeAsString()});
+  Drain(target);
+
+  order(OrderBytes("order-b", {30, 30, 30, 30}));
+  Check(!Drain(target).contains("store_order"), "an item count matching no price sends nothing");
+  order(OrderBytes("order-c", {31, 31}));
+  Check(!Drain(target).contains("store_order"), "two prices with the same quantity send nothing");
+  order(OrderBytes("order-d", {8}));
+  Check(!Drain(target).contains("store_order"), "an alliance games bundle sends nothing");
+  order(OrderBytes("order-e", {77, 77}));
+  Check(!Drain(target).contains("store_order"), "an unknown bundle sends nothing");
+  order(OrderBytes("order-f", {30, 10}));
+  order(OrderBytes("order-g", {0, 0}));
+  order(OrderBytes("order-h", {}));
+  order(OrderBytes("order-i", {30}, 0));
+  order(OrderBytes("", {30}));
+  Check(!Drain(target).contains("store_order"), "mixed, zero, empty or incomplete orders send nothing");
+
+  // One item and no customized content: an empty chest list.
+  content::Order bare;
+  bare.set_orderid("order-j");
+  bare.mutable_created()->set_seconds(1700000200);
+  bare.add_orderitems()->set_bundleid(30);
+  order(bare.SerializeAsString());
+  const auto single = Drain(target);
+  Check(single.contains("store_order") && single.at("store_order")[0].at("tier") == 0
+            && single.at("store_order")[0].at("chests") == json::parse("[[]]"),
+        "an item without customized content is an empty chest");
+
+  // An order list handed to the single-order processor does not parse as an Order: the list's field 1 is read as the
+  // string orderId, and the wrapped order holds a creation time whose varint bytes are not valid UTF-8. Nothing is
+  // sent.
+  const auto     wrapped = Field('\x0a', OrderBytes("order-k", {30}));
+  content::Order misread;
+  Check(!misread.ParseFromString(wrapped), "a wrapped order does not parse as an order");
+  order(wrapped);
+  Check(!Drain(target).contains("store_order"), "an order list read as a single order sends nothing");
+
+  // Only the most recent orders are remembered: an order pruned from the journal is delivered again if repeated.
+  for (size_t i = 0; i <= kRecentStoreOrders; ++i) {
+    order(OrderBytes("prune-" + std::to_string(i), {30, 30}));
+    Check(Drain(target).contains("store_order"), "every new order is sent");
+  }
+  order(OrderBytes("prune-" + std::to_string(kRecentStoreOrders), {30, 30}));
+  Check(!Drain(target).contains("store_order"), "a remembered order is not sent again");
+  order(OrderBytes("prune-0", {30, 30}));
+  Check(Drain(target).contains("store_order"), "an order pruned from the journal can be sent again");
+
+  // A target with only store_orders gets orders but not the snapshot; the bundles stay available to the processor.
+  store.Reset();
+  auto only_orders          = SyncTargetConfig{Options()};
+  only_orders.store_bundles = false;
+  only_orders.store_offers  = false;
+  Delivery other;
+  other.Configure(only_orders);
+  ProcessStoreBundles({store.Generation(), OrderSnapshot().SerializeAsString()});
+  order(OrderBytes("order-l", {30, 30, 30}));
+  const auto got = Drain(other);
+  Check(got.size() == 1 && got.contains("store_order") && got.at("store_order")[0].at("tier") == 2,
+        "a target with only store_orders receives no store bundles");
+}
+std::string OrderListBytes(const std::vector<std::string>& orders)
+{
+  content::Orders list;
+  for (const auto& order : orders)
+    list.add_orders_()->ParseFromString(order);
+  return list.SerializeAsString();
+}
+void StoreOrderLists()
+{
+  auto       target = Target();
+  const auto list   = [](const std::vector<std::string>& orders) {
+    ProcessStoreOrders({store.Generation(), OrderListBytes(orders)});
+  };
+  const auto single = [](const std::string& bytes) { ProcessStoreOrder({store.Generation(), bytes}); };
+  ProcessStoreBundles({store.Generation(), OrderSnapshot().SerializeAsString()});
+  Drain(target);
+
+  // A bulk purchase: three orders of three bundles in one response.
+  const std::vector<std::string> bulk{OrderBytes("list-a", {30, 30}), OrderBytes("list-b", {32}),
+                                      OrderBytes("list-c", {33, 33, 33, 33, 33})};
+  list(bulk);
+  const auto sent = Drain(target);
+  Check(sent.size() == 1 && sent.at("store_order").size() == 3, "every order of a list is sent");
+  std::map<int64_t, json> by_bundle;
+  for (const auto& record : sent.at("store_order")) {
+    by_bundle[record.at("bid").get<int64_t>()] = record;
+    Check(record.at("at") == 1700000100, "an order keeps its own time");
+    Check(record.dump().find("list-") == std::string::npos, "no order id is in a record");
+  }
+  Check(by_bundle.size() == 3 && by_bundle.at(30).at("tier") == 1 && by_bundle.at(32).at("tier") == 0
+            && by_bundle.at(33).at("tier") == 2,
+        "each order resolves its own tier");
+  Check(by_bundle.at(30).at("paid") == json::parse(R"([{"rid":4000000000,"amount":2000}])")
+            && by_bundle.at(32).at("paid") == json::parse(R"([{"rid":4000000001,"amount":100}])")
+            && by_bundle.at(33).at("paid") == json::parse(R"([{"rid":4000000002,"amount":500}])"),
+        "each order has its own price");
+  Check(by_bundle.at(30).at("chests").size() == 2 && by_bundle.at(32).at("chests").size() == 1
+            && by_bundle.at(33).at("chests").size() == 5,
+        "each order has a chest per item");
+  Check(by_bundle.at(30).at("category") == "refining_materials"
+            && by_bundle.at(32).at("category") == "refining_ship_parts",
+        "each order has its own category");
+  list(bulk);
+  Check(!Drain(target).contains("store_order"), "the same list again sends nothing");
+
+  // The same order as a single result and then inside a list is sent once; the list sends only the new one.
+  single(OrderBytes("list-d", {30}));
+  Check(Drain(target).at("store_order").size() == 1, "a single order is sent");
+  list({OrderBytes("list-d", {30}), OrderBytes("list-e", {30})});
+  Check(Drain(target).at("store_order").size() == 1, "an order already sent is not sent again from a list");
+  list({OrderBytes("list-e", {30})});
+  single(OrderBytes("list-e", {30}));
+  Check(!Drain(target).contains("store_order"), "and not the other way round either");
+
+  // One order that fails a rule does not stop the others.
+  list({OrderBytes("list-f", {77, 77}), OrderBytes("list-g", {8}), OrderBytes("list-h", {30, 10}),
+        OrderBytes("list-i", {32}), OrderBytes("list-j", {30}, 0), OrderBytes("list-k", {0}),
+        OrderBytes("list-l", {33, 33, 33, 33})});
+  const auto mixed = Drain(target);
+  Check(mixed.size() == 1 && mixed.at("store_order").size() == 1 && mixed.at("store_order")[0].at("bid") == 32,
+        "only the refining order of a mixed list is sent");
+
+  // Nothing to read.
+  list({});
+  ProcessStoreOrders({store.Generation(), std::string("\xff\xff\x01garbage")});
+  ProcessStoreOrders({store.Generation(), std::string()});
+  Check(!Drain(target).contains("store_order"), "an empty or unparseable list sends nothing");
+
+  // An order that repeats inside one list is sent once.
+  list({OrderBytes("list-m", {32}), OrderBytes("list-m", {32})});
+  Check(Drain(target).at("store_order").size() == 1, "an order repeated inside a list is sent once");
+
+  // A large bulk purchase: every order is kept, and the same list again sends nothing.
+  std::vector<std::string> large;
+  const uint32_t           bundles[] = {30, 32, 33};
+  for (size_t i = 0; i < 60; ++i)
+    large.push_back(OrderBytes("large-" + std::to_string(i), std::vector<uint32_t>(1 + i % 2, bundles[i % 3])));
+  list(large);
+  const auto many = Drain(target);
+  Check(many.size() == 1 && many.at("store_order").size() == 60, "all 60 orders of a large list are sent");
+  list(large);
+  Check(!Drain(target).contains("store_order"), "a large list again sends nothing");
+
+  // The target without store_orders gets nothing from the lists it is handed.
+  auto off         = SyncTargetConfig{Options()};
+  off.store_orders = false;
+  Delivery other;
+  other.Configure(off);
+  list({OrderBytes("list-n", {30})});
+  Check(!Drain(other).contains("store_order"), "a target without store_orders receives no orders");
+}
 void ProtobufJournals()
 {
   const auto body      = BattleReportBody(SyntheticJournal());
@@ -1400,6 +1629,8 @@ void Publish(Stream stream, RecordSet records, uint64_t generation, Update mode)
   if (generation == store.Generation())
     store.Apply(stream, std::move(records), mode);
 }
+std::shared_ptr<const json> LoadRecord(Stream stream, const json& key, uint64_t generation)
+{ return generation == store.Generation() ? store.Find(stream, key) : nullptr; }
 void QueueNewBattles(const std::vector<uint64_t>&, uint64_t) {}
 void CachePlayerNames(const Input&) {}
 void CacheAllianceNames(const Input&) {}
@@ -1463,6 +1694,8 @@ int main()
   run("wire types", WireTypes);
   run("store offer counts", StoreOfferCounts);
   run("store bundles", StoreBundles);
+  run("store orders", StoreOrders);
+  run("store order lists", StoreOrderLists);
   if (!failures)
     std::cout << "Sync wire and delivery tests passed\n";
   return failures ? 1 : 0;

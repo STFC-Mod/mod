@@ -59,6 +59,8 @@ namespace
       Spec{Stream::kSlots, &SyncConfig::slots, "slot"},
       Spec{Stream::kStoreBundles, &SyncConfig::store_bundles, "store_bundle"},
       Spec{Stream::kStoreOffers, &SyncConfig::store_offers, "store_offer"},
+      Spec{Stream::kStoreOrders, &SyncConfig::store_orders, "store_order", FullSync::kNever, nullptr, nullptr,
+           kRecentStoreOrders},
       Spec{Stream::kTech, &SyncConfig::tech, "ft"},
       Spec{Stream::kTraits, &SyncConfig::traits, "trait"},
   };
@@ -124,6 +126,15 @@ bool RecordStore::Contains(Stream stream, const json& key) const
 {
   const auto& records = streams_[static_cast<size_t>(stream)];
   return records && records->records.contains(key);
+}
+
+std::shared_ptr<const json> RecordStore::Find(Stream stream, const json& key) const
+{
+  const auto& records = streams_[static_cast<size_t>(stream)];
+  if (!records)
+    return nullptr;
+  const auto found = records->records.find(key);
+  return found == records->records.end() ? nullptr : found->second;
 }
 
 bool RecordStore::Apply(Stream stream, RecordSet records, Update mode)

@@ -224,6 +224,7 @@ enum class Stream {
   kSlots,
   kStoreBundles,
   kStoreOffers,
+  kStoreOrders,
   kTech,
   kTraits,
   kCount
@@ -241,6 +242,8 @@ using Snapshot = std::map<json, std::shared_ptr<const json>, RecordKeyLess>;
 inline constexpr size_t kRecentBattles = 300;
 // Fleet changes are a journal too, bounded like battles.
 inline constexpr size_t kRecentFleetChanges = 300;
+// Purchase results are a journal as well: each is delivered once, and only the recent ones are kept.
+inline constexpr size_t kRecentStoreOrders = 300;
 
 // The battle journals one target has acknowledged, kept across sessions so a login does not send it, or fetch from
 // the game server, what it already holds. Most recent last. The fingerprint identifies the endpoint they were
@@ -302,10 +305,12 @@ enum class Update { kMerge, kFull, kReplace };
 class RecordStore
 {
 public:
-  void     Reset();
-  bool     Apply(Stream stream, RecordSet records, Update mode = Update::kMerge);
-  bool     Contains(Stream stream, const json& key) const;
-  uint64_t Generation() const
+  void Reset();
+  bool Apply(Stream stream, RecordSet records, Update mode = Update::kMerge);
+  bool Contains(Stream stream, const json& key) const;
+  // The current record under `key`, or null.
+  std::shared_ptr<const json> Find(Stream stream, const json& key) const;
+  uint64_t                    Generation() const
   { return generation_; }
 
 private:
@@ -443,12 +448,16 @@ Processor ProcessorFor(EntityGroup::Kind kind);
 void      ProcessRealtimeSlot(const Input& input);
 void      ProcessStoreOffers(const Input& input);
 void      ProcessStoreBundles(const Input& input);
+void      ProcessStoreOrder(const Input& input);
+void      ProcessStoreOrders(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.
 void ProcessOwnProfile(const Input& input);
 
 // sync.cc. Publish drops records from an older session.
 void Publish(Stream stream, RecordSet records, uint64_t generation, Update mode = Update::kMerge);
 bool HasBattle(uint64_t id, uint64_t generation);
+// The record a stream holds under `key` in this session, or null. Processors read earlier responses through it.
+std::shared_ptr<const json> LoadRecord(Stream stream, const json& key, uint64_t generation);
 // Battle journals acknowledged across sessions. True when at least one target syncs battle logs and every such
 // target has acknowledged `id`. Any thread.
 bool BattleAckedEverywhere(uint64_t id);
