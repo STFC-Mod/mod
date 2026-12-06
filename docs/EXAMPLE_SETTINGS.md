@@ -18,6 +18,6 @@ The English example tracks the current code. Translations may lag behind; settin
 | 🇪🇸 Español | [Ejemplo en español](configuration/example_community_patch_settings_es.toml) |
 | 🇷🇺 Русский | [Пример на русском](configuration/example_community_patch_settings_ru.toml) |
 | 🇩🇰 Dansk | [Dansk eksempel](configuration/example_community_patch_settings_da.toml) |
-| 🇰🇷 한국어 | [한국어 예시](configuration/example_community_patch_settings_ko.toml) |
+| 🇰🇷 한국어 | [한국어 예제](configuration/example_community_patch_settings_ko.toml) |
 
 Save your settings file to reload changes. Settings under `[patches]` require a full game restart.
