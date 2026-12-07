@@ -38,6 +38,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      id-token: write
     env:
       STFC_MSVC_SCCACHE: "1"
       WINDOWS_SCCACHE_SCHEMA: "v1"
@@ -240,6 +241,61 @@ jobs:
           }
           Write-Host "Verified DLL provenance: $comments"
 
+      # Azure Artifact Signing runs only on protected main pushes in the
+      # upstream repository, and only when the owner configures it through the
+      # AZURE_CODESIGN_* variables. Signing before upload means the attestation
+      # and release jobs both consume the signed DLL unchanged.
+      - name: Azure login
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          github.ref == 'refs/heads/main' &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign Windows DLL with Artifact Signing
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          github.ref == 'refs/heads/main' &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        uses: azure/trusted-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_CODESIGN_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_CODESIGN_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CODESIGN_PROFILE }}
+          files: ${{ github.workspace }}\version.dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Verify Authenticode signature
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          github.ref == 'refs/heads/main' &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "version.dll"
+          if ($sig.Status -ne 'Valid') { throw "Authenticode verification failed: $($sig.Status) ($($sig.StatusMessage))" }
+          Write-Host "Signed by: $($sig.SignerCertificate.Subject)"
+
       - name: Upload
         uses: actions/upload-artifact@v7.0.1
         with:
@@ -334,6 +390,9 @@ jobs:
           subject-path: .artifacts/windows/version.dll
 
   build-mac:
+    # SKIP_MACOS_BUILD is an escape hatch for forks that only need the Windows
+    # artifacts. Leave it unset in upstream; releases require the macOS jobs.
+    if: vars.SKIP_MACOS_BUILD != 'true'
     name: build-mac (${{ matrix.arch }})
 
     strategy:
