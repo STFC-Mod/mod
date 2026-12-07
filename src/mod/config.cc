@@ -3,6 +3,7 @@
 
 #include "config.h"
 
+#include "config_save.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -391,6 +392,79 @@ std::optional<toml::table> ReadSettingsFile(std::string_view instead)
   return std::nullopt;
 }
 
+// toml++ reports Unicode columns. Keep every byte outside the edited value, including a UTF-8 BOM.
+size_t SettingsOffset(std::string_view text, toml::source_position pos)
+{
+  size_t offset = text.starts_with("\xEF\xBB\xBF") ? 3 : 0;
+  for (size_t line = 1; line < pos.line; ++line) {
+    offset = text.find('\n', offset);
+    if (offset == text.npos)
+      throw std::runtime_error("settings line is outside the document");
+    ++offset;
+  }
+  for (size_t column = 1; column < pos.column; ++column) {
+    if (offset == text.size() || text[offset] == '\n')
+      throw std::runtime_error("settings column is outside the line");
+    do {
+      ++offset;
+    } while (offset < text.size() && (static_cast<unsigned char>(text[offset]) & 0xc0) == 0x80);
+  }
+  return offset;
+}
+
+std::string WithMirrorSpaceTimer(const std::string& text, bool enabled)
+{
+  const auto                 original   = toml::parse(text);
+  const auto*                graphics   = original.get_as<toml::table>("graphics");
+  constexpr std::string_view key        = "mirror_space_timer";
+  const std::string          literal    = enabled ? "true" : "false";
+  const std::string          newline    = text.contains("\r\n") ? "\r\n" : "\n";
+  const std::string          assignment = std::string(key) + " = " + literal;
+  std::string                edited     = text;
+  if (!graphics) {
+    if (original.contains("graphics"))
+      throw std::runtime_error("graphics is not a table");
+    if (!edited.empty() && !edited.ends_with('\n'))
+      edited += newline;
+    edited += "[graphics]" + newline + assignment + newline;
+  } else if (const auto* current = graphics->get(key)) {
+    if (!current->is_boolean())
+      throw std::runtime_error("mirror_space_timer is not a boolean");
+    if (current->value<bool>() == enabled)
+      return text;
+    const auto begin = SettingsOffset(text, current->source().begin);
+    const auto end   = SettingsOffset(text, current->source().end);
+    edited.replace(begin, end - begin, literal);
+  } else {
+    const auto start = SettingsOffset(text, graphics->source().begin);
+    if (text.at(start) == '{') {
+      edited.insert(start + 1, " " + assignment + (graphics->empty() ? " " : ", "));
+    } else if (text.at(start) == '[') {
+      const auto eol = text.find('\n', start);
+      if (eol == text.npos)
+        edited += newline + assignment + newline;
+      else
+        edited.insert(eol + 1, assignment + newline);
+    } else {
+      // A dotted assignment made an implicit graphics table. Add another root-level dotted key.
+      edited.insert(SettingsOffset(text, {1, 1}), "graphics." + assignment + newline);
+    }
+  }
+  // The only edit is one literal replacement or insertion. Verify the assignment landed in the intended table.
+  const auto timer_is_set = [&] { return toml::parse(edited)["graphics"][key].value<bool>() == enabled; };
+  try {
+    if (timer_is_set())
+      return edited;
+  } catch (const toml::parse_error&) {
+    // Inserting below [graphics.child] can collide with a child key of the same name.
+  }
+  // A child header can define graphics implicitly. TOML allows declaring its parent afterward.
+  edited = text + newline + "[graphics]" + newline + assignment + newline;
+  if (!timer_is_set())
+    throw std::runtime_error("could not preserve the settings document");
+  return edited;
+}
+
 // Heads the runtime vars file; the placeholders are File::DefaultConfig() and File::Config().
 constexpr std::string_view kVarsHeader = R"(#######################################################################
 #######################################################################
@@ -492,6 +566,24 @@ bool Config::Reload()
   return true;
 }
 
+bool Config::SetMirrorSpaceTimer(bool enabled)
+{
+  try {
+    const auto path     = File::Path(File::Config());
+    const auto original = ReadConfigText(path);
+    const auto edited   = WithMirrorSpaceTimer(original, enabled);
+    if (edited != original && !ReplaceConfigText(path, edited, original)) {
+      spdlog::warn("[ModSettings] Settings changed during save; try the timer toggle again");
+      return false;
+    }
+    Get().graphics.mirror_space_timer = enabled;
+    return true;
+  } catch (const std::exception& error) {
+    spdlog::warn("[ModSettings] Could not save Mirror Space timer: {}", error.what());
+    return false;
+  }
+}
+
 void Config::ReloadIfChanged()
 {
   // Editors save in steps (truncate, then write) and an empty file is valid TOML, so a change is only applied once
@@ -560,6 +652,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"loadingtiphooks", &Patches::loadingtiphooks},
       {"miscpatches", &Patches::miscpatches},
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
+      {"nativesettingshooks", &Patches::nativesettingshooks},
       {"objecttracker", &Patches::objecttracker},
       {"officersorthooks", &Patches::officersorthooks},
       {"panhooks", &Patches::panhooks},

@@ -22,7 +22,7 @@ Features depend on the game client. A client update can break a hook until the m
 | Haven | Extend camera range while keeping road surfaces above the ground. `graphics.haven_zoom = 0.0` uses the native range. |
 | Fleet labels | Choose native, expanded, compact, or zoom-threshold detail separately for player and non-player fleets. |
 | Window and cursor | Resize the game window freely on Windows and control whether the game replaces the system cursor. |
-| Mirror space timer | Show the earliest remaining ship countdown in the viewed Mirror system, below Help All, Engage and Claim. Enable `mirror_space_timer` in `[graphics]`. Disabled by default. |
+| Mirror space timer | Show the earliest remaining ship countdown in the viewed Mirror system, below Help All, Engage and Claim. Switch **Mirror Space timer** on in **Settings → Mod Settings**, or set `mirror_space_timer = true` in `[graphics]`. The toggle saves to the active settings TOML. Disabled by default. |
 | Anomaly timer | Show the remaining time in a Galactic Anomaly system. Disabled by default. |
 
 `fr_scale` scales system-view backdrop renderables.

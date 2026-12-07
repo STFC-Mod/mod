@@ -363,6 +363,8 @@ loadingscreenhooks = true
 loadingtiphooks = true
 miscpatches = true
 missionhudtweakshooks = true
+# Add the Mod Settings page to the in-game Settings screen.
+nativesettingshooks = true
 objecttracker = true
 officersorthooks = true
 panhooks = true

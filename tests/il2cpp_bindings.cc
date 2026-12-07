@@ -346,7 +346,9 @@ void              DelegateInvoker(Il2CppMethodPointer, const MethodInfo*, void* 
   // Delegate(object target, IntPtr method): the second argument points at the MethodInfo address.
   auto* delegate   = static_cast<Il2CppDelegate*>(self);
   delegate_target  = *static_cast<const MethodInfo**>(args[1]);
-  delegate->method = delegate_target;
+  delegate->method           = delegate_target;
+  delegate->target           = static_cast<Il2CppObject*>(args[0]);
+  delegate->invoke_impl_this = delegate->target;
 }
 void NativeTarget() {}
 
@@ -601,6 +603,15 @@ END_API
 API(void, il2cpp_format_exception, (const Il2CppException*, char* message, int size))
 { std::snprintf(message, size, "NullReferenceException"); }
 END_API
+API(Il2CppGCHandle, il2cpp_gchandle_new, (Il2CppObject * object, bool))
+{ return reinterpret_cast<Il2CppGCHandle>(new Il2CppObject*(object)); }
+END_API
+API(Il2CppObject*, il2cpp_gchandle_get_target, (Il2CppGCHandle handle))
+{ return *reinterpret_cast<Il2CppObject**>(handle); }
+END_API
+API(void, il2cpp_gchandle_free, (Il2CppGCHandle handle))
+{ delete reinterpret_cast<Il2CppObject**>(handle); }
+END_API
 API(Il2CppObject*, il2cpp_object_new, (const Il2CppClass* klass))
 {
   if (klass == &action_class.klass) {
@@ -830,6 +841,23 @@ int main()
   Require(delegate && delegate_target == target.Info()
               && delegate->method_ptr == reinterpret_cast<Il2CppMethodPointer>(&NativeTarget),
           "static delegate");
+
+  // Bind an instance getter to the same closed delegate shape used by a native settings row.
+  AddMethod(action_class, "Invoke", nullptr, T(int_class), {});
+  auto getter = *Base::Class::Method("get_Count").Info();
+  getter.invoker_method = [](Il2CppMethodPointer, const MethodInfo*, void*, void**, void*) {};
+  auto* closed = reinterpret_cast<Il2CppDelegate*>(
+      il2cpp::NewClosedDelegate(&action_class.klass, base, il2cpp::Method(&getter)));
+  Require(closed && closed->method == &getter && closed->target == &base_object.header
+              && closed->invoke_impl_this == closed->target && closed->invoke_impl == getter.methodPointer
+              && closed->method_ptr == getter.methodPointer,
+          "closed delegate keeps its receiver and callback");
+  Require(reinterpret_cast<decltype(&Base_get_Count)>(closed->invoke_impl)(closed->target, closed->method)
+              == base_object.count,
+          "closed delegate invokes the bound getter");
+  Require(!il2cpp::NewClosedDelegate(&action_class.klass, base, Base::Class::Method("OnEvent"))
+              && !il2cpp::NewClosedDelegate(&other_class.klass, base, il2cpp::Method(&getter)),
+          "closed delegate rejects a static callback or an unrelated delegate class");
 
   // Hook lookups by count and by parameter type names.
   Require(Base::Class::Method("Select", {"System.Boolean"}).Pointer() == reinterpret_cast<void*>(&Base_Select_Bool),

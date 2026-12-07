@@ -192,6 +192,9 @@ void StoreSearchRegenerated(ShopListScrollerViewController* store);
 // when it did.
 bool FocusModSearchBox();
 
+// settings.cc
+extern const Feature kModSettings;
+
 // shop.cc
 extern const Feature kGiftsAutoOpen;
 extern const Feature kShopLimits;

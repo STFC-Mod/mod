@@ -1,5 +1,6 @@
 // Real reloads against an isolated filesystem boundary, including readers that outlive a settings replacement.
 #include "config.h"
+#include "config_save.h"
 #include "file.h"
 
 #include <spdlog/spdlog.h>
@@ -122,8 +123,43 @@ int main()
     Check(Config::Sync::Get() == current && Shortcut::Describe(Action::kQuit) == "F2"
               && Config::Get().graphics.ui_scale == ui_scale,
           "a rejected reload changes neither settings, snapshots nor bindings");
+    const auto path        = directory / config_name;
+    const auto write_bytes = [&](std::string_view value) {
+      std::ofstream out(path, std::ios::binary);
+      out.exceptions(std::ios::badbit | std::ios::failbit);
+      out << value;
+    };
+    const std::string comments = "# keep me\r\n[graphics] # map\r\n  'mirror_space_timer' = false  # timer\r\n";
+    write_bytes(comments);
+    Check(Config::SetMirrorSpaceTimer(true) && Config::Get().graphics.mirror_space_timer, "timer applies immediately");
+    auto saved = comments;
+    saved.replace(saved.find("false"), 5, "true");
+    Check(ReadConfigText(path) == saved, "timer save preserves comments, quoted keys and CRLF");
+    Check(Config::Reload() && Config::Get().graphics.mirror_space_timer, "saved timer is read on reload");
+    Check(Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == comments, "timer switches off again");
+
+    for (const auto* document :
+         {"", "[ui]\n", "[graphics] # no newline", "graphics.zoom = 10\n", "graphics = { zoom = 12 }\n",
+          "[graphics.other]\ncustom = nan\n", "[graphics.other]\nmirror_space_timer = false\n",
+          "\xEF\xBB\xBFgraphics = { 'café' = 1, mirror_space_timer = false }\r\n"}) {
+      write_bytes(document);
+      Check(Config::SetMirrorSpaceTimer(true) && Config::Reload() && Config::Get().graphics.mirror_space_timer,
+            "set timer with missing key or nonstandard TOML layout");
+    }
+    write_bytes("graphics = 42\n");
+    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == "graphics = 42\n"
+              && Config::Get().graphics.mirror_space_timer,
+          "invalid section leaves file and runtime alone");
+    write_bytes("[graphics]\nmirror_space_timer = 'manual'\n");
+    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path).contains("'manual'"), "declines a non-boolean");
+    write_bytes("[graphics]\n# external edit\n");
+    Check(!ReplaceConfigText(path, "[graphics]\nmirror_space_timer = true\n", "[graphics]\n")
+              && ReadConfigText(path).contains("# external edit"),
+          "a concurrent external edit survives");
+
+    const auto before_invalid = Config::Sync::Get();
     Write("[broken");
-    Check(!Config::Reload() && Config::Sync::Get() == current && Shortcut::Describe(Action::kQuit) == "F2",
+    Check(!Config::SetMirrorSpaceTimer(false) && !Config::Reload() && Config::Sync::Get() == before_invalid,
           "invalid TOML preserves the current settings");
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
