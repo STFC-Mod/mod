@@ -1,6 +1,7 @@
 #include "features/occupied_node_cycle.h"
 
 #include <cassert>
+#include <cmath>
 
 int main()
 {
@@ -40,8 +41,30 @@ int main()
   cycle.phase = Cycle::Phase::kLoot;
   assert(cycle.Matches(origin, fleet, start + 103s));
   assert(!cycle.Matches(origin, node, start + 103s));
+  // From ship strength the cycle returns to the node's mining card, which it then holds while it stays selected.
+  cycle.Wait(Cycle::Phase::kAwaitMining, start + 104s);
+  assert(cycle.Active() && cycle.Pending());
+  assert(cycle.Matches(origin, fleet, start + 104s));
+  assert(cycle.Matches(origin, 0, start + 104s));
+  assert(cycle.Matches(origin, node, start + 105s));
+  assert(!cycle.Matches(origin, node, start + 106s));
+  cycle.phase = Cycle::Phase::kMining;
+  assert(!cycle.Pending());
+  assert(cycle.Matches(origin, node, start + 200s));
+  assert(!cycle.Matches(origin, fleet, start + 200s));
+  assert(!cycle.Matches(origin, 0, start + 200s));
+  assert(!cycle.Matches({4, origin.system + 1, 1}, node, start + 200s));
   cycle.Clear();
   assert(!cycle.Active() && cycle.node == 0 && cycle.occupant == 0);
+
+  // The mining line shown on the occupant's card.
+  assert(GroupedNumber(0) == "0" && GroupedNumber(999) == "999" && GroupedNumber(1000) == "1,000");
+  assert(GroupedNumber(1234567) == "1,234,567");
+  assert(ShortDuration(0).empty() && ShortDuration(-5).empty() && ShortDuration(NAN).empty());
+  assert(ShortDuration(INFINITY).empty() && ShortDuration(30) == "<1m" && ShortDuration(720) == "12m");
+  assert(ShortDuration(11100) == "3h 05m" && ShortDuration(187200) == "2d 4h");
+  assert(MiningLine("Parsteel", 12345, 1200, 11100) == "Parsteel | 12,345 left | 1,200/h | 3h 05m");
+  assert(MiningLine("", -3, 0, NAN) == "Mining | 0 left");
   assert(cycle.Begin(origin, node, fleet + 1, start + 105s));
   assert(cycle.occupant == fleet + 1);
   AutoOpen auto_open;

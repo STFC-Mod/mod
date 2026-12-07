@@ -3,6 +3,7 @@
 // The object viewer cards shown for targets in space, and their scan, engage and armada buttons.
 
 #include "fleet.h"
+#include "mining.h"
 #include "navigation.h"
 #include "ui.h"
 
@@ -33,6 +34,10 @@ struct RewardsButtonWidget : Widget<BattleTargetData> {
 
   VisibilityController* rewardsController()
   { return Field<"_rewardsController", VisibilityController*>(); }
+  TextLocalizer* rewardTitleLabel()
+  { return Field<"_rewardTitleLabel", TextLocalizer*>(); }
+  TextLocalizer* cargoInfoLabel()
+  { return Field<"_cargoInfoLabel", TextLocalizer*>(); }
 };
 
 struct ScanEngageButtonsWidget : Widget<BattleTargetData> {
@@ -98,6 +103,9 @@ struct MiningObjectViewerWidget : ObjectViewerBaseWidget {
   { return Field<"_occupiedState", OccupiedState>(); }
   ScanEngageButtonsWidget* scanEngageButtonsWidget()
   { return Field<"_scanEngageButtonsWidget", ScanEngageButtonsWidget*>(); }
+  // The slot the card shows; the card is pooled, so read it only while the card is shown.
+  MiningSlotData* nodeSlot()
+  { return Field<"_nodeSlot", MiningSlotData*>(); }
   void Show()
   { Call<"Show", void()>(); }
   void MineClicked()

@@ -553,6 +553,11 @@ struct ResourceSpec : il2cpp::Object {
   // Such as "Resource_FactionPoint_Federation".
   Il2CppString* resourceId()
   { return Field<"resourceId_", Il2CppString*>(); }
+  // The internal name, used where no translation is found.
+  Il2CppString* name()
+  { return Field<"name_", Il2CppString*>(); }
+  IdRefs* idRefs()
+  { return Field<"idRefs_", IdRefs*>(); }
 };
 
 struct ForbiddenTech : il2cpp::Object {

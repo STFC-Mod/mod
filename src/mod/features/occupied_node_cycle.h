@@ -1,7 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 namespace occupied_node
 {
@@ -37,9 +41,10 @@ struct AutoOpen {
 };
 
 // Keep identities, never pooled viewers or managed contexts, between frames.
+// The view cycles cargo, ship strength, then the node's own mining card, and back to cargo.
 struct Cycle {
   using Clock = std::chrono::steady_clock;
-  enum class Phase { kIdle, kAwaitLoot, kLoot, kStrength };
+  enum class Phase { kIdle, kAwaitLoot, kLoot, kStrength, kAwaitMining, kMining };
   Phase             phase = Phase::kIdle;
   Address           address;
   int64_t           node = 0, occupant = 0;
@@ -48,7 +53,7 @@ struct Cycle {
   bool Active() const
   { return phase != Phase::kIdle; }
   bool Pending() const
-  { return phase == Phase::kAwaitLoot; }
+  { return phase == Phase::kAwaitLoot || phase == Phase::kAwaitMining; }
   void Clear()
   { *this = {}; }
 
@@ -74,7 +79,48 @@ struct Cycle {
   {
     if (!Active() || current != address || (Pending() && now >= deadline))
       return false;
+    // The mining card belongs to the cycle only while it was asked for; dismissing it ends the cycle.
+    if (phase == Phase::kMining)
+      return selected == node;
     return selected == occupant || (Pending() && (selected == 0 || selected == node));
   }
 };
+
+// 1234567 as "1,234,567".
+inline std::string GroupedNumber(uint64_t value)
+{
+  auto digits = std::to_string(value);
+  for (auto i = static_cast<int64_t>(digits.size()) - 3; i > 0; i -= 3)
+    digits.insert(static_cast<size_t>(i), ",");
+  return digits;
+}
+
+// Seconds as "2d 4h", "3h 05m", "12m" or "<1m"; empty when not a positive, finite time.
+inline std::string ShortDuration(double seconds)
+{
+  if (!std::isfinite(seconds) || seconds <= 0)
+    return {};
+  const auto minutes = static_cast<int64_t>(std::min(seconds, 1e12) / 60);
+  if (minutes < 1)
+    return "<1m";
+  const auto days = minutes / 1440, hours = minutes / 60 % 24, mins = minutes % 60;
+  if (days > 0)
+    return std::to_string(days) + "d " + std::to_string(hours) + "h";
+  if (hours > 0)
+    return std::to_string(hours) + "h " + (mins < 10 ? "0" : "") + std::to_string(mins) + "m";
+  return std::to_string(mins) + "m";
+}
+
+// The node's mining data as one line for the occupant's card: "Parsteel | 12,345 left | 1,200/h | 3h 05m".
+// The rate and time are left out when unknown.
+inline std::string MiningLine(std::string_view resource, int64_t remaining, int64_t per_hour, double seconds_left)
+{
+  std::string line(resource.empty() ? "Mining" : resource);
+  line += " | " + GroupedNumber(static_cast<uint64_t>(std::max<int64_t>(remaining, 0))) + " left";
+  if (per_hour > 0)
+    line += " | " + GroupedNumber(static_cast<uint64_t>(per_hour)) + "/h";
+  if (const auto time = ShortDuration(seconds_left); !time.empty())
+    line += " | " + time;
+  return line;
+}
 } // namespace occupied_node
