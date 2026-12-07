@@ -40,6 +40,19 @@ int main()
   cycle.phase = Cycle::Phase::kLoot;
   assert(cycle.Matches(origin, fleet, start + 103s));
   assert(!cycle.Matches(origin, node, start + 103s));
+  // From ship strength the cycle returns to the node's mining card, which it then holds while it stays selected.
+  cycle.Wait(Cycle::Phase::kAwaitMining, start + 104s);
+  assert(cycle.Active() && cycle.Pending());
+  assert(cycle.Matches(origin, fleet, start + 104s));
+  assert(cycle.Matches(origin, 0, start + 104s));
+  assert(cycle.Matches(origin, node, start + 105s));
+  assert(!cycle.Matches(origin, node, start + 106s));
+  cycle.phase = Cycle::Phase::kMining;
+  assert(!cycle.Pending());
+  assert(cycle.Matches(origin, node, start + 200s));
+  assert(!cycle.Matches(origin, fleet, start + 200s));
+  assert(!cycle.Matches(origin, 0, start + 200s));
+  assert(!cycle.Matches({4, origin.system + 1, 1}, node, start + 200s));
   cycle.Clear();
   assert(!cycle.Active() && cycle.node == 0 && cycle.occupant == 0);
   assert(cycle.Begin(origin, node, fleet + 1, start + 105s));

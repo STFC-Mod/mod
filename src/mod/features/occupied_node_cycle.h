@@ -37,9 +37,10 @@ struct AutoOpen {
 };
 
 // Keep identities, never pooled viewers or managed contexts, between frames.
+// The view cycles cargo, ship strength, then the node's own mining card, and back to cargo.
 struct Cycle {
   using Clock = std::chrono::steady_clock;
-  enum class Phase { kIdle, kAwaitLoot, kLoot, kStrength };
+  enum class Phase { kIdle, kAwaitLoot, kLoot, kStrength, kAwaitMining, kMining };
   Phase             phase = Phase::kIdle;
   Address           address;
   int64_t           node = 0, occupant = 0;
@@ -48,7 +49,7 @@ struct Cycle {
   bool Active() const
   { return phase != Phase::kIdle; }
   bool Pending() const
-  { return phase == Phase::kAwaitLoot; }
+  { return phase == Phase::kAwaitLoot || phase == Phase::kAwaitMining; }
   void Clear()
   { *this = {}; }
 
@@ -74,6 +75,9 @@ struct Cycle {
   {
     if (!Active() || current != address || (Pending() && now >= deadline))
       return false;
+    // The mining card belongs to the cycle only while it was asked for; dismissing it ends the cycle.
+    if (phase == Phase::kMining)
+      return selected == node;
     return selected == occupant || (Pending() && (selected == 0 || selected == node));
   }
 };

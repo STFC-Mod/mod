@@ -430,6 +430,10 @@ void OccupiedInspectionFrame()
     ClearOccupiedInspection();
     return;
   }
+  if (occupied_cycle.phase == InspectionPhase::kAwaitMining && selected.mine && selected.poi == occupied_cycle.node) {
+    occupied_cycle.phase = InspectionPhase::kMining;
+    return;
+  }
   if (occupied_cycle.phase == InspectionPhase::kAwaitLoot && selected.ship && selected.poi == occupied_cycle.occupant
       && selected.fleet == occupied_cycle.occupant) {
     auto* rewards = selected.ship->rewardsButtonWidget();
@@ -495,6 +499,18 @@ bool InspectOccupiedNode()
   if (cargo->IsShown()) {
     cargo->Hide();
     occupied_cycle.phase = InspectionPhase::kStrength;
+  } else if (occupied_cycle.phase == InspectionPhase::kStrength) {
+    // Back to the node's own mining card, so its resource data can be read; the next press reopens cargo.
+    if (!navigation->CanSelectPoi(occupied_cycle.node)) {
+      occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+      return true;
+    }
+    occupied_cycle.Wait(InspectionPhase::kAwaitMining, occupied_node::Cycle::Clock::now());
+    navigation->HideInteraction();
+    if (!navigation->SelectPoi(occupied_cycle.node)) {
+      spdlog::debug("[OccupiedNodeInspection] mining node selection failed");
+      ClearOccupiedInspection();
+    }
   } else {
     occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
   }
