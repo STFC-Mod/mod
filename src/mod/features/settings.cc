@@ -1,4 +1,4 @@
-// [patches] nativesettingshooks adds Mod Settings; its first row edits [graphics] mirror_space_timer.
+// [patches] nativesettingshooks adds Mod Settings for [control] save_settings and [graphics] mirror_space_timer.
 #include "config.h"
 #include "features/features.h"
 #include "settings/native_boolean_callback.h"
@@ -12,51 +12,68 @@
 
 namespace
 {
-constexpr std::string_view               kModSettingsTitle = "Mod Settings";
-constexpr std::string_view               kMirrorTimerLabel = "Mirror Space timer";
-mod_settings::NativeCallback<bool>       mirror_get;
-mod_settings::NativeCallback<void, bool> mirror_set;
+constexpr std::string_view kModSettingsTitle = "Mod Settings";
+struct SettingsToggle {
+  std::string_view label;
+  bool (*read)();
+  bool (*write)(bool);
+  mod_settings::NativeCallback<bool> getter;
+};
+SettingsToggle            save_settings{"Save changes to TOML",
+                                        [] { return Config::Get().control.save_settings; },
+                                        Config::SetSaveSettings,
+                                        {}};
+SettingsToggle            mirror_timer{"Mirror Space timer",
+                                       [] { return Config::Get().graphics.mirror_space_timer; },
+                                       Config::SetMirrorSpaceTimer,
+                                       {}};
+constexpr SettingsToggle* kToggles[] = {&save_settings, &mirror_timer};
+
+mod_settings::NativeCallback<void, bool> toggle_set;
 mod_settings::NativeCallback<int>        settings_query;
 
-// A single toggle can read the live config directly. Only its input hook writes, never a bind or refresh.
-bool MirrorTimerValue(Il2CppObject*, const MethodInfo*)
-{ return Config::Get().graphics.mirror_space_timer; }
-void MirrorTimerRenderCallback(Il2CppObject*, bool, const MethodInfo*) {}
+template <SettingsToggle& Row> bool ToggleValue(Il2CppObject*, const MethodInfo*)
+{ return Row.read(); }
+void ToggleRenderCallback(Il2CppObject*, bool, const MethodInfo*) {}
 int  ModSettingsVisible(Il2CppObject*, const MethodInfo*)
 { return 0; } // OptionState.Visible
 
-bool IsMirrorTimer(ToggleOptionContext* row)
+SettingsToggle* FindToggle(ToggleOptionContext* row)
 {
-  return row && settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(row->Query()))
-         && row->HasLabel(kMirrorTimerLabel);
+  if (row && settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(row->Query())))
+    for (auto* toggle : kToggles)
+      if (row->HasLabel(toggle->label))
+        return toggle;
+  return nullptr;
 }
 
-thread_local ToggleOptionWidget* rendering_timer = nullptr;
+thread_local ToggleOptionWidget* rendering_toggle = nullptr;
 void                             ToggleOptionWidget_SetWidgetData_Hook(auto original, ToggleOptionWidget* _this)
 {
-  if (!IsMirrorTimer(_this->Context()))
+  if (!FindToggle(_this->Context()))
     return original(_this);
   struct RenderScope {
     ToggleOptionWidget* previous;
     ~RenderScope()
-    { rendering_timer = previous; }
-  } scope{std::exchange(rendering_timer, _this)};
+    { rendering_toggle = previous; }
+  } scope{std::exchange(rendering_toggle, _this)};
   original(_this);
 }
 
 void ToggleOptionWidget_OnToggleValueChanged_Hook(auto original, ToggleOptionWidget* _this, bool desired)
 {
-  auto* row = _this->Context();
-  if (!IsMirrorTimer(row))
+  auto* row    = _this->Context();
+  auto* toggle = FindToggle(row);
+  if (!toggle)
     return original(_this, desired);
-  // A native bind on a recycled widget can emit a toggle change. Only a player action writes TOML.
-  if (_this == rendering_timer)
+  // A native bind on a recycled widget can emit a toggle change. Only a player action changes a setting.
+  if (_this == rendering_toggle)
     return;
-  if (desired != Config::Get().graphics.mirror_space_timer) {
-    if (!Config::SetMirrorSpaceTimer(desired) && _this->Context() == row)
+  if (desired != toggle->read()) {
+    if (!toggle->write(desired) && _this->Context() == row)
       _this->Call<"SetWidgetData">();
   }
-  if (_this->Context() == row && desired == Config::Get().graphics.mirror_space_timer)
+  if (_this->Context() == row && desired == toggle->read())
     original(_this, desired);
 }
 
@@ -79,9 +96,8 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
   const auto add_category = SettingsContext::Class::Method<SettingsContext::AddCategory>("AddCategory");
   const auto add_toggle   = SettingsContext::Class::Method<SettingsContext::AddToggle>("AddToggle");
   auto       query        = SettingsContext::Delegate(add_category, 3, _this, settings_query.method());
-  auto       getter       = SettingsContext::Delegate(add_toggle, 2, _this, mirror_get.method());
-  auto       setter       = SettingsContext::Delegate(add_toggle, 3, _this, mirror_set.method());
-  if (!staged || !query || !getter || !setter)
+  auto       setter       = SettingsContext::Delegate(add_toggle, 3, _this, toggle_set.method());
+  if (!staged || !query || !setter)
     return;
   // The native localizer displays an unknown identifier as its text.
   auto* title = il2cpp::NewString(kModSettingsTitle);
@@ -90,19 +106,26 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
   auto  page     = il2cpp::GcHandle::Strong(context->Call<"AddCategory", SettingsContext::AddCategory>(
       staged.Get<SettingsContainerContext>(), title, title, query.Get<SettingsDelegate>()));
   auto* category = page.Get<SettingsCategoryContext>();
-  auto* label    = il2cpp::NewString(kMirrorTimerLabel);
-  if (!category || !label || !category->HasLabel(kModSettingsTitle))
+  if (!category || !category->HasLabel(kModSettingsTitle))
     return;
-  context->Call<"AddToggle", SettingsContext::AddToggle>(category, label, getter.Get<SettingsDelegate>(),
-                                                         setter.Get<SettingsDelegate>());
-  auto* rows   = category->Children();
-  auto* item   = rows && rows->Count() == 1 ? (*rows)[0] : nullptr;
-  auto* toggle = item ? item->As<ToggleOptionContext>() : nullptr;
-  if (!toggle || !toggle->HasLabel(kMirrorTimerLabel))
-    return;
-  toggle->Set<"QueryOptionState">(query.Get<SettingsDelegate>());
-  if (!IsMirrorTimer(toggle))
-    return;
+  int32_t count = 0;
+  for (auto* setting : kToggles) {
+    auto  getter = SettingsContext::Delegate(add_toggle, 2, _this, setting->getter.method());
+    auto* label  = il2cpp::NewString(setting->label);
+    if (!getter || !label)
+      return;
+    context->Call<"AddToggle", SettingsContext::AddToggle>(category, label, getter.Get<SettingsDelegate>(),
+                                                           setter.Get<SettingsDelegate>());
+    auto* rows = category->Children();
+    ++count;
+    auto* item   = rows && rows->Count() == count ? (*rows)[count - 1] : nullptr;
+    auto* toggle = item ? item->As<ToggleOptionContext>() : nullptr;
+    if (!toggle || !toggle->HasLabel(setting->label))
+      return;
+    toggle->Set<"QueryOptionState">(query.Get<SettingsDelegate>());
+    if (FindToggle(toggle) != setting)
+      return;
+  }
   staged.Get<SettingsContainerContext>()->Call<"RemoveChild", void(SettingsOptionContext*)>(category);
   auto* staged_rows = staged.Get<SettingsContainerContext>()->Children();
   if (staged_rows && staged_rows->Count() == 0 && !category->Get<"Parent", SettingsContainerContext*>())
@@ -114,8 +137,9 @@ bool InstallModSettings()
   const auto get   = SettingsSectionDirector::Class::Method<bool()>("IsBorgCubeCuttingBeamConfirmationOn");
   const auto set   = SettingsSectionDirector::Class::Method<void(bool)>("ToggleBorgCubeCuttingBeamConfirmation");
   const auto query = SettingsSectionDirector::QueryMethod();
-  if (!mirror_get.Initialize(get.Info(), MirrorTimerValue)
-      || !mirror_set.Initialize(set.Info(), MirrorTimerRenderCallback)
+  if (!save_settings.getter.Initialize(get.Info(), ToggleValue<save_settings>)
+      || !mirror_timer.getter.Initialize(get.Info(), ToggleValue<mirror_timer>)
+      || !toggle_set.Initialize(set.Info(), ToggleRenderCallback)
       || !settings_query.Initialize(query.Info(), ModSettingsVisible)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;

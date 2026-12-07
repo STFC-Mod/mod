@@ -142,6 +142,7 @@ public:
   // Re-reads the settings file and makes it current, rebinding shortcuts. A file that does not parse keeps the
   // current settings. [patches] decides which hooks are installed, so its changes wait for a restart. Game thread.
   static bool Reload();
+  static bool SetSaveSettings(bool enabled);
   static bool SetMirrorSpaceTimer(bool enabled);
   // The frame tick's check: reloads once the settings file has changed and then stayed unchanged for a second.
   static void ReloadIfChanged();
@@ -204,6 +205,7 @@ public:
   } patches;
 
   struct Control {
+    bool save_settings                   = false;
     bool primary_requires_visible_target = false;
     bool kirshara_fixes                  = true;
     bool queue_enabled                   = true;
