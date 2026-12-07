@@ -10,6 +10,7 @@
 
 #include "game/app.h"
 #include "game/fleet.h"
+#include "game/mining.h"
 #include "game/navigation.h"
 #include "game/queues.h"
 #include "game/ui.h"
@@ -26,6 +27,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <utility>
 
 namespace
@@ -388,10 +390,149 @@ InspectionSelection SelectedInspectionTarget()
   return {};
 }
 
+// --- Occupied node mining data on the occupant's card ---
+
+// The node's slot, as its mining card showed it when the inspection began. Identities only, never the pooled card.
+int64_t occupied_mining_node = 0, occupied_mining_slot = 0;
+// The resource name last localized, so a refresh does not localize it again.
+int64_t     occupied_resource_id = 0;
+std::string occupied_resource_name;
+// When the line is next rebuilt; the game updates the slot about once a second.
+occupied_node::Cycle::Clock::time_point occupied_mining_refresh{};
+
+// The rewards label this file set, so it is only cleared while it still reads that.
+struct MiningInfoLabel {
+  il2cpp::GcHandle handle;
+  std::string      text;
+
+  TextLocalizer* Get() const
+  { return handle.Get<TextLocalizer>(); }
+
+  void Clear()
+  {
+    auto*      label    = Get();
+    const auto previous = std::exchange(text, {});
+    handle.Reset();
+    if (unity::Alive(label) && label->textOverride() && il2cpp::ToUtf8(label->CurrentText()) == previous)
+      label->ClearTextOverride();
+  }
+
+  void Apply(TextLocalizer* label, const std::string& desired)
+  {
+    if (Get() != label) {
+      Clear();
+      // Don't take ownership from an existing text override.
+      if (label->textOverride())
+        return;
+      handle = il2cpp::GcHandle::Weak(label);
+    }
+    const auto current = il2cpp::ToUtf8(label->CurrentText());
+    if (!text.empty() && label->textOverride() && current != text) {
+      Clear();
+      return;
+    }
+    if (text == desired && label->textOverride() && current == desired)
+      return;
+    label->OverrideLocalizedText(il2cpp::NewString(desired));
+    text = desired;
+  }
+};
+// Never destroyed: freeing a GC handle in a static destructor can run after the runtime has shut down.
+auto& mining_info_label = *new MiningInfoLabel;
+
+void RememberOccupiedSlot(MiningSlotData* slot)
+{
+  auto* data              = slot ? slot->SlotData() : nullptr;
+  occupied_mining_slot    = slot ? slot->ID() : 0;
+  occupied_mining_node    = data ? data->ParentID() : 0;
+  occupied_mining_refresh = {};
+}
+
+// The occupied slot from the client's mining cache, found by the slot the card showed or by the occupying fleet.
+MiningSlotData* OccupiedMiningSlot()
+{
+  auto* manager = MiningManager::Existing();
+  if (!manager)
+    return nullptr;
+  for (const int64_t node_id : {occupied_mining_node, occupied_cycle.node}) {
+    auto* node  = node_id > 0 ? manager->GetCachedNodeData(node_id) : nullptr;
+    auto* slots = node ? node->MiningSlots() : nullptr;
+    if (!slots)
+      continue;
+    for (auto* slot : il2cpp::Items(slots)) {
+      if (!slot)
+        continue;
+      if (occupied_mining_slot > 0 && slot->ID() == occupied_mining_slot)
+        return slot;
+      auto* fleet = slot->DockedFleet();
+      if (fleet && fleet->Id() == occupied_cycle.occupant)
+        return slot;
+    }
+  }
+  return nullptr;
+}
+
+// The resource's name in the player's language, or its internal name when no translation is found.
+std::string MiningResourceName(ResourceData* resource)
+{
+  auto*         spec = resource->Spec();
+  auto*         refs = spec ? spec->idRefs() : nullptr;
+  const int64_t ids[]{refs ? refs->locaId() : 0, resource->ID()};
+  for (const int64_t id : ids) {
+    if (id <= 0)
+      continue;
+    const auto identifier = "resource_name_" + std::to_string(id);
+    for (const char* category : {"materials", "resources", "resource"}) {
+      auto* context = il2cpp::New<LocaleTextContext>(il2cpp::NewString(identifier), il2cpp::NewString(category));
+      auto  name    = context ? il2cpp::ToUtf8(Localizer::Localise(context)) : std::string();
+      // An unknown identifier localizes to itself.
+      if (!name.empty() && name != identifier)
+        return name;
+    }
+  }
+  auto* name = spec ? spec->name() : nullptr;
+  return name ? il2cpp::ToUtf8(name) : std::string();
+}
+
+// Writes the node's mining data into the rewards area of the occupant's card, or restores it when `ship` is null.
+void ShowOccupiedMining(PreScanTargetWidget* ship)
+{
+  if (!ship) {
+    mining_info_label.Clear();
+    return;
+  }
+  const auto now = occupied_node::Cycle::Clock::now();
+  if (now < occupied_mining_refresh)
+    return;
+  occupied_mining_refresh = now + std::chrono::seconds(1);
+
+  auto* rewards  = ship->rewardsButtonWidget();
+  auto* slot     = rewards ? OccupiedMiningSlot() : nullptr;
+  auto* resource = slot ? slot->SlotResourceData() : nullptr;
+  // The cargo line when the card shows one, otherwise the rewards title.
+  auto* label = rewards ? rewards->cargoInfoLabel() : nullptr;
+  if (!label || !unity::ActiveAndEnabled(label))
+    label = rewards ? rewards->rewardTitleLabel() : nullptr;
+  if (!resource || !label) {
+    mining_info_label.Clear();
+    return;
+  }
+  if (const auto id = resource->ID(); id != occupied_resource_id || occupied_resource_name.empty()) {
+    occupied_resource_id   = id;
+    occupied_resource_name = MiningResourceName(resource);
+  }
+  auto* data = slot->SlotData();
+  mining_info_label.Apply(label, occupied_node::MiningLine(occupied_resource_name, resource->Amount(),
+                                                           data ? data->PerHourRate() : 0, slot->TimeToDepletion()));
+}
+
 void ClearOccupiedInspection()
 {
   occupied_cycle.Clear();
   show_cargo_frames = 0;
+  mining_info_label.Clear();
+  occupied_mining_node = occupied_mining_slot = 0;
+  occupied_mining_refresh                     = {};
 }
 
 void OccupiedInspectionFrame()
@@ -430,6 +571,11 @@ void OccupiedInspectionFrame()
     ClearOccupiedInspection();
     return;
   }
+  // The occupant's card carries the node's mining data until the cycle returns to the node's own card.
+  const bool on_occupant =
+      selected.ship && selected.poi == occupied_cycle.occupant && selected.fleet == occupied_cycle.occupant
+      && occupied_cycle.phase != InspectionPhase::kAwaitMining && occupied_cycle.phase != InspectionPhase::kMining;
+  ShowOccupiedMining(on_occupant ? selected.ship : nullptr);
   if (occupied_cycle.phase == InspectionPhase::kAwaitMining && selected.mine && selected.poi == occupied_cycle.node) {
     occupied_cycle.phase = InspectionPhase::kMining;
     return;
@@ -472,6 +618,7 @@ bool InspectOccupiedNode()
         || !occupied_cycle.Begin(*address, selected.poi, fleet->Id(), occupied_node::Cycle::Clock::now()))
       return true;
     show_cargo_frames = 0;
+    RememberOccupiedSlot(selected.mine->nodeSlot());
     if (!navigation->CanSelectPoi(occupied_cycle.occupant)) {
       ClearOccupiedInspection();
       return true;
