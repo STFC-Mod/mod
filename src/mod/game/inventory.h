@@ -6,6 +6,7 @@
 #include "ui.h"
 
 #include <il2cpp/il2cpp.h>
+#include <unity/core.h>
 
 #include <cstdint>
 
@@ -45,16 +46,122 @@ struct InventoryUsePopupViewController : unity::Behaviour {
   { return Field<"_convertAllButton", unity::Component*>(); }
 };
 
+// An inventory-style list's items. Sort builds the shown list from the sorted copy, through the list's filter, then
+// groups it and tells the list to regenerate.
+struct InventorySectionContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventorySectionContext">;
+
+  // The items Sort filters and sorts into the shown list. The client's field names for the two lists do not say
+  // which is which, so the properties are used.
+  il2cpp::List<InventoryItem*>* UnsortedInventoryItemList()
+  { return Get<"UnsortedInventoryItemList", il2cpp::List<InventoryItem*>*>(); }
+  void Sort()
+  { Call<"Sort">(); }
+};
+
 // Also the base of the officer roster and the other inventory-style lists.
 struct InventoryListViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventoryListViewController">;
 
   InputFieldWidget* inputField()
   { return Field<"_inputField", InputFieldWidget*>(); }
+  InventorySectionContext* CanvasContext()
+  { return Get<"CanvasContext", InventorySectionContext*>(); }
+};
+
+// The ship construction screen's list of hulls.
+struct ShipConstructionInventoryListViewController : InventoryListViewController {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipConstructionInventoryListViewController">;
 };
 
 struct Bundle : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "Bundle">;
+
+  int64_t BundleId()
+  { return Get<"BundleId", int64_t>(); }
+  // Digit.Prime.Shop.BundleType, a struct wrapping the type's number, which picks the name's locale text. Only passed
+  // back to the game.
+  struct Type {
+    int32_t value;
+  };
+  Type BundleType()
+  { return Get<"BundleType", Type>(); }
+};
+
+// A store card's data: the offer, and the bucket it came from.
+struct BundleContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "BundleContext">;
+
+  // A property in current clients; older ones had a readonly field.
+  ::Bundle* Bundle()
+  { return Get<"Bundle", ::Bundle*>(); }
+};
+
+// Item texts. GetNameContext gives the context of any item's name.
+struct InventoryItemLocaleSettings : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "", "InventoryItemLocaleSettings">;
+
+  static InventoryItemLocaleSettings* SharedSettings()
+  { return Class::Get<"SharedSettings", InventoryItemLocaleSettings*>(); }
+  // `context`, when given, is filled instead of a new one.
+  LocaleTextContext* GetNameContext(InventoryItem* item, bool short_version, LocaleTextContext* context = nullptr)
+  { return Call<"GetNameContext", LocaleTextContext*>(item, short_version, context); }
+};
+
+// Digit.Client.Sorting.SelectableListData<InventoryItem>, a struct held inline: the techs as given, and the copy that
+// the dropdown filters and sorts and the grid shows.
+struct ForbiddenTechListData {
+  il2cpp::List<InventoryItem*>* rawList;
+  il2cpp::List<InventoryItem*>* sortedList;
+  Il2CppObject*                 readonlyList;
+  int32_t                       currentIndex;
+  int32_t                       lastMovementDirection;
+  Il2CppObject*                 comparer;
+  unity::DateTime               expiryTime;
+};
+
+// The Forbidden Tech screen's data. Sort fills the grid's list from the techs the dropdown keeps.
+struct ForbiddenTechManagementContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ForbiddenTechs", "ForbiddenTechManagementContext">;
+
+  ForbiddenTechListData forbiddenTechList()
+  { return Field<"_forbiddenTechList", ForbiddenTechListData>(); }
+  void SetCurrentIndex(int32_t index)
+  { Call<"SetCurrentIndex">(index); }
+};
+
+// The Forbidden Tech screen's texts. A tech's name takes its loca id as the parameter.
+struct ForbiddenTechLocaleSettings : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "", "ForbiddenTechLocaleSettings">;
+
+  LocaleTextContext* forbiddenTechNameContext()
+  { return Field<"_forbiddenTechNameContext", LocaleTextContext*>(); }
+};
+
+// The Forbidden Tech and Chaos Tech screen: the owned techs, sorted by the dropdown at the top right.
+struct ForbiddenTechManagementViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ForbiddenTechs", "ForbiddenTechManagementViewController">;
+
+  ForbiddenTechLocaleSettings* localeSettings()
+  { return Field<"_localeSettings", ForbiddenTechLocaleSettings*>(); }
+  // The tech grid; its data are InventoryItems.
+  BaseListContainer* forbiddenTechList()
+  { return Field<"_forbiddenTechList", BaseListContainer*>(); }
+  SortWidgetReborn* sortWidget()
+  { return Field<"_sortWidget", SortWidgetReborn*>(); }
+  // Sorts the techs and regenerates the grid.
+  void SortAndRegenerateList()
+  { Call<"SortAndRegenerateList">(); }
+};
+
+// The store's texts. A card's name is the name context for its bundle's type, with the bundle id as its parameter.
+struct BundleDataLocaleSettings : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "", "BundleDataLocaleSettings">;
+
+  static BundleDataLocaleSettings* SharedSettings()
+  { return Class::Get<"SharedSettings", BundleDataLocaleSettings*>(); }
+  LocaleTextContext* GetNameContext(Bundle::Type bundle_type)
+  { return Call<"GetNameContext", LocaleTextContext*>(bundle_type); }
 };
 
 // Digit.Client.Serialization.OverridableBool: the serialized flag and the runtime override.
@@ -173,6 +280,12 @@ struct ShopListScrollerViewController : il2cpp::Object {
   { return Field<"_selectionDrawerWidget", DrawerWidget*>(); }
   SmartScrollerBase* smartScroller()
   { return Field<"_smartScroller", SmartScrollerBase*>(); }
+  // The card grid; its data are BundleContexts.
+  BaseListContainer* bundleScroller()
+  { return Field<"_bundleScroller", BaseListContainer*>(); }
+  // Sorts the store's offers again and regenerates the cards; `instant` skips their entry animation.
+  void RegenerateSortedBundles(bool instant)
+  { Call<"RegenerateSortedBundles">(instant); }
 };
 
 // The Alliance Games screen's context. It wraps the shop's context and keeps the store's currency list.

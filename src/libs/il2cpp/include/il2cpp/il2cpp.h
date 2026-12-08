@@ -619,6 +619,9 @@ template <typename T> struct List : Object {
   { Call<"RemoveAt">(index); }
   void Clear()
   { Call<"Clear">(); }
+  // A new list of `count` items from `index`: List`1.GetRange, a shallow copy.
+  List* GetRange(int32_t index, int32_t count)
+  { return Call<"GetRange", List*>(index, count); }
 
   // A forward iterator, so the list works with std::ranges algorithms. Each element is read through get_Item.
   struct Iterator {

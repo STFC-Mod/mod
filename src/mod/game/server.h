@@ -575,8 +575,35 @@ struct ForbiddenTechSlotParams : il2cpp::Object {
   { return Get<"OwnerId", int64_t>(); }
 };
 
+// What an exocomp is and does.
+struct ConsumableSpec : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ConsumableSpec">;
+
+  // The spec's own name, in English.
+  std::string Name()
+  { return il2cpp::ToUtf8(Get<"Name", Il2CppString*>()); }
+};
+
 struct InventoryItem : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "InventoryItem">;
+
+  // Set for exocomps.
+  ::ConsumableSpec* ConsumableSpec()
+  { return Get<"ConsumableSpec", ::ConsumableSpec*>(); }
+  int64_t GetLocaId()
+  { return Call<"GetLocaId", int64_t>(); }
+
+  // InventoryItem.BlueprintState, for a hull's blueprints.
+  enum class BlueprintState : int32_t {
+    Undefined            = -1,
+    Locked               = 0,
+    UnlockedBlueprints   = 1,
+    UnlockedSchematics   = 2,
+    IncompleteBlueprints = 3,
+    IncompleteSchematics = 4,
+  };
+  BlueprintState BlueprintStatus()
+  { return Get<"BlueprintStatus", BlueprintState>(); }
 
   ResourceSpec* resourceSpec()
   { return Field<"_resourceSpec", ResourceSpec*>(); }

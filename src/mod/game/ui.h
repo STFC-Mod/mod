@@ -121,9 +121,17 @@ struct ColourTextLocalizer : TextLocalizer {
 struct LocaleTextContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "LocaleTextContext">;
 
+  std::string Identifier()
+  { return il2cpp::ToUtf8(Get<"Identifier", Il2CppString*>()); }
+  std::string Category()
+  { return il2cpp::ToUtf8(Get<"Category", Il2CppString*>()); }
+
   // Fills the {N} slots of the identifier itself, e.g. "ship_name_{0}".
   void ApplyIdentifierParameters(il2cpp::Array<Il2CppObject*>* parameters)
   { Call<"ApplyIdentifierParameters">(parameters); }
+  // Fills the {N} slots of the localized text, e.g. "+{0}% Damage".
+  void SetTextParameters(il2cpp::Array<Il2CppObject*>* parameters)
+  { Set<"TextParameters">(parameters); }
 };
 
 // Two ways into the game's localization, each used where the game itself uses it: LocaleUtilities for texts with
@@ -137,7 +145,9 @@ struct LocaleUtilities {
 
   // `identifier` (such as "ship_name_{0}") in `category`, with its one slot filled by `parameter`. Empty when the
   // text cannot be built. An unknown identifier localizes to itself.
-  static std::string Localize(std::string_view identifier, std::string_view category, Il2CppObject* parameter)
+  // `text_parameter`, when given, fills the text's own {0} slot.
+  static std::string Localize(std::string_view identifier, std::string_view category, Il2CppObject* parameter,
+                              Il2CppObject* text_parameter = nullptr)
   {
     auto* parameters = parameter ? il2cpp::Array<Il2CppObject*>::New(il2cpp::ObjectClass(), 1) : nullptr;
     auto* context    = parameters
@@ -147,6 +157,11 @@ struct LocaleUtilities {
       return {};
     parameters->Set(0, parameter);
     context->ApplyIdentifierParameters(parameters);
+    if (text_parameter)
+      if (auto* text_parameters = il2cpp::Array<Il2CppObject*>::New(il2cpp::ObjectClass(), 1)) {
+        text_parameters->Set(0, text_parameter);
+        context->SetTextParameters(text_parameters);
+      }
     return il2cpp::ToUtf8(Localize(context, false, false));
   }
 };
@@ -223,11 +238,32 @@ struct ButtonAndContextWrapper : il2cpp::Object {
   { return Field<"Widget", GenericButtonWidget*>(); }
 };
 
+// What an InputFieldWidget shows and how it behaves. The widget reads it when the context is bound.
+struct InputFieldContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "InputFieldContext">;
+
+  void SetPlaceholderText(Il2CppString* value)
+  { SetField<"PlaceholderText">(value); }
+  void SetCanTapOutsideToDismiss(bool value)
+  { SetField<"CanTapOutsideToDismiss">(value); }
+  void SetShouldKeepTextOnRefresh(bool value)
+  { SetField<"ShouldKeepTextOnRefresh">(value); }
+};
+
+// The game's text box, used for its search boxes and chat input.
 struct InputFieldWidget : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "InputFieldWidget">;
 
+  std::string Text()
+  { return il2cpp::ToUtf8(Get<"Text", Il2CppString*>()); }
+
+  // Declared on Widget`1; `provider` is the IDataContextProvider the widget belongs to.
+  void BindDataContext(Il2CppObject* provider, InputFieldContext* context)
+  { Call<"BindDataContext", void(Il2CppObject*, Il2CppObject*)>(provider, context); }
   void Focus()
   { Call<"Focus">(); }
+  void Clear()
+  { Call<"Clear">(); }
 };
 
 // Digit.Client.UI list hierarchy: BaseListContainer <- SelectableListBase <- SelectableList <- TabBar.
@@ -239,6 +275,19 @@ struct BaseListContainer : il2cpp::Object {
   { return Field<"_data", il2cpp::List<il2cpp::Object*>*>(); }
   int32_t Count()
   { return Get<"Count", int32_t>(); }
+
+  // Regenerates the tiles from `data`, a System.Collections.IList; `provider` is the IDataContextProvider the tiles
+  // bind to.
+  void ClearAndGenerateContents(il2cpp::Object* provider, il2cpp::Object* data)
+  { Call<"ClearAndGenerateContents">(provider, data); }
+};
+
+// A sort dropdown: the wide widget, and the dropdown button inside it.
+struct SortWidgetReborn : unity::Component {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "SortWidgetReborn">;
+
+  unity::Component* dropdown()
+  { return Field<"_dropdown", unity::Component*>(); }
 };
 
 struct SelectableList : BaseListContainer {
@@ -260,8 +309,10 @@ struct SelectableList : BaseListContainer {
   void Rebuild(il2cpp::Object* provider)
   {
     if (auto* data = Get<"Data", il2cpp::Object*>())
-      Call<"ClearAndGenerateContents">(provider, data);
+      Rebuild(provider, data);
   }
+  void Rebuild(il2cpp::Object* provider, il2cpp::Object* data)
+  { ClearAndGenerateContents(provider, data); }
 };
 
 struct TabBar : SelectableList {

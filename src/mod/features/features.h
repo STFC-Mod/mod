@@ -58,6 +58,8 @@ extern const Feature kQueueAddressGuard;
 
 // alliance_store.cc
 extern const Feature kAllianceGamesStore;
+// Installs the hook on a store's regeneration that the store search shares, which then calls StoreSearchRegenerated.
+bool InstallStoreSearchRegenerate();
 
 // anomaly_timer.cc
 extern const Feature kAnomalyTimer;
@@ -176,6 +178,19 @@ bool PressAwaitedButton();
 bool SpeedupShortcuts();
 bool ScreenShortcuts();
 void ResetScreenShortcuts();
+
+// search_boxes.cc
+extern const Feature kArtifactSearch;
+extern const Feature kExocompSearch;
+extern const Feature kStoreSearch;
+extern const Feature kCanBuildFilter;
+extern const Feature kTechSearch;
+// Filters a store's cards by the store search once it has regenerated them.
+struct ShopListScrollerViewController;
+void StoreSearchRegenerated(ShopListScrollerViewController* store);
+// Focuses a search box the mod added, when its screen is on screen. True
+// when it did.
+bool FocusModSearchBox();
 
 // shop.cc
 extern const Feature kGiftsAutoOpen;

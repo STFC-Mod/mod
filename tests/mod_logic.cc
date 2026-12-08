@@ -135,6 +135,18 @@ void ShipNames()
   Check(!ShipNameMatches(ShipNameWords("Thena"), ShipNameWords("Athena")), "words match whole");
 }
 
+void SearchText()
+{
+  Check(SearchMatches("Temporal Shard", "temporal"), "search ignores case");
+  Check(SearchMatches("Temporal Shard", "shard temp"), "search words match anywhere, in any order");
+  Check(SearchMatches("Temporal Shard", "  "), "an empty search matches everything");
+  Check(!SearchMatches("Temporal Shard", "temporal mastery"), "every search word must match");
+  Check(SearchMatches("K'T'INGA SCALE REPLICA", "ktinga"), "search ignores symbols in the name");
+  Check(SearchMatches("Ktinga Scale", "k't'inga"), "search ignores symbols in the search");
+  Check(SearchMatches("U.S.S. Discovery Scale Replica", "uss disc"), "dotted names match without dots");
+  Check(SearchMatches("Temporal Shard", "'"), "a search of only symbols matches everything");
+}
+
 void Chords()
 {
   const auto chord = KeyChord::Parse("ctrl-shift-f1");
@@ -631,6 +643,7 @@ int main()
   Timestamps();
   ToastText();
   ShipNames();
+  SearchText();
   Chords();
   KeyRanges();
   DefaultBindings();

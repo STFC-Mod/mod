@@ -533,6 +533,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"actionqueuerecoveryhooks", &Patches::actionqueuerecoveryhooks},
       {"alliancegamesstorehooks", &Patches::alliancegamesstorehooks},
       {"artifactexchangehooks", &Patches::artifactexchangehooks},
+      {"artifactsearchhooks", &Patches::artifactsearchhooks},
       {"audioeventhooks", &Patches::audioeventhooks},
       {"bufffixhooks", &Patches::bufffixhooks},
       {"cargoformathooks", &Patches::cargoformathooks},
@@ -540,6 +541,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"chattitledisplayhooks", &Patches::chattitledisplayhooks},
       {"dailyfactionbulkclaimhooks", &Patches::dailyfactionbulkclaimhooks},
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
+      {"exocompsearchhooks", &Patches::exocompsearchhooks},
+      {"storesearchhooks", &Patches::storesearchhooks},
+      {"canbuildfilterhooks", &Patches::canbuildfilterhooks},
+      {"techsearchhooks", &Patches::techsearchhooks},
       {"forbiddentechconfirmhooks", &Patches::forbiddentechconfirmhooks},
       {"forbiddentechshipnamehooks", &Patches::forbiddentechshipnamehooks},
       {"freeresizehooks", &Patches::freeresizehooks},
@@ -710,6 +715,11 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "double_click_to_assign_ship", u.double_click_to_assign_ship);
   r.Read("ui", "dock_syncmanagement", u.dock_syncmanagement);
   r.Read("ui", "focus_search", u.focus_search);
+  r.Read("ui", "artifact_search", u.artifact_search);
+  r.Read("ui", "exocomp_search", u.exocomp_search);
+  r.Read("ui", "store_search", u.store_search);
+  r.Read("ui", "ship_can_build", u.ship_can_build);
+  r.Read("ui", "tech_search", u.tech_search);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "officer_sort", u.officer_sort);
   r.Read("ui", "arrow_keys_to_select_ship", u.arrow_keys_to_select_ship);
