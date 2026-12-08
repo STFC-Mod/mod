@@ -176,6 +176,11 @@ struct Transform : il2cpp::Object {
     return std::views::iota(0, std::max(childCount(), 0))
            | std::views::transform([this](int32_t i) { return GetChild(i); });
   }
+  // A point from this transform's local space to world space, and back.
+  Vector3 TransformPoint(Vector3 position)
+  { return Call<"TransformPoint", Vector3(Vector3)>(position); }
+  Vector3 InverseTransformPoint(Vector3 position)
+  { return Call<"InverseTransformPoint", Vector3(Vector3)>(position); }
   void SetParent(Transform* parent, bool worldPositionStays)
   { Call<"SetParent">(parent, worldPositionStays); }
   void SetAsFirstSibling()
@@ -221,6 +226,9 @@ struct RectTransform : Transform {
   { return Get<"offsetMin", Vector2>(); }
   Vector2 offsetMax()
   { return Get<"offsetMax", Vector2>(); }
+  // The rectangle in local space, from the pivot: its width and height are the size on screen before scaling.
+  Rect rect()
+  { return Get<"rect", Rect>(); }
   void SetAnchorMin(Vector2 value)
   { Set<"anchorMin">(value); }
   void SetAnchorMax(Vector2 value)

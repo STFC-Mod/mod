@@ -304,6 +304,10 @@ zoom = 5000.0
 # Enable recovery of interrupted action queues.
 actionqueuerecoveryhooks = true
 artifactexchangehooks = true
+
+# Enable the Artifact Gallery search box and Hide max checkbox. Requires mod 1.1.11 or newer.
+artifactsearchhooks = true
+
 audioeventhooks = true
 
 # Enable the buff fixes
@@ -317,6 +321,16 @@ chattitledisplayhooks = true
 # Enable per-faction bulk claiming for Daily Goals
 dailyfactionbulkclaimhooks = true
 doubleclickassignshiphooks = true
+
+# Enable the Exocomps search box. Requires mod 1.1.11 or newer.
+exocompsearchhooks = true
+# Enable the store search box. Requires mod 1.1.11 or newer.
+storesearchhooks = true
+# Enable the Can build checkbox on ship construction. Requires mod 1.1.11 or newer.
+canbuildfilterhooks = true
+# Enable the Forbidden Tech and Chaos Tech search box. Requires mod 1.1.11 or newer.
+techsearchhooks = true
+
 forbiddentechconfirmhooks = true
 
 # Enable the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
@@ -891,8 +905,20 @@ hud_q_trials = "auto"
 # Subgroup: Options
 # -----------------
 
+# Add a name search box and a Hide max checkbox to the Artifact Gallery. Requires mod 1.1.11 or newer.
+artifact_search = true
+
 # Hide the Exchange All button in the Artifact Gallery
 disable_exchange_all = false
+
+# Add a name search box to the owned exocomps on the Exocomps screen. Requires mod 1.1.11 or newer.
+exocomp_search = true
+# Add a name search box to the stores, such as the faction and Alliance Tournaments stores. Requires mod 1.1.11 or newer.
+store_search = true
+# Add a "Can build" checkbox to ship construction that hides ships without all their blueprints. Requires mod 1.1.11 or newer.
+ship_can_build = true
+# Add a name search box to the Forbidden Tech and Chaos Tech screen. Requires mod 1.1.11 or newer.
+tech_search = true
 
 # Enable the shortcut that focuses the search box on supported screens
 focus_search = true

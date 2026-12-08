@@ -1,6 +1,6 @@
 // [patches] alliancegamesstorehooks: the Alliance Games store. Its cards get the tooltip actions that inventory
 // tooltips have, such as VIEW RESEARCH; once it regenerates its offers, it rebuilds its currency list and binds the
-// cards in view.
+// cards in view. Its hook on the regeneration is shared with the store search in search_boxes.cc.
 
 #include "features/features.h"
 
@@ -61,13 +61,31 @@ void BundleDataWidget_OnDidBindContext_Hook(auto original, BundleDataWidget* _th
 
 // The store whose regenerated cards may still be spawning. The next regeneration replaces it.
 il2cpp::GcHandle alliance_store_spawning;
+// Whether this feature installed; the regeneration hook is shared with the store search.
+bool alliance_store_installed = false;
+bool store_search_regenerate  = false;
 
 void ShopListScrollerViewController_RegenerateSortedBundles_Hook(auto original, ShopListScrollerViewController* _this,
                                                                  bool instant)
 {
   original(_this, instant);
-  if (_this->Is<AllianceGamesStoreScrollerViewController>())
+  if (store_search_regenerate)
+    StoreSearchRegenerated(_this);
+  if (alliance_store_installed && _this->Is<AllianceGamesStoreScrollerViewController>())
     alliance_store_spawning = il2cpp::GcHandle::Weak(_this);
+}
+
+// Shared by the Alliance Games store and the store search, whichever of them install, so it is its own set,
+// installed on the first call.
+bool InstallStoreRegenerate()
+{
+  static const bool regenerate_installed = [] {
+    il2cpp::HookSet hooks("StoreRegenerate");
+    IL2CPP_STAGE(hooks, ShopListScrollerViewController::Class::Method<void(bool)>("RegenerateSortedBundles"),
+                 ShopListScrollerViewController_RegenerateSortedBundles_Hook);
+    return hooks.Commit();
+  }();
+  return regenerate_installed;
 }
 
 void AllianceGamesStoreFrame()
@@ -97,13 +115,20 @@ bool InstallAllianceGamesStore()
     spdlog::warn("[AllianceGamesStore] BundleDataWidget no longer overrides OnDidBindContext");
     return false;
   }
+  if (!InstallStoreRegenerate())
+    return false;
   il2cpp::HookSet hooks("AllianceGamesStore");
   IL2CPP_STAGE(hooks, bind, BundleDataWidget_OnDidBindContext_Hook);
-  IL2CPP_STAGE(hooks, ShopListScrollerViewController::Class::Method<void(bool)>("RegenerateSortedBundles"),
-               ShopListScrollerViewController_RegenerateSortedBundles_Hook);
-  return hooks.Commit();
+  alliance_store_installed = hooks.Commit();
+  return alliance_store_installed;
 }
 } // namespace
+
+bool InstallStoreSearchRegenerate()
+{
+  store_search_regenerate = InstallStoreRegenerate();
+  return store_search_regenerate;
+}
 
 const Feature kAllianceGamesStore{"AllianceGamesStore", &Config::Patches::alliancegamesstorehooks,
                                   InstallAllianceGamesStore, AllianceGamesStoreFrame};

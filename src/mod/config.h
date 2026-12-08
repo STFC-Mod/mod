@@ -152,6 +152,7 @@ public:
     bool actionqueuerecoveryhooks   = true;
     bool alliancegamesstorehooks    = true;
     bool artifactexchangehooks      = true;
+    bool artifactsearchhooks        = true;
     bool audioeventhooks            = true;
     bool bufffixhooks               = true;
     bool cargoformathooks           = true;
@@ -159,6 +160,10 @@ public:
     bool chattitledisplayhooks      = true;
     bool dailyfactionbulkclaimhooks = true;
     bool doubleclickassignshiphooks = true;
+    bool exocompsearchhooks         = true;
+    bool storesearchhooks           = true;
+    bool canbuildfilterhooks        = true;
+    bool techsearchhooks            = true;
     bool forbiddentechconfirmhooks  = true;
     bool forbiddentechshipnamehooks = true;
     bool freeresizehooks            = true;
@@ -302,6 +307,16 @@ public:
     // On the ship management screen, select the managed ship's dock slot as well.
     bool dock_syncmanagement = true;
     bool focus_search        = true;
+    // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
+    bool artifact_search = true;
+    // Adds a search box to the Exocomps screen that filters the owned exocomps by name.
+    bool exocomp_search = true;
+    // Adds a search box to the stores, such as the faction stores, that filters their offers by name.
+    bool store_search = true;
+    // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
+    bool ship_can_build = true;
+    // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
+    bool tech_search = true;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Restores the Below Deck Ability officer sort option.

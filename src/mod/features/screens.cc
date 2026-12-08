@@ -285,7 +285,8 @@ bool StepScreen(int32_t step)
   return StepAll(StepArtifact, step) || StepAll(StepSelector, step);
 }
 
-// Focuses the search box of whichever inventory, officer or ship list is on screen.
+// Focuses the search box of whichever inventory, officer or ship list, Artifact Gallery or Exocomps screen is on
+// screen.
 bool FocusSearchBox()
 {
   const auto focus = [](auto* owner) {
@@ -298,7 +299,7 @@ bool FocusSearchBox()
   // InventoryListViewController also covers the officer roster and the other inventory screens.
   return std::ranges::any_of(unity::Instances<InventoryListViewController>(), focus)
          || std::ranges::any_of(unity::Instances<OfficerAssignmentViewController>(), focus)
-         || std::ranges::any_of(unity::Instances<AssignShipsWidget>(), focus);
+         || std::ranges::any_of(unity::Instances<AssignShipsWidget>(), focus) || FocusModSearchBox();
 }
 } // namespace
 

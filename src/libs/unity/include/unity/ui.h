@@ -8,6 +8,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace unity
@@ -100,6 +101,14 @@ struct Toggle : Behaviour {
 
   bool isOn()
   { return Get<"isOn", bool>(); }
+  void SetIsOn(bool value)
+  { Set<"isOn">(value); }
+  // The graphic that shows the toggle is on, such as a checkmark; the toggle shows and hides it.
+  void SetGraphic(Image* value)
+  { SetField<"graphic">(value); }
+  // The graphic clicked and tinted, declared on Selectable.
+  void SetTargetGraphic(Image* value)
+  { Set<"targetGraphic">(value); }
 
   // Goes through the pointer handler instead of the isOn setter, so interactable checks and listeners behave as for
   // a real click.
@@ -128,6 +137,11 @@ struct TMP_Text : Behaviour {
   { return Get<"font", il2cpp::Object*>(); }
   void SetFont(il2cpp::Object* value)
   { Set<"font">(value); }
+  float fontSize()
+  { return Get<"fontSize", float>(); }
+  // The width the text needs on one line, in its own units.
+  float preferredWidth()
+  { return Get<"preferredWidth", float>(); }
   void SetFontSize(float value)
   { Set<"fontSize">(value); }
   void SetAlignment(Alignment value)
@@ -159,6 +173,37 @@ struct TMP_InputField : Behaviour {
   { return Get<"isFocused", bool>(); }
   void ActivateInputField()
   { Call<"ActivateInputField">(); }
+  std::string text()
+  { return il2cpp::ToUtf8(Get<"text", Il2CppString*>()); }
+  void SetText(std::string_view value)
+  { Set<"text">(il2cpp::NewString(value)); }
+
+  // The parts an input field is built from: the masked area the text scrolls in, the text, and the placeholder shown
+  // while it is empty.
+  void SetTextViewport(RectTransform* value)
+  { Set<"textViewport">(value); }
+  void SetTextComponent(TMP_Text* value)
+  { Set<"textComponent">(value); }
+  void SetPlaceholder(TMP_Text* value)
+  { Set<"placeholder">(value); }
+  // A TMP_FontAsset, applied to the text and placeholder.
+  void SetFontAsset(il2cpp::Object* value)
+  { Set<"fontAsset">(value); }
+  void SetPointSize(float value)
+  { Set<"pointSize">(value); }
+  void SetCaretColor(Color value)
+  {
+    Set<"customCaretColor">(true);
+    Set<"caretColor">(value);
+  }
+  // Declared on Selectable: the graphic tinted on hover and press.
+  void SetTargetGraphic(Image* value)
+  { Set<"targetGraphic">(value); }
+};
+
+// Clips its children to its rectangle, as an input field's text area needs.
+struct RectMask2D : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "RectMask2D">;
 };
 
 // The nearest ancestor of `transform` (or itself) with a Canvas, so an overlay attached there covers the screen.
