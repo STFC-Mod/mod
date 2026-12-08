@@ -3,9 +3,11 @@ Digit.PrimePlatform.Content.Bundles
 Digit.PrimePlatform.Content.Order
 Digit.PrimePlatform.Content.Orders
 Digit.PrimeServer.Models.ActiveMissionsResponse
+Digit.PrimeServer.Models.AllTerritoryTakeoversResponse
 Digit.PrimeServer.Models.AllianceGamePropertiesResponse
 Digit.PrimeServer.Models.AllianceGetBankResourcesResponse
 Digit.PrimeServer.Models.AllianceResourcesDeltaResponse
+Digit.PrimeServer.Models.AllianceTerritorySlotsResponse
 Digit.PrimeServer.Models.AwayAssignmentInstance
 Digit.PrimeServer.Models.AwayAssignmentUserListResponse
 Digit.PrimeServer.Models.BattleResultHeadersResponse
@@ -37,6 +39,8 @@ Digit.PrimeServer.Models.ResourcesDeltaResponse
 Digit.PrimeServer.Models.ResourcesResponse
 Digit.PrimeServer.Models.ServiceResponse
 Digit.PrimeServer.Models.StarbaseModulesResponse
+Digit.PrimeServer.Models.TerritoriesStaticDataResponse
+Digit.PrimeServer.Models.TerritoryTakeoverResponse
 Digit.PrimeServer.Models.UserProfilesResponse
 
 # Dependency smoke fixtures.

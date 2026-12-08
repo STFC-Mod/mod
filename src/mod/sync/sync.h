@@ -227,6 +227,7 @@ enum class Stream {
   kStoreOffers,
   kStoreOrders,
   kTech,
+  kTerritories,
   kTraits,
   kCount
 };

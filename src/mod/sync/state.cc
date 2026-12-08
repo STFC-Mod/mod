@@ -63,6 +63,8 @@ namespace
       Spec{Stream::kStoreOrders, &SyncConfig::store_orders, "store_order", FullSync::kNever, nullptr, nullptr,
            kRecentStoreOrders},
       Spec{Stream::kTech, &SyncConfig::tech, "ft"},
+      Spec{Stream::kTerritories, &SyncConfig::territories, "territory", FullSync::kInitial, "lost_territory",
+           "territory_id"},
       Spec{Stream::kTraits, &SyncConfig::traits, "trait"},
   };
   // Indexed by Stream.

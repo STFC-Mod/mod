@@ -49,6 +49,7 @@ struct SyncConfig {
   bool        store_offers         = false;
   bool        store_orders         = false;
   bool        tech                 = false;
+  bool        territories          = false;
   bool        traits               = false;
 
   bool operator==(const SyncConfig&) const = default;
@@ -77,6 +78,7 @@ constexpr auto SyncOptions = std::to_array<SyncConfig::Option>({
     {"store_offers", &SyncConfig::store_offers},
     {"store_orders", &SyncConfig::store_orders},
     {"tech", &SyncConfig::tech},
+    {"territories", &SyncConfig::territories},
     {"traits", &SyncConfig::traits},
 });
 

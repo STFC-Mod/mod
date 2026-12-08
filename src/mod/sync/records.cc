@@ -717,6 +717,12 @@ namespace
         Update::kReplace);
   }
 
+  // The territory processors, defined below with the own alliance they filter by.
+  void ProcessTerritoryStaticData(const Input& input);
+  void ProcessTerritoryAllianceSlots(const Input& input);
+  void ProcessAllTerritoryTakeovers(const Input& input);
+  void ProcessTerritoryTakeover(const Input& input);
+
   // The processor for each response kind.
   struct Route {
     EntityGroup::Kind type;
@@ -732,6 +738,10 @@ namespace
       {EntityGroup::Kind::AllianceProfiles, CacheAllianceNames, true},
       {EntityGroup::Kind::AllianceDetails, ProcessAllianceLeague},
       {EntityGroup::Kind::GlobalActiveBuffs, ProcessBuffs},
+      {EntityGroup::Kind::TerritoryStaticData, ProcessTerritoryStaticData},
+      {EntityGroup::Kind::TerritoryAllianceSlots, ProcessTerritoryAllianceSlots},
+      {EntityGroup::Kind::TerritoryAllTakeovers, ProcessAllTerritoryTakeovers},
+      {EntityGroup::Kind::TerritoryTakeover, ProcessTerritoryTakeover},
       {EntityGroup::Kind::AllianceGetGameProperties, ProcessAllianceGameProperties},
       {EntityGroup::Kind::StarbaseModules, ProcessStarbaseModules},
       {EntityGroup::Kind::MyDeployedFleets, ProcessDeployedFleets},
@@ -835,6 +845,142 @@ namespace
     uint64_t generation = 0;
     int64_t  id         = 0;
   } own_alliance;
+
+  // What this session's territory responses said, kept because the own alliance's territories are assembled from
+  // several of them and they arrive in any order. Static data and takeover windows cover every territory; only the
+  // own alliance's are ever published, and nothing else about the other territories is kept: no owner, no score.
+  struct TerritoryCache {
+    uint64_t generation = 0;
+    // Territory id -> {node_ids, tier, takeover_periods}, from the static data.
+    std::map<int64_t, json> specs;
+    bool                    has_specs = false;
+    // The territory slots of one alliance: territory id -> slot state.
+    int64_t                slots_alliance = 0;
+    std::map<int64_t, int> slots;
+    bool                   has_slots = false;
+    // Territory id -> the last takeover window the game reported, as epoch seconds {start, end}.
+    std::map<int64_t, std::pair<int64_t, int64_t>> windows;
+  } territory_cache;
+
+  TerritoryCache& Territories(uint64_t generation)
+  {
+    if (territory_cache.generation != generation) {
+      territory_cache            = {};
+      territory_cache.generation = generation;
+    }
+    return territory_cache;
+  }
+
+  // One record per territory the own alliance holds or is taking over, replacing the previous set: a territory that
+  // is no longer in it is reported as lost. Nothing is sent until the own alliance is known, its slots have arrived
+  // for that alliance and the static data has been read.
+  void PublishTerritories(uint64_t generation)
+  {
+    const auto& cache = Territories(generation);
+    if (own_alliance.generation != generation || own_alliance.id <= 0 || !cache.has_specs || !cache.has_slots
+        || cache.slots_alliance != own_alliance.id)
+      return;
+    RecordSet records;
+    for (const auto& [id, state] : cache.slots) {
+      const auto spec = cache.specs.find(id);
+      if (spec == cache.specs.end()) {
+        logging::Debug("process", "territory", "not sent: the static data does not list the territory");
+        continue;
+      }
+      const char* name = state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_OWNED      ? "owned"
+                         : state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_TAKEOVER ? "takeover"
+                                                                                                   : nullptr;
+      if (!name) {
+        logging::Debug("process", "territory", "not sent: unknown slot state {}", state);
+        continue;
+      }
+      auto record             = spec->second;
+      record["territory_id"]  = id;
+      record["state"]         = name;
+      const auto window       = cache.windows.find(id);
+      record["last_takeover"] = window == cache.windows.end()
+                                    ? json(nullptr)
+                                    : json{{"start", window->second.first}, {"end", window->second.second}};
+      records[id]             = std::move(record);
+    }
+    Publish(Stream::kTerritories, std::move(records), generation, Update::kReplace);
+  }
+
+  // The territory the response is about, from the static data: the nodes (systems) it covers, its tier and its
+  // weekly takeover windows (weekday 0 is Sunday, the start hour is UTC).
+  void ProcessTerritoryStaticData(const Input& input)
+  {
+    const auto response = Parse<pb::TerritoriesStaticDataResponse>(input, "territory static data");
+    if (!response)
+      return;
+    auto& cache = Territories(input.generation);
+    cache.specs.clear();
+    for (const auto& [key, territory] : response->territories()) {
+      auto periods = json::array();
+      for (const auto& period : territory.takeoverperiods())
+        periods.push_back({{"weekday", period.weekday()},
+                           {"start_hour_utc", period.starthour()},
+                           {"duration_min", period.duration()},
+                           {"type", period.type()}});
+      cache.specs[territory.territoryid()] = {
+          {"node_ids", territory.nodeids()}, {"tier", territory.tier()}, {"takeover_periods", std::move(periods)}};
+    }
+    cache.has_specs = true;
+    PublishTerritories(input.generation);
+  }
+
+  // The territories one alliance holds or is taking over. Only the own alliance's slots are used.
+  void ProcessTerritoryAllianceSlots(const Input& input)
+  {
+    const auto response = Parse<pb::AllianceTerritorySlotsResponse>(input, "territory alliance slots");
+    if (!response || !response->has_allianceterritoryslots())
+      return;
+    const auto& slots    = response->allianceterritoryslots();
+    auto&       cache    = Territories(input.generation);
+    cache.slots_alliance = slots.allianceid();
+    cache.slots.clear();
+    for (const auto& [key, slot] : slots.assignedslots())
+      cache.slots[slot.territoryid()] = static_cast<int>(slot.state());
+    cache.has_slots = true;
+    PublishTerritories(input.generation);
+  }
+
+  // Remembers a takeover window of any territory; its scores are never read. False when it changed nothing.
+  bool RememberTakeover(TerritoryCache& cache, const pb::TerritoryTakeover& takeover)
+  {
+    if (takeover.territoryid() == 0 || !takeover.has_starttime() || !takeover.has_endtime()
+        || takeover.starttime().seconds() <= 0 || takeover.endtime().seconds() <= 0)
+      return false;
+    const std::pair window{takeover.starttime().seconds(), takeover.endtime().seconds()};
+    auto&           known = cache.windows[takeover.territoryid()];
+    if (known == window)
+      return false;
+    known = window;
+    return true;
+  }
+
+  // Every territory's takeover, on the map screen.
+  void ProcessAllTerritoryTakeovers(const Input& input)
+  {
+    const auto response = Parse<pb::AllTerritoryTakeoversResponse>(input, "territory takeovers");
+    if (!response)
+      return;
+    auto& cache   = Territories(input.generation);
+    bool  changed = false;
+    for (const auto& [key, takeover] : response->territorytakeovers())
+      changed |= RememberTakeover(cache, takeover);
+    if (changed)
+      PublishTerritories(input.generation);
+  }
+
+  // One territory's takeover, for a territory screen.
+  void ProcessTerritoryTakeover(const Input& input)
+  {
+    const auto response = Parse<pb::TerritoryTakeoverResponse>(input, "territory takeover");
+    if (response && response->has_territorytakeover()
+        && RememberTakeover(Territories(input.generation), response->territorytakeover()))
+      PublishTerritories(input.generation);
+  }
 } // namespace
 
 // A realtime slot update: the same record as the protobuf EntitySlot, from the realtime channel's JSON. The cases
@@ -1103,6 +1249,8 @@ void ProcessOwnProfile(const Input& input)
                             {"military_might", own->militarymight()},
                             {"planetary_base_unlocked", own->planetarybaseunlocked()}};
   Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
+  // Territories may have been read before the own alliance was known.
+  PublishTerritories(input.generation);
 }
 
 // Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
