@@ -102,6 +102,8 @@ jobs:
 
   build-mac:
     name: build-mac (${{ matrix.arch }})
+    # Forks that only need Windows artifacts can set SKIP_MACOS_BUILD.
+    if: vars.SKIP_MACOS_BUILD != 'true'
     strategy:
       fail-fast: false
       matrix:
