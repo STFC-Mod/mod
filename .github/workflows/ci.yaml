@@ -25,6 +25,8 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: ${{ env.ZIG_VERSION }}
+          # Bumped to drop the broken cache saved by run 47230147688.
+          cache-key: v2
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -55,6 +57,12 @@ jobs:
           name: stfc-community-mod
           path: zig-out/bin/version.dll
           if-no-files-found: error
+      # setup-zig saves .zig-cache after every job, even a failed or cancelled one. A run cancelled while
+      # the cache was still restoring once saved a half-extracted cache that broke every later build-win.
+      - name: Keep a failed or cancelled run out of the Zig cache
+        if: failure() || cancelled()
+        shell: bash
+        run: rm -rf .zig-cache
 
   cross-win:
     # Enable this by configuring a hosted sysroot URL; no temporary URL is committed.
@@ -72,6 +80,10 @@ jobs:
           zig build fetch-toolchains
           zig build install build-tests -Dtarget=x86_64-windows-msvc -Doptimize=ReleaseFast -Dstrip=true -Dtest-optimize=Debug
           python3 scripts/verify-windows-binary.py
+      - name: Keep a failed or cancelled run out of the Zig cache
+        if: failure() || cancelled()
+        shell: bash
+        run: rm -rf .zig-cache
 
   # The native fixtures need no SDK, so they run on Linux too, where they are cheapest.
   test-linux:
@@ -83,6 +95,10 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
       - name: Test
         run: zig build test-toolchains test-codegen test-il2cpp test-mod test-sync test-launcher test-spud
+      - name: Keep a failed or cancelled run out of the Zig cache
+        if: failure() || cancelled()
+        shell: bash
+        run: rm -rf .zig-cache
 
   build-mac:
     name: build-mac (${{ matrix.arch }})
@@ -129,6 +145,10 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+      - name: Keep a failed or cancelled run out of the Zig cache
+        if: failure() || cancelled()
+        shell: bash
+        run: rm -rf .zig-cache
 
   attest-win:
     name: attest-win
