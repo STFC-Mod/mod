@@ -822,6 +822,14 @@ void StoreSearchFrame()
   if (!on_screen)
     return;
   const bool enabled = Config::Get().ui.store_search;
+  // A store seen before still has the box it was given.
+  if (!box) {
+    auto* parent   = SearchRectOf(store);
+    auto* existing = parent ? parent->Find("CommunityMod_SearchBox") : nullptr;
+    auto* object   = existing ? existing->gameObject() : nullptr;
+    if ((box = object ? object->GetComponent<unity::TMP_InputField>() : nullptr))
+      store_search_box = il2cpp::GcHandle::Weak(box);
+  }
   if (enabled && !box) {
     auto*       parent  = SearchRectOf(store);
     const char* failure = parent ? nullptr : "the store has no transform to add the search box to";
@@ -1252,8 +1260,14 @@ void ResetTechSearch()
 
 void StoreSearchRegenerated(ShopListScrollerViewController* store)
 {
-  // Another store's box belongs to that store; a store shown later gets its own.
-  if (store != StoreScreen()) {
+  // A screen can hold more than one store list. The box stays with the store it is on while that store is on screen,
+  // and moves only when that store has gone; every list is still filtered.
+  auto* current = StoreScreen();
+  if (store != current && (!current || !CanvasController::OnScreen(current->As<unity::Behaviour>()))) {
+    // The old store keeps its box, hidden, for when it comes back.
+    if (auto* old_box = StoreSearchBox())
+      if (auto* object = old_box->gameObject())
+        object->SetActive(false);
     store_screen = il2cpp::GcHandle::Weak(store);
     store_search_box.Reset();
     store_on_screen = false;
