@@ -1725,6 +1725,16 @@ void Territories()
   // Another alliance's slots are not used, and do not change what is held.
   slots(66, {{9, Slot::TERRITORYSLOTSTATE_OWNED}});
   Check(!Drain(target).contains("territory"), "another alliance's slots send nothing");
+  // They leave the own set alone, so a new own window is still sent.
+  Process(EntityGroup::Kind::TerritoryTakeover, [] {
+    game::TerritoryTakeoverResponse response;
+    *response.mutable_territorytakeover() = TerritoryWindow(7, 1700700000, 1700707200);
+    return response;
+  }());
+  const auto after_other = territories(Drain(target));
+  Check(after_other.size() == 1 && after_other[0].at("territory_id") == 7
+            && after_other[0].at("last_takeover").at("start") == 1700700000,
+        "a new window is sent after another alliance's slots");
 
   // A territory the alliance no longer holds is reported as lost, and a new one is sent.
   slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {9, Slot::TERRITORYSLOTSTATE_OWNED}});
@@ -1761,6 +1771,42 @@ void Territories()
   Check(!Drain(target).contains("territory"), "an own profile without an alliance sends nothing");
   OwnProfile(55);
   Check(territories(Drain(target)).size() == 1, "the own alliance makes the same responses count");
+
+  // The static data may arrive last, and a later partial one does not make held territories unknown.
+  store.Reset();
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}});
+  OwnProfile(55);
+  Check(!Drain(target).contains("territory"), "nothing is sent before the static data");
+  statics();
+  Check(territories(Drain(target)).size() == 2, "the static data completes the territories");
+  Process(EntityGroup::Kind::TerritoryStaticData, TerritoryStatic({7}));
+  Check(!Drain(target).contains("territory"), "a partial static resend reports nothing lost");
+
+  // A static entry without its own territory id is keyed by the map key; an unknown slot state goes out as a number.
+  game::TerritoriesStaticDataResponse keyed;
+  (*keyed.mutable_territories())[12].add_nodeids(120);
+  Process(EntityGroup::Kind::TerritoryStaticData, keyed);
+  slots(
+      55,
+      {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}, {12, Slot::TerritorySlotState(5)}});
+  const auto keyed_sent = territories(Drain(target));
+  Check(keyed_sent.size() == 1 && keyed_sent[0].at("territory_id") == 12 && keyed_sent[0].at("state") == 5
+            && keyed_sent[0].at("node_ids") == json::parse("[120]"),
+        "a keyed static entry and an unknown state are sent");
+
+  // Joining another alliance ends the old set; leaving one does too. A profile that lists none first does not.
+  OwnProfile(77);
+  const auto left = territories(Drain(target));
+  Check(left.size() == 3 && std::ranges::all_of(left, [](const json& r) { return r.at("type") == "lost_territory"; }),
+        "an alliance change reports the old territories as lost");
+  slots(77, {{9, Slot::TERRITORYSLOTSTATE_OWNED}});
+  const auto joined = territories(Drain(target));
+  Check(joined.size() == 1 && joined[0].at("type") == "territory" && joined[0].at("territory_id") == 9,
+        "the new alliance's territories are sent");
+  OwnProfile(0);
+  const auto gone = territories(Drain(target));
+  Check(gone.size() == 1 && gone[0] == json::parse(R"({"type":"lost_territory","territory_id":9})"),
+        "leaving the alliance reports its territories as lost");
 }
 void ProtobufJournals()
 {

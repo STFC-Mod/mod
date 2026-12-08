@@ -860,6 +860,8 @@ namespace
     bool                   has_slots = false;
     // Territory id -> the last takeover window the game reported, as epoch seconds {start, end}.
     std::map<int64_t, std::pair<int64_t, int64_t>> windows;
+    // The last own alliance the profile listed in this session, 0 until it listed one.
+    int64_t alliance_seen = 0;
   } territory_cache;
 
   TerritoryCache& Territories(uint64_t generation)
@@ -887,14 +889,11 @@ namespace
         logging::Debug("process", "territory", "not sent: the static data does not list the territory");
         continue;
       }
-      const char* name = state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_OWNED      ? "owned"
-                         : state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_TAKEOVER ? "takeover"
-                                                                                                   : nullptr;
-      if (!name) {
-        logging::Debug("process", "territory", "not sent: unknown slot state {}", state);
-        continue;
-      }
-      auto record             = spec->second;
+      // A state this version does not know goes out as its number, so a new one is not lost.
+      const json name   = state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_OWNED      ? json("owned")
+                          : state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_TAKEOVER ? json("takeover")
+                                                                                                    : json(state);
+      auto       record = spec->second;
       record["territory_id"]  = id;
       record["state"]         = name;
       const auto window       = cache.windows.find(id);
@@ -914,7 +913,6 @@ namespace
     if (!response)
       return;
     auto& cache = Territories(input.generation);
-    cache.specs.clear();
     for (const auto& [key, territory] : response->territories()) {
       auto periods = json::array();
       for (const auto& period : territory.takeoverperiods())
@@ -922,7 +920,8 @@ namespace
                            {"start_hour_utc", period.starthour()},
                            {"duration_min", period.duration()},
                            {"type", period.type()}});
-      cache.specs[territory.territoryid()] = {
+      // Merged, not replaced: a response that lists fewer territories must not make held ones unknown.
+      cache.specs[territory.territoryid() ? territory.territoryid() : key] = {
           {"node_ids", territory.nodeids()}, {"tier", territory.tier()}, {"takeover_periods", std::move(periods)}};
     }
     cache.has_specs = true;
@@ -935,14 +934,32 @@ namespace
     const auto response = Parse<pb::AllianceTerritorySlotsResponse>(input, "territory alliance slots");
     if (!response || !response->has_allianceterritoryslots())
       return;
-    const auto& slots    = response->allianceterritoryslots();
-    auto&       cache    = Territories(input.generation);
+    const auto& slots = response->allianceterritoryslots();
+    // Once the own alliance is known another alliance's slots are not even cached.
+    if (own_alliance.generation == input.generation && own_alliance.id > 0 && slots.allianceid() != own_alliance.id)
+      return;
+    auto& cache          = Territories(input.generation);
     cache.slots_alliance = slots.allianceid();
     cache.slots.clear();
     for (const auto& [key, slot] : slots.assignedslots())
       cache.slots[slot.territoryid()] = static_cast<int>(slot.state());
     cache.has_slots = true;
     PublishTerritories(input.generation);
+  }
+
+  // The own profile listed `id` as the own alliance. Leaving the alliance or joining another one ends the old set: the
+  // cached slots go and an empty set replaces the records, so each held territory is reported as lost. Only a change
+  // from an alliance this session has seen counts, so a profile that lists none (or one not yet filled in) at login
+  // removes nothing; the new alliance's own slots, if already read, are kept.
+  void OwnAllianceListed(uint64_t generation, int64_t id)
+  {
+    auto&         cache  = Territories(generation);
+    const int64_t before = std::exchange(cache.alliance_seen, std::max<int64_t>(id, 0));
+    if (before == 0 || before == cache.alliance_seen || cache.slots_alliance == cache.alliance_seen)
+      return;
+    cache.slots.clear();
+    cache.has_slots = false;
+    Publish(Stream::kTerritories, {}, generation, Update::kReplace);
   }
 
   // Remembers a takeover window of any territory; its scores are never read. False when it changed nothing.
@@ -1242,6 +1259,7 @@ void ProcessOwnProfile(const Input& input)
   if (own == profiles.end())
     return;
   own_alliance = {input.generation, own->allianceid()};
+  OwnAllianceListed(input.generation, own->allianceid());
   RecordSet records;
   records[input.user_id] = {{"uid", input.user_id},
                             {"level", input.level},
