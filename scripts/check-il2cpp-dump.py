@@ -9,8 +9,9 @@
   check-il2cpp-dump.py diff <old dump.cs> <new dump.cs>
       Full member diff of every class the source binds, to spot drift the bindings do not use yet.
 
-Produce dump.cs with Il2CppDumper from GameAssembly and global-metadata.dat of the client you
-target, and keep the il2cpp.h it writes next to dump.cs: base classes are resolved from it.
+Produce dump.cs with Il2CppDumper (github.com/STFC-Mod/Il2CppDumper) from GameAssembly and
+global-metadata.dat of the client you target, and keep the il2cpp.h it writes next to dump.cs:
+base classes are resolved from it.
 This is a static text match: it does not check C++ types the way the runtime does, so
 a clean run is necessary but not sufficient. Members reached only through unbound wrappers
 (Widget<T>, List<T>, ...) are not checked.

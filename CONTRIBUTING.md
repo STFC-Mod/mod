@@ -209,7 +209,9 @@ Shortcut definitions live in `src/mod/shortcuts.def`; feature files retain dispa
 
 ### Repair bindings after a game update
 
-Dump the new client with Il2CppDumper, then compare it with the previous dump:
+Dump the new client with the [STFC-Mod Il2CppDumper fork](https://github.com/STFC-Mod/Il2CppDumper), which needs the
+.NET 10 SDK. Its README covers the build and the macOS steps. Keep `dump.cs` and the `il2cpp.h` written beside it
+together, then compare the dump with the previous one:
 
 ```sh
 python3 scripts/check-il2cpp-dump.py check /path/to/new/dump.cs --old /path/to/old/dump.cs
