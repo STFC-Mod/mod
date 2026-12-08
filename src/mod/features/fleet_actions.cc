@@ -159,7 +159,8 @@ bool RequestFleetAction(FleetLocalViewController* panel, FleetPlayerData* fleet,
 // A repair press keeps working on its fleet for a few seconds: once the repair runs, it asks for the game's speedup,
 // which finishes the repair for free within the free time and otherwise opens the speedup popup. There it presses the
 // one-click button, whose speedups stop at the free time, then asks once more to take the free repair. It never
-// presses the popup's instant button, which costs premium currency.
+// spends latinum: the speedup asks for the popup rather than the instant price, and the popup's instant button is
+// never pressed.
 struct RepairSpeedups {
   using Clock = std::chrono::steady_clock;
 
@@ -231,7 +232,12 @@ void RepairSpeedupsFrame()
     repair_speedups.reset();
     return;
   }
-  const bool requested = panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::Speedup);
+  // As the game's speedup button does: with RequestConfirmation the repair job opens the speedup popup, or finishes
+  // a repair within the free time. A bare Speedup asks to pay the instant price in latinum instead.
+  constexpr auto kSpeedup = static_cast<ActionBehaviour>(std::to_underlying(ActionBehaviour::Speedup)
+                                                         | std::to_underlying(ActionBehaviour::RequestConfirmation));
+  auto*          fleets    = FleetsManager::Instance();
+  const bool     requested = fleets && fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
   spdlog::trace("[RepairSpeedups] speedup on fleet {}: {}", chain.fleet_id, requested);
   if (!requested) {
     repair_speedups.reset();

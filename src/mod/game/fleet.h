@@ -478,6 +478,11 @@ struct FleetsManager : MonoSingleton<FleetsManager> {
   { return Call<"GetFleetPlayerData", FleetPlayerData*>(index); }
   FleetPlayerData* GetSelectedFleetData()
   { return Call<"GetSelectedFleetData", FleetPlayerData*>(); }
+  // Hands the action to its manager with the target's own costs. Unlike the fleet panel's RequestAction, it checks
+  // no costs first.
+  bool RequestAction(il2cpp::Object* target, ActionType type, int64_t index, ActionBehaviour behaviourMask,
+                     void* callback = nullptr)
+  { return Call<"RequestAction", bool>(target, type, index, behaviourMask, callback); }
   void RequestViewFleet(FleetPlayerData* fleetData, bool showSystemInfo = false)
   { Call<"RequestViewFleet">(fleetData, showSystemInfo); }
 };
