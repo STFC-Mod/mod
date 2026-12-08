@@ -107,6 +107,7 @@ bool SelectManagedDock(int32_t index);
 extern const Feature kQueueSwitch;
 extern const Feature kAbilityButtons;
 extern const Feature kOccupiedNodeInspection;
+extern const Feature kRepairSpeedups;
 // The pre-scan cargo hooks; installed with the hotkeys.
 void InstallFleetActions();
 // A target or object viewer card is open in space.
@@ -175,7 +176,6 @@ extern const Feature kProtoSchemas;
 // Presses a button a screen shortcut opened a screen for, once the screen is up. True when one was pressed.
 bool PressAwaitedButton();
 // The shortcuts that open, step through, or search game screens. True when the key must not reach the game.
-bool SpeedupShortcuts();
 bool ScreenShortcuts();
 void ResetScreenShortcuts();
 
@@ -197,6 +197,12 @@ extern const Feature kGiftsAutoOpen;
 extern const Feature kShopLimits;
 extern const Feature kSkipRevealSequence;
 extern const Feature kArtifactExchange;
+// The primary action presses the speedup popup's one-click button. True when the key must not reach the game.
+bool SpeedupShortcuts();
+// A speedup popup with its one-click button is showing.
+bool SpeedupPopupShown();
+// Presses the speedup popup's one-click button, which spends the speedups the game picks. True when pressed.
+bool PressOneClickSpeedup();
 
 // toasts.cc
 extern const Feature kToasts;

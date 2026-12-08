@@ -594,6 +594,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("control", "use_scopely_hotkeys", control.use_scopely_hotkeys);
   r.Read("control", "macos_navigation_mouse", control.macos_navigation_mouse);
   r.Read("control", "select_timer", control.select_timer);
+  r.Read("control", "repair_speedups", control.repair_speedups);
   r.Read("control", "enable_experimental", control.enable_experimental);
 
   // [graphics]
