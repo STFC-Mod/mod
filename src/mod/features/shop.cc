@@ -151,6 +151,19 @@ void InventoryUsePopupViewController_OnDidBindCanvasContext_Hook(auto original, 
     object->SetActive(false);
 }
 
+// --- Speedup popup ---
+
+// The one-click button of the speedup popup that is showing, or null. The game picks the speedups it spends, and
+// spends no more than the job needs to reach its free time.
+GenericButtonWidget* ShownOneClickSpeedup()
+{
+  auto* popup = unity::Newest<InventoryUsePopupViewController>();
+  if (!popup || !popup->isActiveAndEnabled())
+    return nullptr;
+  auto* widget = popup->oneClickSpeedupButton();
+  return widget && widget->isActiveAndEnabled() ? widget : nullptr;
+}
+
 bool InstallGiftsAutoOpen()
 {
   using Scroller = ShopListScrollerViewController::Class;
@@ -192,20 +205,26 @@ bool InstallArtifactExchange()
 }
 } // namespace
 
-// The primary action uses the same speedup button as a normal click, including its confirmation flow.
+bool SpeedupPopupShown()
+{ return ShownOneClickSpeedup() != nullptr; }
+
+// Uses the same button as a normal click, including its confirmation flow.
+bool PressOneClickSpeedup()
+{
+  auto* widget   = ShownOneClickSpeedup();
+  auto* listener = widget ? widget->semaphoreButtonListener() : nullptr;
+  if (!widget || !widget->Interactable() || !listener || !listener->isActiveAndEnabled())
+    return false;
+  listener->Press();
+  return true;
+}
+
+// The primary action presses the speedup popup's one-click button.
 bool SpeedupShortcuts()
 {
-  if (!Shortcut::IsDown(Action::kActionPrimary))
+  if (!Shortcut::IsDown(Action::kActionPrimary) || !SpeedupPopupShown())
     return false;
-  auto* popup = unity::Newest<InventoryUsePopupViewController>();
-  if (!popup || !popup->isActiveAndEnabled())
-    return false;
-  auto* widget = popup->oneClickSpeedupButton();
-  if (!widget || !widget->isActiveAndEnabled())
-    return false;
-  auto* listener = widget->semaphoreButtonListener();
-  if (widget->Interactable() && listener && listener->isActiveAndEnabled())
-    listener->Press();
+  PressOneClickSpeedup();
   // Consume the press even while unavailable, so it cannot command a fleet behind the popup.
   return true;
 }

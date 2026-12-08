@@ -107,6 +107,11 @@ primary_requires_visible_target = false
 # Double-tap window in ms for 1-8 ship select/locate. Lower = faster, higher = slower. Default 500
 select_timer = 500
 
+# The repair shortcut (R) also finishes a repair: it takes the free repair when the time left is within the free
+# time, and otherwise spends the speedups the game's one-click button picks, down to the free time, then takes it.
+# It never presses the instant button that costs premium currency. Set to false to only start repairs and ask for help.
+repair_speedups = true
+
 # Subgroup: Hotkeys
 # -----------------
 

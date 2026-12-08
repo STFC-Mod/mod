@@ -209,6 +209,8 @@ public:
     bool macos_navigation_mouse          = false;
     // Milliseconds within which pressing a ship's number again flies the camera to it.
     int  select_timer        = 500;
+    // The repair shortcut also takes a repair's free speedup and spends speedups down to the free time.
+    bool repair_speedups     = true;
     bool enable_experimental = false;
   } control;
 
