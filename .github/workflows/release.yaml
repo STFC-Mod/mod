@@ -10,11 +10,37 @@ permissions:
   actions: read
 
 jobs:
-  create-release:
-    name: Create Release
+  find-build:
+    name: Find Build
     runs-on: ubuntu-24.04
+    outputs:
+      build_run_id: ${{ steps.check_build.outputs.build_run_id }}
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Releases, and so signing, only come from commits on main or dev.
+      - name: Require the tag on main or dev
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin \
+            '+refs/heads/main:refs/remotes/origin/main' \
+            '+refs/heads/dev:refs/remotes/origin/dev'
+          commit=$(git rev-parse 'HEAD^{commit}')
+          for branch in main dev; do
+            if git merge-base --is-ancestor "$commit" "refs/remotes/origin/$branch"; then
+              echo "$RELEASE_TAG is on $branch"
+              exit 0
+            fi
+          done
+          echo "::error::$RELEASE_TAG must point to a commit on main or dev. Merge the PR before tagging."
+          exit 1
+
       # Find a successful Build workflow for this exact commit.
       #
       # Release intentionally reuses the artifacts from CI rather than
@@ -33,7 +59,7 @@ jobs:
             gh api \
               -H "Accept: application/vnd.github+json" \
               "/repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&status=success&per_page=100" \
-              --jq '.workflow_runs[] | select(.name == "Build") | .id' \
+              --jq '.workflow_runs[] | select(.name == "Build" and .event == "push") | .id' \
               | head -n 1
           )"
 
@@ -45,7 +71,21 @@ jobs:
           echo "Found successful Build run ID: $build_run_id"
           echo "build_run_id=$build_run_id" >> "$GITHUB_OUTPUT"
 
-      # Download only release-facing CI artifacts.
+  # Azure Artifact Signing signs the release DLL only, and only in the upstream repository once the owner
+  # configures the AZURE_CODESIGN_* variables. CI builds stay unsigned. Without the variables this job is
+  # skipped and the release ships the unsigned CI DLL as before.
+  sign-win:
+    name: Sign Windows DLL
+    needs: find-build
+    if: github.repository == 'STFC-Mod/mod' && vars.AZURE_CODESIGN_ACCOUNT != ''
+    runs-on: windows-2025-vs2026
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
       - name: Download Windows build
         uses: actions/download-artifact@v8
         with:
@@ -53,7 +93,86 @@ jobs:
           path: stfc-community-mod
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.check_build.outputs.build_run_id }}
+          run-id: ${{ needs.find-build.outputs.build_run_id }}
+
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign Windows DLL with Artifact Signing
+        uses: azure/trusted-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_CODESIGN_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_CODESIGN_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CODESIGN_PROFILE }}
+          files: ${{ github.workspace }}\stfc-community-mod\version.dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Verify Authenticode signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "stfc-community-mod/version.dll"
+          if ($sig.Status -ne 'Valid') { throw "Authenticode verification failed: $($sig.Status) ($($sig.StatusMessage))" }
+          Write-Host "Signed by: $($sig.SignerCertificate.Subject)"
+
+      # attest-win in CI attests the unsigned DLL; signing changes the file, so attest the release one too.
+      - name: Attest signed Windows DLL
+        uses: actions/attest@v4.2.1
+        with:
+          subject-path: stfc-community-mod/version.dll
+
+      - name: Upload signed Windows DLL
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: stfc-community-mod-signed
+          path: stfc-community-mod/version.dll
+          compression-level: 0
+          if-no-files-found: error
+
+  create-release:
+    name: Create Release
+    needs: [find-build, sign-win]
+    # Run when signing succeeded or was skipped; a failed signature stops the release.
+    if: >-
+      !cancelled() &&
+      needs.find-build.result == 'success' &&
+      (needs.sign-win.result == 'success' || needs.sign-win.result == 'skipped')
+    runs-on: ubuntu-24.04
+
+    steps:
+
+      # Download only release-facing CI artifacts.
+      - name: Download signed Windows DLL
+        if: needs.sign-win.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: stfc-community-mod-signed
+          path: stfc-community-mod
+
+      - name: Download Windows build
+        if: needs.sign-win.result != 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: stfc-community-mod
+          path: stfc-community-mod
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.find-build.outputs.build_run_id }}
 
       - name: Download macOS universal archive
         uses: actions/download-artifact@v8
@@ -62,7 +181,7 @@ jobs:
           path: stfc-community-mod-macos-universal
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.check_build.outputs.build_run_id }}
+          run-id: ${{ needs.find-build.outputs.build_run_id }}
 
       - name: Download macOS installer
         uses: actions/download-artifact@v8
@@ -71,7 +190,7 @@ jobs:
           path: stfc-community-mod-installer
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ steps.check_build.outputs.build_run_id }}
+          run-id: ${{ needs.find-build.outputs.build_run_id }}
 
       - name: Validate Build artifacts
         shell: bash
