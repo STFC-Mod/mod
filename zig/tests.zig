@@ -79,11 +79,12 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
     }
 
     {
+        const test_settings_callbacks = b.step("test-settings-callbacks", "Run the native Mod Settings callback tests");
         const module = ctx.createModule(true);
         libs.il2cpp.includeInto(module);
         module.addIncludePath(b.path("src/mod"));
         module.addCSourceFile(.{ .file = b.path("tests/native_boolean_callback_test.cc"), .flags = flags });
-        addFixture(ctx, build_tests, test_mod, "settings-callback-tests", module);
+        addFixture(ctx, test_settings_callbacks, test_settings_callbacks, "settings-callback-tests", module);
     }
 
     // Settings, shortcuts and reload. The fixture paths are defined on mod_logic.cc alone, so the shared settings
