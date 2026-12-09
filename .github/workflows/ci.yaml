@@ -20,6 +20,10 @@ env:
 jobs:
   build-win:
     runs-on: windows-2025-vs2026
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
@@ -52,6 +56,60 @@ jobs:
         run: >-
           python scripts/verify-windows-binary.py --identity
           "stfc-identity-v1;distribution=netniv.stfc-community-mod;source=git:${{ github.sha }};base=${{ github.sha }};build=github:${{ github.run_id }}:${{ github.run_attempt }}:windows;mode=release;channel=ci"
+      # Azure Artifact Signing signs every Build from a push to main or dev, which includes each merged PR, in the
+      # upstream repository once the owner configures the AZURE_CODESIGN_* variables. Pull request builds stay
+      # unsigned. Releases reuse the DLL from that push Build, and attest-win attests the signed file.
+      # Provenance is verified on the unsigned DLL first.
+      - name: Azure login
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign Windows DLL with Artifact Signing
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        uses: azure/trusted-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_CODESIGN_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_CODESIGN_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CODESIGN_PROFILE }}
+          files: ${{ github.workspace }}\zig-out\bin\version.dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Verify Authenticode signature
+        if: >-
+          github.event_name == 'push' &&
+          github.repository == 'STFC-Mod/mod' &&
+          github.ref_protected &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') &&
+          vars.AZURE_CODESIGN_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "zig-out/bin/version.dll"
+          if ($sig.Status -ne 'Valid') { throw "Authenticode verification failed: $($sig.Status) ($($sig.StatusMessage))" }
+          Write-Host "Signed by: $($sig.SignerCertificate.Subject)"
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: stfc-community-mod
