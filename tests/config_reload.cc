@@ -1,5 +1,6 @@
 // Real reloads against an isolated filesystem boundary, including readers that outlive a settings replacement.
 #include "config.h"
+#include "config_save.h"
 #include "file.h"
 
 #include <spdlog/spdlog.h>
@@ -122,8 +123,105 @@ int main()
     Check(Config::Sync::Get() == current && Shortcut::Describe(Action::kQuit) == "F2"
               && Config::Get().graphics.ui_scale == ui_scale,
           "a rejected reload changes neither settings, snapshots nor bindings");
+    const auto path        = directory / config_name;
+    const auto write_bytes = [&](std::string_view value) {
+      std::ofstream out(path, std::ios::binary);
+      out.exceptions(std::ios::badbit | std::ios::failbit);
+      out << value;
+    };
+    const std::string initial = "# profile\n[graphics]\n";
+    write_bytes(initial);
+    Check(Config::Reload() && !Config::Get().control.save_settings, "in-game saving defaults off");
+    Check(Config::SetMirrorSpaceTimer(true) && Config::Get().graphics.mirror_space_timer
+              && ReadConfigText(path) == initial,
+          "temporary timer leaves the primary file byte-for-byte intact");
+    const std::string unrelated = initial + "ui_scale = 1.5\n";
+    write_bytes(unrelated);
+    Check(Config::Reload() && Config::Get().graphics.ui_scale == 1.5 && Config::Get().graphics.mirror_space_timer,
+          "an unrelated manual edit reloads without losing the temporary timer");
+    Check(Config::SetSaveSettings(true) && ReadConfigText(path) == unrelated + "[control]\nsave_settings = true\n",
+          "enabling saves only the preference");
+    Check(Config::Reload() && Config::Get().control.save_settings && Config::Get().graphics.mirror_space_timer,
+          "reloading the preference keeps a prior temporary change");
+    Check(Config::SetMirrorSpaceTimer(false) && Config::SetMirrorSpaceTimer(true), "future timer edits can be saved");
+    const auto persisted = ReadConfigText(path);
+    Check(persisted.contains("mirror_space_timer = true") && Config::SetSaveSettings(false),
+          "future timer edits persist and the switch can be turned off");
+    const auto disabled = ReadConfigText(path);
+    Check(disabled.contains("save_settings = false") && Config::SetMirrorSpaceTimer(false)
+              && ReadConfigText(path) == disabled && Config::Reload() && !Config::Get().graphics.mirror_space_timer,
+          "turning saving off persists itself and subsequent timer edits stay in memory");
+    write_bytes(initial + "mirror_space_timer = false\n");
+    Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
+          "manual timer edit replaces temporary intent");
+    Check(Config::SetMirrorSpaceTimer(true), "new temporary edit after a manual change");
+    write_bytes(initial);
+    Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
+          "removing the timer key restores its default");
+    write_bytes("[broken");
+    Check(!Config::SetSaveSettings(true) && !Config::Get().control.save_settings && Config::SetMirrorSpaceTimer(true)
+              && ReadConfigText(path) == "[broken",
+          "a failed opt-in leaves temporary mode usable even with an invalid primary file");
+    write_bytes(initial + "mirror_space_timer = false\n");
+    Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
+          "a newly added explicit false takes precedence over a temporary true");
+
+    const std::string comments = "# keep me\r\n[control]\r\nsave_settings = true\r\n[graphics] # map\r\n  "
+                                 "'mirror_space_timer' = false  # timer\r\n";
+    write_bytes(comments);
+    Check(Config::Reload() && Config::Get().control.save_settings, "manual opt-in activates persistence");
+    Check(Config::SetMirrorSpaceTimer(true) && Config::Get().graphics.mirror_space_timer, "timer applies immediately");
+    auto saved = comments;
+    saved.replace(saved.find("false"), 5, "true");
+    Check(ReadConfigText(path) == saved, "timer save preserves comments, quoted keys and CRLF");
+    Check(Config::Reload() && Config::Get().graphics.mirror_space_timer, "saved timer is read on reload");
+    Check(Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == comments, "timer switches off again");
+
+    for (const auto* document :
+         {"", "[ui]\n", "[graphics] # no newline", "graphics.zoom = 10\n", "graphics = { zoom = 12 }\n",
+          "[graphics.other]\ncustom = nan\n", "[graphics.other]\nmirror_space_timer = false\n",
+          "\xEF\xBB\xBFgraphics = { 'cafÃ©' = 1, mirror_space_timer = false }\r\n"}) {
+      write_bytes(document);
+      Check(Config::SetSaveSettings(true) && Config::SetMirrorSpaceTimer(true) && Config::Reload()
+                && Config::Get().graphics.mirror_space_timer,
+            "set timer with missing key or nonstandard TOML layout");
+    }
+    write_bytes("graphics = 42\n");
+    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == "graphics = 42\n"
+              && Config::Get().graphics.mirror_space_timer,
+          "invalid section leaves file and runtime alone");
+    write_bytes("[graphics]\nmirror_space_timer = 'manual'\n");
+    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path).contains("'manual'"), "declines a non-boolean");
+    write_bytes("[graphics]\n# external edit\n");
+    Check(!ReplaceConfigText(path, "[graphics]\nmirror_space_timer = true\n", "[graphics]\n")
+              && ReadConfigText(path).contains("# external edit"),
+          "a concurrent external edit survives");
+#if _WIN32
+    const auto        recovery = directory / "recovery.toml";
+    const auto        backup   = directory / "recovery.toml.bak";
+    const std::string original = "[graphics]\nmirror_space_timer = true\n# keep this comment\n";
+    {
+      std::ofstream file(backup, std::ios::binary);
+      file << original;
+    }
+    Check(!RestoreConfigBackupIfMissing(recovery, backup, "wrong version") && !std::filesystem::exists(recovery),
+          "recovery rejects an unexpected backup without creating a file");
+    {
+      std::ofstream file(recovery, std::ios::binary);
+      file << "# another writer\n";
+    }
+    Check(!RestoreConfigBackupIfMissing(recovery, backup, original) && ReadConfigText(recovery) == "# another writer\n"
+              && ReadConfigText(backup) == original,
+          "recovery preserves a replacement from another writer and retains the original backup");
+    std::filesystem::remove(recovery);
+    Check(RestoreConfigBackupIfMissing(recovery, backup, original) && ReadConfigText(recovery) == original
+              && !std::filesystem::exists(backup),
+          "the original TOML is restored byte for byte after a partial Windows replacement");
+#endif
+
+    const auto before_invalid = Config::Sync::Get();
     Write("[broken");
-    Check(!Config::Reload() && Config::Sync::Get() == current && Shortcut::Describe(Action::kQuit) == "F2",
+    Check(!Config::SetMirrorSpaceTimer(false) && !Config::Reload() && Config::Sync::Get() == before_invalid,
           "invalid TOML preserves the current settings");
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

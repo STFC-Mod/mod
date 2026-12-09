@@ -98,6 +98,8 @@ dump_proto_schemas = false
 #  <[===============================================================================================]>
 
 [control]
+# Save future in-game Mod Settings changes to this file. The switch itself is always saved.
+save_settings = false
 # Protect and recover Kir’Shara queues after target or address changes.
 kirshara_fixes = true
 
@@ -367,6 +369,8 @@ loadingtiphooks = true
 lowerdeckshooks = true
 miscpatches = true
 missionhudtweakshooks = true
+# Add the Mod Settings page to the in-game Settings screen.
+nativesettingshooks = true
 objecttracker = true
 officersorthooks = true
 panhooks = true

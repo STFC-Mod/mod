@@ -3,6 +3,7 @@
 
 #include "config.h"
 
+#include "config_save.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -373,6 +374,18 @@ void ReadSyncTargets(Reader& reader, std::map<std::string, SyncTargetConfig>& sy
 // --- Files and activation ---
 
 std::unique_ptr<Config> current_config;
+// Track the last accepted TOML node separately from the live value so unrelated reloads keep session edits.
+toml::table timer_file_value;
+bool        timer_is_temporary = false;
+
+toml::table TimerFileValue(const toml::table& file)
+{
+  toml::table result;
+  if (const auto* node = file["graphics"]["mirror_space_timer"].node())
+    result.insert("mirror_space_timer", *node);
+  return result;
+}
+
 // Detached sync workers can still read during static teardown, so the publication slot lives until process exit.
 auto& sync_config = *new std::shared_ptr<const Config::Sync>{std::make_shared<const Config::Sync>()};
 
@@ -389,6 +402,94 @@ std::optional<toml::table> ReadSettingsFile(std::string_view instead)
     spdlog::warn("could not read {}: {}; {}", File::Config(), e.what(), instead);
   }
   return std::nullopt;
+}
+
+// toml++ reports Unicode columns. Keep every byte outside the edited value, including a UTF-8 BOM.
+size_t SettingsOffset(std::string_view text, toml::source_position pos)
+{
+  size_t offset = text.starts_with("\xEF\xBB\xBF") ? 3 : 0;
+  for (size_t line = 1; line < pos.line; ++line) {
+    offset = text.find('\n', offset);
+    if (offset == text.npos)
+      throw std::runtime_error("settings line is outside the document");
+    ++offset;
+  }
+  for (size_t column = 1; column < pos.column; ++column) {
+    if (offset == text.size() || text[offset] == '\n')
+      throw std::runtime_error("settings column is outside the line");
+    do {
+      ++offset;
+    } while (offset < text.size() && (static_cast<unsigned char>(text[offset]) & 0xc0) == 0x80);
+  }
+  return offset;
+}
+
+std::string WithBooleanSetting(const std::string& text, std::string_view section, std::string_view key, bool enabled)
+{
+  const auto        original   = toml::parse(text);
+  const auto*       group      = original.get_as<toml::table>(section);
+  const auto        header     = std::format("[{}]", section);
+  const std::string literal    = enabled ? "true" : "false";
+  const std::string newline    = text.contains("\r\n") ? "\r\n" : "\n";
+  const std::string assignment = std::string(key) + " = " + literal;
+  std::string       edited     = text;
+  if (!group) {
+    if (original.contains(section))
+      throw std::runtime_error(std::format("{} is not a table", section));
+    if (!edited.empty() && !edited.ends_with('\n'))
+      edited += newline;
+    edited += header + newline + assignment + newline;
+  } else if (const auto* current = group->get(key)) {
+    if (!current->is_boolean())
+      throw std::runtime_error(std::format("{}.{} is not a boolean", section, key));
+    if (current->value<bool>() == enabled)
+      return text;
+    const auto begin = SettingsOffset(text, current->source().begin);
+    const auto end   = SettingsOffset(text, current->source().end);
+    edited.replace(begin, end - begin, literal);
+  } else {
+    const auto start = SettingsOffset(text, group->source().begin);
+    if (text.at(start) == '{') {
+      edited.insert(start + 1, " " + assignment + (group->empty() ? " " : ", "));
+    } else if (text.at(start) == '[') {
+      const auto eol = text.find('\n', start);
+      if (eol == text.npos)
+        edited += newline + assignment + newline;
+      else
+        edited.insert(eol + 1, assignment + newline);
+    } else {
+      // A dotted assignment made an implicit table. Add another root-level dotted key.
+      edited.insert(SettingsOffset(text, {1, 1}), std::string(section) + "." + assignment + newline);
+    }
+  }
+  // The only edit is one literal replacement or insertion. Verify the assignment landed in the intended table.
+  const auto value_is_set = [&] { return toml::parse(edited)[section][key].value<bool>() == enabled; };
+  try {
+    if (value_is_set())
+      return edited;
+  } catch (const toml::parse_error&) {
+    // Inserting below a child table header can collide with a child key of the same name.
+  }
+  // A child header can define the section implicitly. TOML allows declaring its parent afterward.
+  edited = text + newline + header + newline + assignment + newline;
+  if (!value_is_set())
+    throw std::runtime_error("could not preserve the settings document");
+  return edited;
+}
+
+bool SaveBooleanSetting(std::string_view section, std::string_view key, bool enabled)
+{
+  try {
+    const auto path     = File::Path(File::Config());
+    const auto original = ReadConfigText(path);
+    const auto edited   = WithBooleanSetting(original, section, key, enabled);
+    if (edited == original || ReplaceConfigText(path, edited, original))
+      return true;
+    spdlog::warn("[ModSettings] Settings changed while saving {}.{}", section, key);
+  } catch (const std::exception& error) {
+    spdlog::warn("[ModSettings] Could not save {}.{}: {}", section, key, error.what());
+  }
+  return false;
 }
 
 // Heads the runtime vars file; the placeholders are File::DefaultConfig() and File::Config().
@@ -418,9 +519,9 @@ void Save(const toml::table& table, const std::string& name, bool warning_header
 
 // Writes `effective` as the runtime vars file. At startup it also becomes the settings file when there is none, so
 // a new user starts from a complete list of settings.
-void SaveEffective(const toml::table& effective, bool startup)
+void SaveEffective(const toml::table& effective, bool create_settings)
 {
-  if (startup && !std::filesystem::exists(File::Path(File::Config()))) {
+  if (create_settings) {
     spdlog::info("creating {} with the default settings", File::Config());
     Save(effective, File::Config(), false);
   }
@@ -461,8 +562,11 @@ Config& Config::Get()
     auto        file   = ReadSettingsFile("using the default settings");
     const bool  loaded = file.has_value();
     toml::table effective;
-    auto        config = Parse(std::move(file).value_or(toml::table{}), effective, loaded);
-    SaveEffective(effective, true);
+    const auto  create_settings = !file && !std::filesystem::exists(File::Path(File::Config()));
+    const auto  raw             = std::move(file).value_or(toml::table{});
+    auto        config          = Parse(raw, effective, loaded);
+    SaveEffective(effective, create_settings);
+    timer_file_value = TimerFileValue(create_settings ? effective : raw);
     Activate(std::move(config));
   }
   return *current_config;
@@ -478,8 +582,16 @@ bool Config::Reload()
   std::unique_ptr<Config> next;
   toml::table             effective;
   try {
-    next = Parse(*file, effective, true);
+    next                      = Parse(*file, effective, true);
+    auto       incoming       = TimerFileValue(*file);
+    const bool keep_temporary = timer_is_temporary && incoming == timer_file_value;
+    if (keep_temporary) {
+      next->graphics.mirror_space_timer = Get().graphics.mirror_space_timer;
+      effective["graphics"].as_table()->insert_or_assign("mirror_space_timer", next->graphics.mirror_space_timer);
+    }
     SaveEffective(effective, false);
+    timer_file_value   = std::move(incoming);
+    timer_is_temporary = keep_temporary;
   } catch (const std::exception& e) {
     spdlog::error("could not apply {}: {}; keeping the current settings", File::Config(), e.what());
     return false;
@@ -489,6 +601,27 @@ bool Config::Reload()
     spdlog::warn("changes to [patches] take effect after a restart");
   next->patches = Get().patches;
   Activate(std::move(next));
+  return true;
+}
+
+bool Config::SetSaveSettings(bool enabled)
+{
+  if (!SaveBooleanSetting("control", "save_settings", enabled))
+    return false;
+  Get().control.save_settings = enabled;
+  return true;
+}
+
+bool Config::SetMirrorSpaceTimer(bool enabled)
+{
+  auto& config = Get();
+  if (config.control.save_settings) {
+    if (!SaveBooleanSetting("graphics", "mirror_space_timer", enabled))
+      return false;
+    timer_file_value.insert_or_assign("mirror_space_timer", enabled);
+  }
+  timer_is_temporary                 = !config.control.save_settings;
+  config.graphics.mirror_space_timer = enabled;
   return true;
 }
 
@@ -561,6 +694,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"lowerdeckshooks", &Patches::lowerdeckshooks},
       {"miscpatches", &Patches::miscpatches},
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
+      {"nativesettingshooks", &Patches::nativesettingshooks},
       {"objecttracker", &Patches::objecttracker},
       {"officersorthooks", &Patches::officersorthooks},
       {"panhooks", &Patches::panhooks},
@@ -590,6 +724,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       r.Retired(path, "control.kirshara_fixes switches all the queue fixes");
   r.Read("control", "primary_requires_visible_target", control.primary_requires_visible_target);
   r.Read("control", "queue_enabled", control.queue_enabled);
+  r.Read("control", "save_settings", control.save_settings);
   r.Read("control", "hotkeys_enabled", control.hotkeys_enabled);
   r.Read("control", "hotkeys_extended", control.hotkeys_extended);
   r.Read("control", "use_scopely_hotkeys", control.use_scopely_hotkeys);
