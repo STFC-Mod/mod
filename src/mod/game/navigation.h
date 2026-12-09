@@ -89,6 +89,8 @@ struct NavigationZoom : il2cpp::Object {
   { return Get<"Distance", float>(); }
   void SetDistance(float value)
   { Set<"Distance">(value); }
+  bool TrySetDistance(float value)
+  { return TrySet<"Distance">(value); }
   float NormalizedZoom()
   { return Get<"NormalizedZoom", float>(); }
 

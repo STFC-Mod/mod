@@ -447,11 +447,13 @@ namespace detail
                        ClassName(method->klass), method->name, exception ? ": " : "", text, causes));
   }
 
-  Il2CppObject* InvokeBoxed(const MethodInfo* method, void* target, void** args)
+  Il2CppObject* InvokeBoxed(const MethodInfo* method, void* target, void** args, bool* succeeded)
   {
     // The runtime catches managed exceptions here and only hands them back through the slot.
     Il2CppException* exception = nullptr;
     auto*            result    = il2cpp_runtime_invoke(method, target, args, &exception);
+    if (succeeded)
+      *succeeded = exception == nullptr;
     if (exception) {
       ReportException(method, exception);
       return nullptr;
