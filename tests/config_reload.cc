@@ -196,6 +196,28 @@ int main()
     Check(!ReplaceConfigText(path, "[graphics]\nmirror_space_timer = true\n", "[graphics]\n")
               && ReadConfigText(path).contains("# external edit"),
           "a concurrent external edit survives");
+#if _WIN32
+    const auto        recovery = directory / "recovery.toml";
+    const auto        backup   = directory / "recovery.toml.bak";
+    const std::string original = "[graphics]\nmirror_space_timer = true\n# keep this comment\n";
+    {
+      std::ofstream file(backup, std::ios::binary);
+      file << original;
+    }
+    Check(!RestoreConfigBackupIfMissing(recovery, backup, "wrong version") && !std::filesystem::exists(recovery),
+          "recovery rejects an unexpected backup without creating a file");
+    {
+      std::ofstream file(recovery, std::ios::binary);
+      file << "# another writer\n";
+    }
+    Check(!RestoreConfigBackupIfMissing(recovery, backup, original) && ReadConfigText(recovery) == "# another writer\n"
+              && ReadConfigText(backup) == original,
+          "recovery preserves a replacement from another writer and retains the original backup");
+    std::filesystem::remove(recovery);
+    Check(RestoreConfigBackupIfMissing(recovery, backup, original) && ReadConfigText(recovery) == original
+              && !std::filesystem::exists(backup),
+          "the original TOML is restored byte for byte after a partial Windows replacement");
+#endif
 
     const auto before_invalid = Config::Sync::Get();
     Write("[broken");

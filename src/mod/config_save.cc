@@ -28,6 +28,19 @@ std::string ReadConfigText(const std::filesystem::path& path)
   return text;
 }
 
+#if _WIN32
+bool RestoreConfigBackupIfMissing(const std::filesystem::path& destination, const std::filesystem::path& backup,
+                                  std::string_view expected)
+{
+  try {
+    // MoveFileW refuses an existing destination, including one an editor has just created.
+    return ReadConfigText(backup) == expected && MoveFileW(backup.c_str(), destination.c_str());
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+#endif
+
 bool ReplaceConfigText(const std::filesystem::path& path, std::string_view bytes, std::string_view expected)
 {
   (void)toml::parse(bytes);
@@ -77,6 +90,14 @@ bool ReplaceConfigText(const std::filesystem::path& path, std::string_view bytes
     if (!ReplaceFileW(destination.c_str(), temporary.c_str(), backup.c_str(), 0, nullptr, nullptr)) {
       const auto error = GetLastError();
       replacing = error == ERROR_UNABLE_TO_MOVE_REPLACEMENT || error == ERROR_UNABLE_TO_MOVE_REPLACEMENT_2;
+      if (error == ERROR_UNABLE_TO_MOVE_REPLACEMENT_2) {
+        // Windows moved the original to the backup name before failing to publish the replacement.
+        const auto restored = RestoreConfigBackupIfMissing(destination, backup, expected);
+        throw std::filesystem::filesystem_error(
+            restored ? "config replacement failed; original file restored"
+                     : "config replacement failed; original backup was retained for recovery",
+            backup, destination, std::error_code(error, std::system_category()));
+      }
       throw std::filesystem::filesystem_error(
           replacing ? "config replacement failed; retain temporary/backup for recovery" : "config replacement failed",
           temporary, destination, std::error_code(error, std::system_category()));
