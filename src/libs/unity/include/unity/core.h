@@ -70,6 +70,13 @@ struct UnityObject {
 inline bool Alive(Il2CppObject* object)
 { return object && UnityObject::Class::Call<"op_Implicit", bool>(object); }
 
+// Destroys `object` at the end of the frame, if it is still alive.
+inline void Destroy(Il2CppObject* object)
+{
+  if (Alive(object))
+    UnityObject::Class::Call<"Destroy", void(Il2CppObject*)>(object);
+}
+
 // The first loaded object of T. Scans every loaded object; keep it off per-frame paths.
 template <typename T> T* FindObject()
 {
@@ -118,6 +125,11 @@ struct GameObject : il2cpp::Object {
   { return Get<"transform", Transform*>(); }
   void SetActive(bool active)
   { Call<"SetActive">(active); }
+  bool activeSelf()
+  { return Get<"activeSelf", bool>(); }
+  // Active, and so are all its parents.
+  bool activeInHierarchy()
+  { return Get<"activeInHierarchy", bool>(); }
 
   // Passing System.Type selects the (Type) overloads over the string and generic ones. A null Type would throw in
   // managed code, so a missing class yields null instead.
@@ -185,6 +197,10 @@ struct Transform : il2cpp::Object {
   { Call<"SetParent">(parent, worldPositionStays); }
   void SetAsFirstSibling()
   { Call<"SetAsFirstSibling">(); }
+  int32_t GetSiblingIndex()
+  { return Call<"GetSiblingIndex", int32_t>(); }
+  void SetSiblingIndex(int32_t index)
+  { Call<"SetSiblingIndex">(index); }
   // A descendant by slash-separated path below this one, e.g. "Hint/Background".
   Transform* Find(std::string_view path)
   { return Call<"Find", Transform*>(il2cpp::NewString(path)); }
@@ -239,6 +255,14 @@ struct RectTransform : Transform {
   { Set<"offsetMin">(value); }
   void SetOffsetMax(Vector2 value)
   { Set<"offsetMax">(value); }
+  Vector2 anchoredPosition()
+  { return Get<"anchoredPosition", Vector2>(); }
+  void SetAnchoredPosition(Vector2 value)
+  { Set<"anchoredPosition">(value); }
+  Vector2 pivot()
+  { return Get<"pivot", Vector2>(); }
+  Vector2 sizeDelta()
+  { return Get<"sizeDelta", Vector2>(); }
 
   void Place(Vector2 anchor_min, Vector2 anchor_max, Vector2 pivot, Vector2 size, Vector2 position)
   {

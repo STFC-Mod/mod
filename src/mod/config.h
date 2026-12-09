@@ -179,6 +179,7 @@ public:
     bool interiorzoomhooks          = true;
     bool loadingscreenhooks         = true;
     bool loadingtiphooks            = true;
+    bool lowerdeckshooks            = true;
     bool miscpatches                = true;
     bool missionhudtweakshooks      = true;
     bool objecttracker              = true;
@@ -325,6 +326,9 @@ public:
     bool format_cargo_values = true;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort              = true;
+    // Shows each ship's below decks seats under its bridge officers on the scan screen, battle reports and the ship
+    // screen, and each side's forbidden and chaos tech on battle reports.
+    bool lower_decks               = true;
     bool arrow_keys_to_select_ship = true;
     bool auto_confirm_ft_upgrade   = false;
     // Shows the equipped ship below the Forbidden Tech header, including ships without a dock.

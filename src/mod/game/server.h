@@ -406,6 +406,14 @@ struct IdRefs : il2cpp::Object {
   { return Field<"locaId_", int64_t>(); }
 };
 
+// HullSpec.Types.CrewSlot: one crew seat of a hull and the ship level that unlocks it, read on its runtime class.
+struct HullCrewSlot : il2cpp::Object {
+  int32_t Index()
+  { return Get<"Index", int32_t>(); }
+  int32_t UnlockLevel()
+  { return Get<"UnlockLevel", int32_t>(); }
+};
+
 struct HullSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "HullSpec">;
 
@@ -418,6 +426,9 @@ struct HullSpec : il2cpp::Object {
   { return Get<"Type", HullType>(); }
   IdRefs* idRefs()
   { return Field<"idRefs_", IdRefs*>(); }
+  // A RepeatedField<CrewSlot>; List resolves Count/get_Item on it.
+  il2cpp::List<HullCrewSlot*>* CrewSlots()
+  { return Get<"CrewSlots", il2cpp::List<HullCrewSlot*>*>(); }
 };
 
 // IShipModel, read on each ship's runtime class.
@@ -435,11 +446,43 @@ struct FleetService : il2cpp::Object {
   { return Call<"GetShip", ShipModel*>(ship_id); }
 };
 
+// One tier of a forbidden or chaos tech, with the buffs a ship carries while the tech is fitted at that tier.
+struct ForbiddenTechTier : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTechTier">;
+
+  // A RepeatedField<long>; List resolves Count/get_Item on it.
+  il2cpp::List<int64_t>* BuffEffectsIds()
+  { return Get<"BuffEffectsIds", il2cpp::List<int64_t>*>(); }
+};
+
+struct ForbiddenTechSpec : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTechSpec">;
+
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+  // The kind of ship slot the tech fits: EntitySlot::kForbiddenTechSlot or kChaosTechSlot.
+  int64_t RequiredSlotSpecId()
+  { return Get<"RequiredSlotSpecId", int64_t>(); }
+  il2cpp::List<ForbiddenTechTier*>* Tiers()
+  { return Get<"Tiers", il2cpp::List<ForbiddenTechTier*>*>(); }
+};
+
+// A standing buff on a fleet, from its officers, research, tech and the like.
+struct BuffData : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BuffData">;
+
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+};
+
 struct SpecService : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Services", "SpecService">;
 
   HullSpec* GetHull(int64_t hullId)
   { return Call<"GetHull", HullSpec*>(hullId); }
+  // An IList<ForbiddenTechSpec>, a RepeatedField at runtime.
+  il2cpp::List<ForbiddenTechSpec*>* GetForbiddenTechSpecs()
+  { return Call<"GetForbiddenTechSpecs", il2cpp::List<ForbiddenTechSpec*>*>(); }
 };
 
 struct UserProfile : il2cpp::Object {

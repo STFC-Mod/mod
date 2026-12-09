@@ -4,6 +4,7 @@
 // management screens and dock, and the way into the player's own Haven.
 
 #include "app.h"
+#include "battle.h"
 #include "server.h"
 #include "ui.h"
 
@@ -70,6 +71,8 @@ struct FleetDeployedData : il2cpp::Object {
   { return Get<"FleetType", DeployedFleetType>(); }
   int64_t Id()
   { return Get<"ID", int64_t>(); }
+  int32_t Level()
+  { return Get<"Level", int32_t>(); }
   DeployedFleetState CurrentState()
   { return Get<"CurrentState", DeployedFleetState>(); }
   FleetRemovalReason RemovalReason()
@@ -82,6 +85,13 @@ struct FleetDeployedData : il2cpp::Object {
   { return Get<"IsPlanningRecallCourse", bool>(); }
   NodeAddress* address()
   { return Field<"_address", NodeAddress*>(); }
+  // The fleet's ship ids.
+  il2cpp::List<int64_t>* ShipLayout()
+  { return Get<"ShipLayout", il2cpp::List<int64_t>*>(); }
+  // An IList<IBuffData>: the fleet's standing buffs, including those of its fitted tech. Items may be other
+  // IBuffData classes than BuffData.
+  il2cpp::List<il2cpp::Object*>* activeBuffs()
+  { return Field<"_activeBuffs", il2cpp::List<il2cpp::Object*>*>(); }
 };
 
 struct BattleTargetData : il2cpp::Object {
@@ -89,6 +99,9 @@ struct BattleTargetData : il2cpp::Object {
 
   FleetDeployedData* TargetFleetDeployedData()
   { return Field<"TargetFleetDeployedData", FleetDeployedData*>(); }
+  // The battle this is the report of; null for a target that has not been fought.
+  BattleResultData* battleResultData()
+  { return Field<"BattleResultData", BattleResultData*>(); }
 };
 
 enum class FleetState : int32_t {
@@ -221,6 +234,14 @@ struct ForbiddenTechManager : MonoSingleton<ForbiddenTechManager> {
   { return Call<"TryGetActiveForbiddenTechSlot", bool>(ship_id, std::ref(slots)); }
   bool TryGetEntitySlotFromForbiddenTech(int64_t tech_id, EntitySlot*& slot)
   { return Call<"TryGetEntitySlotFromForbiddenTech", bool>(tech_id, std::ref(slot)); }
+  // A tech the player owns, by its item id (EntitySlot.SlotItemId).
+  ForbiddenTech* GetForbiddenTechById(int64_t tech_id)
+  { return Call<"GetForbiddenTechById", ForbiddenTech*>(tech_id); }
+  ForbiddenTechSpec* GetForbiddenTechSpecById(int64_t spec_id)
+  { return Call<"GetForbiddenTechSpecById", ForbiddenTechSpec*>(spec_id); }
+  // A tech that no player owns, for showing a spec at a level and tier.
+  ForbiddenTech* CreateSyntheticForbiddenTech(ForbiddenTechSpec* spec, int32_t level, int32_t tier)
+  { return Call<"CreateSyntheticForbiddenTech", ForbiddenTech*>(spec, level, tier); }
 
   // Until the cache holds the service, the cache's Service getter looks it up and keeps it. Named after the service,
   // so the type needs `::` here.
@@ -278,6 +299,8 @@ struct StatusEffect : il2cpp::Object {
   { return Call<"GetRemainingTimespan", unity::TimeSpan>(); }
 };
 
+struct Officer;
+
 struct FleetPlayerData : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "FleetPlayerData">;
 
@@ -307,6 +330,10 @@ struct FleetPlayerData : il2cpp::Object {
   { return Get<"HasShip", bool>(); }
   int64_t HullId()
   { return Get<"HullId", int64_t>(); }
+  // The whole crew by seat, below decks seats the ship's level has yet to unlock included (FleetOfficers leaves
+  // their officers out). Empty seats are null.
+  il2cpp::List<Officer*>* FleetOfficersWithLockedCrew()
+  { return Get<"FleetOfficersWithLockedCrew", il2cpp::List<Officer*>*>(); }
   // Live state, read for fleet sync.
   bool IsHome()
   { return Get<"IsHome", bool>(); }
@@ -532,12 +559,27 @@ struct ShipManagementViewContext : il2cpp::Object {
   { Call<"Sort">(); }
 };
 
+// The ship screen's bar of fleet action buttons, such as Recall and Locate, or Assign Officers and Upgrade.
+struct FleetActionHandlerWidget : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Actions", "FleetActionHandlerWidget">;
+};
+
 struct ShipManagementViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipManagementViewController">;
 
   // m_context lives on the generic ViewController`1 base; field lookup walks the parents.
   ShipManagementViewContext* Context()
   { return Field<"m_context", ShipManagementViewContext*>(); }
+  // The FleetOfficersWidget (game/scan.h) with the captain and bridge officer tiles.
+  il2cpp::Object* fleetOfficersWidget()
+  { return Field<"_fleetOfficersWidget", il2cpp::Object*>(); }
+  // The forbidden and chaos tech slots beside the officers: ForbiddenTechSlotWidget (game/scan.h).
+  il2cpp::Object* forbiddenTechSlot()
+  { return Field<"_forbiddenTechSlot", il2cpp::Object*>(); }
+  il2cpp::Object* chaosTechSlot()
+  { return Field<"_chaosTechSlot", il2cpp::Object*>(); }
+  FleetActionHandlerWidget* fleetActionHandler()
+  { return Field<"_fleetActionHandler", FleetActionHandlerWidget*>(); }
 };
 
 struct ShipManagementScreenStateViewController : unity::Behaviour {
