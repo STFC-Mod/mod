@@ -558,6 +558,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"interiorzoomhooks", &Patches::interiorzoomhooks},
       {"loadingscreenhooks", &Patches::loadingscreenhooks},
       {"loadingtiphooks", &Patches::loadingtiphooks},
+      {"lowerdeckshooks", &Patches::lowerdeckshooks},
       {"miscpatches", &Patches::miscpatches},
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
       {"objecttracker", &Patches::objecttracker},
@@ -723,6 +724,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "tech_search", u.tech_search);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "officer_sort", u.officer_sort);
+  r.Read("ui", "lower_decks", u.lower_decks);
   r.Read("ui", "arrow_keys_to_select_ship", u.arrow_keys_to_select_ship);
   r.Read("ui", "auto_confirm_ft_upgrade", u.auto_confirm_ft_upgrade);
   r.Read("ui", "forbidden_tech_ship_name", u.forbidden_tech_ship_name);

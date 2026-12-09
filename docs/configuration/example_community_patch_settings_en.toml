@@ -361,6 +361,10 @@ instantcargocounterhooks = true
 interiorzoomhooks = true
 loadingscreenhooks = true
 loadingtiphooks = true
+
+# Enable the below decks officers on the scan screen, battle reports and the ship screen, and the tech on battle
+# reports
+lowerdeckshooks = true
 miscpatches = true
 missionhudtweakshooks = true
 objecttracker = true
@@ -936,6 +940,10 @@ format_cargo_values = true
 
 # Restore the Below Deck Ability officer sort option
 officer_sort = true
+
+# Show each ship's below decks officers under its bridge officers on the scan screen, battle reports and the
+# ship screen, and each side's forbidden and chaos tech on battle reports
+lower_decks = true
 
 # Subgroup: Previews
 # ------------------
