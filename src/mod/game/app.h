@@ -158,6 +158,13 @@ struct SectionStorage : il2cpp::Object {
   { return Call<"GetState", void*>(section); }
 };
 
+struct SectionStatus : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Sections", "SectionStatus">;
+
+  SectionID NextSection()
+  { return Get<"NextSection", SectionID>(); }
+};
+
 struct SectionManager : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Sections", "SectionManager">;
 
@@ -165,6 +172,8 @@ struct SectionManager : il2cpp::Object {
   { return Get<"CurrentSection", SectionID>(); }
   bool IsSectionChangeInProgress()
   { return Get<"IsSectionChangeInProgress", bool>(); }
+  SectionStatus* Activation()
+  { return Get<"Activation", SectionStatus*>(); }
   SectionStorage* sectionStorage()
   { return Field<"_sectionStorage", SectionStorage*>(); }
 

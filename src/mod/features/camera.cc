@@ -21,15 +21,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <unordered_map>
 
 namespace
 {
 // --- Zoom ---
 
+struct SystemEntryPlacement {
+  il2cpp::GcHandle camera;
+  uint64_t         revision = 0;
+  float            minimum  = 0.0f;
+  float            maximum  = 0.0f;
+};
+
 struct ZoomEntryState {
-  il2cpp::GcHandle controller;
-  ZoomEntry::Gate  gate;
+  il2cpp::GcHandle     controller;
+  ZoomEntry::Gate      gate;
+  SystemEntryPlacement placement;
 };
 std::unordered_map<NavigationZoom*, ZoomEntryState> zoom_entries;
 
@@ -38,6 +47,17 @@ bool SystemZoomViewReady()
   auto* sections = Hub::Sections();
   return sections && sections->CurrentSection() == SectionID::Navigation_System
          && !sections->IsSectionChangeInProgress();
+}
+
+bool SystemZoomSetupAllowed()
+{
+  auto* sections = Hub::Sections();
+  if (!sections)
+    return false;
+  if (!sections->IsSectionChangeInProgress())
+    return sections->CurrentSection() == SectionID::Navigation_System;
+  auto* activation = sections->Activation();
+  return activation && activation->NextSection() == SectionID::Navigation_System;
 }
 
 void ZoomFrame()
@@ -51,18 +71,22 @@ void ZoomFrame()
 
 ZoomEntryState& ObserveZoomDepth(NavigationZoom* zoom)
 {
+  const bool visible = SystemZoomViewReady();
   std::erase_if(zoom_entries, [](const auto& item) { return !item.second.controller.Get(); });
   auto [entry, inserted] = zoom_entries.try_emplace(zoom);
   if (inserted)
     entry->second.controller = il2cpp::GcHandle::Weak(zoom);
-  entry->second.gate.Observe(zoom->depth() == NodeDepth::SolarSystem, SystemZoomViewReady());
+  entry->second.gate.Observe(zoom->depth() == NodeDepth::SolarSystem, visible);
   return entry->second;
 }
 
 // Presets and default_system_zoom are in zoom units: the camera distance's place in [minimum, maximum] mapped onto
-// [0, graphics.zoom], so they keep their meaning when the game moves the range. ZoomAtMouse(absolute) is the inverse.
+// [0, graphics.zoom], so they keep their meaning when the game moves the range.
 float CurrentZoom(NavigationZoom* zoom)
 { return (zoom->Distance() - zoom->minimum()) / (zoom->maximum() - zoom->minimum()) * Config::Get().graphics.zoom; }
+
+float ZoomDistance(float value, float minimum, float maximum, float configured_maximum)
+{ return minimum + (maximum - minimum) * (value / configured_maximum); }
 
 void StorePreset(const char* label, float& preset, NavigationZoom* zoom)
 {
@@ -126,7 +150,7 @@ void ZoomAtMouse(NavigationZoom* zoom, float value, bool absolute)
   const auto mouse = unity::Input::mousePosition();
   zoom->SetZoomLocation({mouse.x, mouse.y});
   if (absolute) {
-    zoom->SetDistance(zoom->minimum() + (zoom->maximum() - zoom->minimum()) * (value / Config::Get().graphics.zoom));
+    zoom->SetDistance(ZoomDistance(value, zoom->minimum(), zoom->maximum(), Config::Get().graphics.zoom));
   } else {
     zoom->SetZoomDelta(value);
     zoom->SetLastZoomDelta(value);
@@ -134,6 +158,72 @@ void ZoomAtMouse(NavigationZoom* zoom, float value, bool absolute)
   auto* camera = zoom->sceneCamera();
   zoom->SetWorldPoint(camera ? MathUtils::GetMouseWorldPos(camera, mouse) : unity::Vector3{});
   zoom->ZoomCameraAtWorldPoint();
+}
+
+bool HasSystemEntryZoom(float target, float configured_maximum)
+{ return std::isfinite(target) && target > 0.0f && std::isfinite(configured_maximum) && configured_maximum > 0.0f; }
+
+bool ValidZoomInterval(float minimum, float maximum)
+{ return std::isfinite(minimum) && std::isfinite(maximum) && maximum > minimum; }
+
+bool SetSystemEntryDistance(NavigationZoom* zoom, float target, float configured_maximum)
+{
+  auto*      camera  = zoom->sceneCamera();
+  const auto minimum = zoom->minimum();
+  const auto maximum = zoom->maximum();
+  if (!camera || zoom->depth() != NodeDepth::SolarSystem || !ValidZoomInterval(minimum, maximum))
+    return false;
+
+  const auto distance = ZoomDistance(target, minimum, maximum, configured_maximum);
+  if (!std::isfinite(distance) || !(distance > 0.0f))
+    return false;
+
+  // Distance measures the zoom transform's length, which can round differently from the setter input.
+  const auto has_distance = [distance](float observed) {
+    return std::abs(observed - distance) <= 8.0f * std::numeric_limits<float>::epsilon() * distance;
+  };
+  const auto same_camera = [&] {
+    const auto& graphics = Config::Get().graphics;
+    return zoom->depth() == NodeDepth::SolarSystem && zoom->sceneCamera() == camera && zoom->minimum() == minimum
+           && zoom->maximum() == maximum && graphics.default_system_zoom == target
+           && graphics.zoom == configured_maximum;
+  };
+  const auto& entry = ObserveZoomDepth(zoom);
+  if (!entry.gate.pending || !same_camera())
+    return false;
+  const auto  revision = entry.gate.revision;
+  const auto& previous = entry.placement;
+  // A new scene camera needs its own write even when the zoom transform is at the intended distance.
+  if (previous.revision == revision && previous.camera.Get() == camera && previous.minimum == minimum
+      && previous.maximum == maximum && has_distance(zoom->Distance()))
+    return same_camera();
+
+  // The native setter positions the camera immediately while keeping the game's entry focus.
+  if (!zoom->TrySetDistance(distance) || !has_distance(zoom->Distance()) || !same_camera())
+    return false;
+  auto& confirmed = ObserveZoomDepth(zoom);
+  if (confirmed.gate.revision != revision || !confirmed.gate.pending || !same_camera())
+    return false;
+  confirmed.placement = {il2cpp::GcHandle::Weak(camera), revision, minimum, maximum};
+  return true;
+}
+
+void ApplySystemEntryZoom(NavigationZoom* zoom)
+{
+  const auto& request = ObserveZoomDepth(zoom).gate;
+  if (!request.in_system || !request.pending)
+    return;
+  const auto revision = request.revision;
+  const auto target   = Config::Get().graphics.default_system_zoom;
+  const auto range    = Config::Get().graphics.zoom;
+  const bool enabled  = HasSystemEntryZoom(target, range);
+  if (enabled && !SetSystemEntryDistance(zoom, target, range))
+    return;
+
+  auto& entry = ObserveZoomDepth(zoom).gate;
+  if (entry.revision != revision || !entry.Consume(true) || !enabled)
+    return;
+  spdlog::info("[Zoom] system entry default applied: requested={}", target);
 }
 
 // Keyboard zoom: Q/E zoom by keyboard_zoom_speed per second, presets jump, SHIFT-F1.. store the current zoom.
@@ -168,13 +258,18 @@ bool KeyboardZoom(NavigationZoom* zoom)
       target = 100.0f;
   }
 
-  const float step = config.graphics.keyboard_zoom_speed * unity::Time::deltaTime();
+  const float step          = config.graphics.keyboard_zoom_speed * unity::Time::deltaTime();
+  const auto  zoom_at_mouse = [&](float value, bool absolute) {
+    // A manual zoom takes precedence over a pending automatic retry for this view.
+    ObserveZoomDepth(zoom).gate.Consume(true);
+    ZoomAtMouse(zoom, value, absolute);
+  };
   if (target != 0.0f)
-    ZoomAtMouse(zoom, target, true);
+    zoom_at_mouse(target, true);
   else if (Shortcut::IsPressed(Action::kZoomIn))
-    ZoomAtMouse(zoom, step, false);
+    zoom_at_mouse(step, false);
   else if (Shortcut::IsPressed(Action::kZoomOut))
-    ZoomAtMouse(zoom, -step, false);
+    zoom_at_mouse(-step, false);
 
   // With use_presets_as_default, jumping to a preset also makes it the zoom used on entering a system.
   if (from_preset && target > 0.0f && config.graphics.use_presets_as_default)
@@ -188,39 +283,41 @@ void NavigationZoom_Update_Hook(auto original, NavigationZoom* _this)
   FleetLabelsFollowDepth(_this, _this->depth());
   KeepZoomRange(_this);
 
-  // Initial and cached views can enter through SetDepth without SetViewParameters on macOS. Observe the actual
-  // depth in the existing update hook, including the first update of a controller already in a system.
-  const bool pending_default = ObserveZoomDepth(_this).gate.pending;
-  if (!pending_default && !unity::Key::IsInputFocused() && !KeyboardZoom(_this))
+  // Observe before native Update so a cached view's request already exists if the player zooms manually.
+  const auto& entry = ObserveZoomDepth(_this).gate;
+  const bool  keyboard_ready =
+      !entry.pending || (_this->sceneCamera() && ValidZoomInterval(_this->minimum(), _this->maximum()));
+  if (keyboard_ready && !unity::Key::IsInputFocused() && !KeyboardZoom(_this))
     return;
 
   original(_this);
   KeepZoomRange(_this);
-  // Native entry work can reset the distance and range in Update. Apply after it, using the same range that
-  // presets and the reset shortcut see once the system is ready. Keep the request while its camera is not ready.
-  auto& entry = ObserveZoomDepth(_this);
-  if (entry.gate.Consume(_this->sceneCamera() && _this->maximum() > _this->minimum())) {
-    const auto target = Config::Get().graphics.default_system_zoom;
-    ZoomAtMouse(_this, target, true);
-    spdlog::info("[Zoom] system entry default applied: requested={} actual={} distance={} range=[{}, {}]", target,
-                 CurrentZoom(_this), _this->Distance(), _this->minimum(), _this->maximum());
-  }
+  // The first settled update also covers cached views and native setup that resets the early distance.
+  ApplySystemEntryZoom(_this);
   FleetLabelsAfterZoom(_this);
 }
 
-// Entering a system: widen the range before and after the game sets it up, and zoom to the default next update.
+// Apply the default before the first render when native setup has supplied the camera and range.
 template <typename Original, typename... Args>
 void EnterDepth(Original original, NavigationZoom* zoom, NodeDepth depth, float radius, Args... args)
 {
   FleetLabelsFollowDepth(zoom, depth);
   if (depth != NodeDepth::SolarSystem) {
-    ObserveZoomDepth(zoom).gate.pending = false;
+    ObserveZoomDepth(zoom).gate.Request(false);
     return original(zoom, args...);
   }
   ApplyZoomRange(zoom, radius);
   original(zoom, args...);
   ApplyZoomRange(zoom, 0.0f);
-  ObserveZoomDepth(zoom).gate.pending = true;
+  if (zoom->depth() != NodeDepth::SolarSystem)
+    return;
+  ObserveZoomDepth(zoom).gate.Request();
+  const auto target = Config::Get().graphics.default_system_zoom;
+  const auto range  = Config::Get().graphics.zoom;
+  if (HasSystemEntryZoom(target, range) && SystemZoomSetupAllowed()) {
+    KeepZoomRange(zoom);
+    SetSystemEntryDistance(zoom, target, range);
+  }
 }
 
 void NavigationZoom_SetViewParameters_Hook(auto original, NavigationZoom* _this, float radius, NodeDepth depth)
