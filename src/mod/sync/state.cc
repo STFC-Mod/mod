@@ -22,15 +22,19 @@ namespace
 
   // How a stream goes on the wire. `removed` and `id` name the record a target receives when an entity it
   // acknowledged disappears. A journal keeps its most recent `journal` entries; each is delivered on its own and
-  // never merged with a later one.
+  // never merged with a later one. A stream with an `interval` uploads at most once per interval: the store keeps
+  // only the latest record per key, so the last change of a burst goes out when the interval ends. A stream waits
+  // for the target to hold the current records of the stream it comes `after`.
   struct Spec {
     Stream stream;
-    bool SyncConfig::* enabled;
-    const char*        type;
-    FullSync           full_sync = FullSync::kNever;
-    const char*        removed   = nullptr;
-    const char*        id        = nullptr;
-    size_t             journal   = 0;
+    bool SyncConfig::*   enabled;
+    const char*          type;
+    FullSync             full_sync = FullSync::kNever;
+    const char*          removed   = nullptr;
+    const char*          id        = nullptr;
+    size_t               journal   = 0;
+    std::chrono::seconds interval{0};
+    Stream               after = Stream::kCount;
   };
   constexpr std::array kStreams{
       Spec{Stream::kAlliance, &SyncConfig::alliance, "alliance_league"},
@@ -41,6 +45,11 @@ namespace
       Spec{Stream::kBuildings, &SyncConfig::buildings, "module"},
       // The emerald chain is the alliance loyalty tier, which sync sites list with the buffs it grants.
       Spec{Stream::kEmerald, &SyncConfig::buffs, "emerald_chain"},
+      Spec{Stream::kEvents, &SyncConfig::events, "event"},
+      // Progress is about a listed event, so it waits until the target holds every event record. Score notifications
+      // arrive after every scoring action; once a minute is enough for progress.
+      Spec{Stream::kEventProgress, &SyncConfig::events, "event_progress", FullSync::kNever, nullptr, nullptr, 0,
+           std::chrono::seconds(60), Stream::kEvents},
       Spec{Stream::kFleets, &SyncConfig::fleets, "fleet", FullSync::kNever, nullptr, nullptr, kRecentFleetChanges},
       Spec{Stream::kDeployedFleets, &SyncConfig::fleets, "fleet"},
       Spec{Stream::kHaven, &SyncConfig::haven, "haven", FullSync::kInitial},
@@ -402,8 +411,14 @@ std::optional<Upload> Delivery::Next(const RecordStore& store, Clock::time_point
     const auto&  collection = store.streams_[i];
     auto&        cursor     = cursors_[i];
     const auto&  spec       = kStreams[i];
-    if (!collection || !(config_.*spec.enabled) || now < cursor.retry_at)
+    if (!collection || !(config_.*spec.enabled) || now < cursor.retry_at || now < cursor.quiet_until)
       continue;
+    if (spec.after != Stream::kCount) {
+      const auto& before = store.streams_[static_cast<size_t>(spec.after)];
+      const auto& held   = cursors_[static_cast<size_t>(spec.after)];
+      if (before && (held.version != before->version || held.retry_at != Clock::time_point{}))
+        continue;
+    }
     const auto& current = collection->records;
     const bool  journal = spec.journal != 0;
     // The last upload failed, perhaps after the server wrote it, so every record but journals is sent again.
@@ -502,7 +517,8 @@ void Delivery::Complete(Upload upload, bool success, uint64_t generation, Clock:
   cursor.full |= upload.first_sync;
   cursor.version = upload.version;
   cursor.attempted.clear();
-  cursor.retry_at = {};
-  cursor.backoff  = std::chrono::seconds(1);
+  cursor.retry_at    = {};
+  cursor.backoff     = std::chrono::seconds(1);
+  cursor.quiet_until = now + kStreams[static_cast<size_t>(upload.stream)].interval;
 }
 } // namespace data_sync

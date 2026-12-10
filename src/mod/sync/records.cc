@@ -5,6 +5,7 @@
 #include "text.h"
 
 #include <Digit.PrimePlatform.Content.pb.h>
+#include <Digit.PrimePlatform.Models.pb.h>
 #include <Digit.PrimeServer.Models.pb.h>
 #include <google/protobuf/repeated_field.h>
 #include <stfc.sync.pb.h>
@@ -1227,6 +1228,227 @@ void ProcessStoreOrders(const Input& input)
     AddStoreOrder(order, input.generation, records);
   if (!records.empty())
     Publish(Stream::kStoreOrders, std::move(records), input.generation);
+}
+
+// --- Events ---
+
+namespace
+{
+  namespace models = Digit::PrimePlatform::Models;
+
+  // Event times are epoch seconds, 0 when the game sends none.
+  int64_t EventTime(bool has, const google::protobuf::Timestamp& time)
+  { return has ? time.seconds() : 0; }
+
+  // "generic::player" is "player". A source outside the known three is not sent: its value could name someone.
+  std::optional<std::string> EventSource(std::string_view source)
+  {
+    constexpr std::string_view kPrefix = "generic::";
+    if (!source.starts_with(kPrefix))
+      return std::nullopt;
+    source.remove_prefix(kPrefix.size());
+    if (source != "player" && source != "alliance" && source != "instance")
+      return std::nullopt;
+    return std::string(source);
+  }
+
+  // Whole scores as integers; a score past 2^53 or with a fraction stays a double.
+  json EventScore(double score)
+  {
+    if (std::trunc(score) == score && std::abs(score) < 9.0e15)
+      return static_cast<int64_t>(score);
+    return score;
+  }
+
+  // The folder of the Events screen an event is listed in: its bucket, when it has one whose translation id is a short
+  // token. The id and the art id are never read; an event without a usable bucket has no folder.
+  const content::Bucket* EventBucket(const models::EventModel& event)
+  {
+    if (!event.has_metadata() || !event.metadata().has_bucket())
+      return nullptr;
+    const auto& bucket = event.metadata().bucket();
+    const auto& id     = bucket.transid();
+    const bool  valid  = !id.empty() && id.size() <= 64 && std::ranges::all_of(id, [](unsigned char c) {
+      return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.'
+             || c == ':' || c == '-';
+    });
+    return valid ? &bucket : nullptr;
+  }
+
+  // What an event is: its schedule and rewards. It leaves out the player's own ranking and entry state, which change
+  // all the time, so an events group the game re-sends unchanged changes nothing. Every event has one segment; its
+  // rewards are score thresholds for a milestone event and rank ranges otherwise.
+  std::optional<json> Event(const models::EventModel& event)
+  {
+    auto source = EventSource(event.source());
+    if (event.configid().empty() || !source)
+      return std::nullopt;
+    const auto& schedule = event.schedule();
+    const auto& meta     = event.metadata();
+    auto        term     = schedule.term();
+    if (term.empty() || term == "None")
+      term = "none";
+    const bool milestone = event.placementtype() == models::PLACEMENTTYPE_MILESTONE;
+    auto       rewards   = json::array();
+    if (event.segments_size() > 0)
+      for (const auto& reward : event.segments(0).rewards()) {
+        // Indexed like the game's claimed index, so a reward without a position keeps its place.
+        const int64_t first = reward.position_size() > 0 ? reward.position(0) : 0;
+        if (milestone)
+          rewards.push_back({{"at", first}, {"reward", reward.type()}, {"amount", reward.amount()}});
+        else
+          rewards.push_back({{"from", first},
+                             {"to", reward.position_size() > 1 ? reward.position(1) : first},
+                             {"reward", reward.type()},
+                             {"amount", reward.amount()}});
+      }
+    const auto& parent = event.categorygroupid();
+    const auto& asset  = meta.visualassetfilename();
+    json        record{{"cid", event.configid()},
+                       {"parent", parent == "None" ? "" : parent},
+                       {"source", std::move(*source)},
+                       {"category", static_cast<int32_t>(event.category())},
+                       {"placement", static_cast<int32_t>(event.placementtype())},
+                       {"term", std::move(term)},
+                       {"round", schedule.roundnumber()},
+                       {"announce", EventTime(schedule.has_announce(), schedule.announce())},
+                       {"start", EventTime(schedule.has_start(), schedule.start())},
+                       {"display", EventTime(schedule.has_display(), schedule.display())},
+                       {"delay", EventTime(schedule.has_delay(), schedule.delay())},
+                       {"end", EventTime(schedule.has_end(), schedule.end())},
+                       {"next_start", EventTime(schedule.has_nextstart(), schedule.nextstart())},
+                       {"priority", meta.priority()},
+                       {"asset", asset == "None" ? "" : asset}};
+    record[milestone ? "milestones" : "ranks"] = std::move(rewards);
+    if (const auto* folder = EventBucket(event)) {
+      record["bucket"]      = folder->transid();
+      record["bucket_sort"] = folder->sortorder();
+    }
+    // What it costs to unlock the rewards, when the game says so: the amount (the wide field when the narrow one is
+    // 0) and the resource id, digits only. Anything else leaves the field out.
+    if (event.has_metadata() && event.metadata().has_rewardunlockcost()) {
+      const auto& cost   = event.metadata().rewardunlockcost();
+      const auto  amount = cost.amount() > 0 ? static_cast<uint64_t>(cost.amount()) : cost.amountulong();
+      const auto& rid    = cost.id();
+      // A JSON number is exact up to 2^53 - 1; a larger amount leaves the field out.
+      if (amount > 0 && amount <= (uint64_t{1} << 53) - 1 && !rid.empty() && rid.size() <= 20
+          && std::ranges::all_of(rid, [](unsigned char c) { return c >= '0' && c <= '9'; }))
+        record["unlock_cost"] = {{"rid", rid}, {"amount", amount}};
+    }
+    return record;
+  }
+
+  // The player's own progress in a listed event, from an events group or a score notification. Only the own row is
+  // read: its id and instance never leave the mod. The record holds nothing but the game's own state, no time the mod
+  // stamps, so the same progress gives the same record in every session. Within one round (same start) the claimed
+  // index only grows, and so does the own score: a notification can report a stale claimed index or no score, and an
+  // events group can lag a notification or list the event without a ranking, in which case the last score, position
+  // and rank stay. A group (alliance or instance) score is the game's own total and is taken as it is, since it can
+  // drop when the player changes group. Position and rank only mean something in ranked events; in milestone events
+  // they drift with other players' play. Nothing is sent for an event without a ranking, registration or claim,
+  // unless an earlier record has to be reset for a new round.
+  std::optional<json> EventProgress(const json& event, const models::EventRank* rank,
+                                    const models::EventEntryData* entry, const json* last)
+  {
+    const bool engaged =
+        rank || (entry && (entry->isregistered() || entry->canclaim() || entry->lastclaimedrewardindex() >= 0));
+    if (!engaged && !last)
+      return std::nullopt;
+    const auto start      = event.at("start").get<int64_t>();
+    const bool same_round = last && last->at("start").get<int64_t>() == start;
+    double     score      = rank ? (rank->scoredouble() != 0 ? rank->scoredouble() : rank->score()) : 0;
+    const bool has_score  = rank && (rank->scoredouble() != 0 || rank->score() != 0);
+    int32_t    claimed    = entry ? entry->lastclaimedrewardindex() : -1;
+    if (same_round) {
+      // A row without a score keeps the last one; a group total is otherwise taken as the game reports it.
+      if (!has_score || event.at("source") == "player")
+        score = std::max(score, last->at("score").get<double>());
+      claimed = std::max(claimed, last->at("claimed").get<int32_t>());
+    }
+    const bool registered = entry ? entry->isregistered() : same_round && last->at("registered").get<bool>();
+    const bool can_claim  = entry ? entry->canclaim() : same_round && last->at("can_claim").get<bool>();
+    json       record{{"cid", event.at("cid")},   {"start", start},         {"score", EventScore(score)},
+                      {"registered", registered}, {"can_claim", can_claim}, {"claimed", claimed}};
+    if (event.at("placement").get<int32_t>() != models::PLACEMENTTYPE_MILESTONE) {
+      record["position"] = rank ? rank->position() : same_round ? last->value("position", 0) : 0;
+      record["rank"]     = rank ? rank->rank() : same_round ? last->value("rank", 0) : 0;
+    }
+    return record;
+  }
+
+  // The progress record a response builds on: one from earlier in the same response, else the stored one.
+  const json* LastProgress(const RecordSet& progress, const std::string& cid, std::shared_ptr<const json>& stored,
+                           uint64_t generation)
+  {
+    if (const auto found = progress.find(cid); found != progress.end())
+      return &found->second;
+    stored = LoadRecord(Stream::kEventProgress, cid, generation);
+    return stored.get();
+  }
+} // namespace
+
+// An events group lists some categories of events; another group lists the others, so records merge and nothing is
+// removed. An event the game stops listing has ended: its record stays for the session, nothing is sent to end it,
+// and its `delay` says when the round is over.
+void ProcessEvents(const Input& input)
+{
+  const auto parsed = Parse<models::Events>(input, "events");
+  if (!parsed)
+    return;
+  RecordSet events, progress;
+  size_t    unknown = 0;
+  for (const auto& event : parsed->tournaments()) {
+    if (!EventSource(event.source())) {
+      ++unknown;
+      continue;
+    }
+    auto record = Event(event);
+    if (!record)
+      continue;
+    std::shared_ptr<const json> stored;
+    const auto*                 last = LastProgress(progress, event.configid(), stored, input.generation);
+    if (auto own = EventProgress(*record, event.has_ranking() ? &event.ranking() : nullptr,
+                                 event.has_entrydata() ? &event.entrydata() : nullptr, last))
+      progress[event.configid()] = std::move(*own);
+    events[event.configid()] = std::move(*record);
+  }
+  if (unknown)
+    logging::Debug("process", "events", "{} events of an unknown source not sent", unknown);
+  if (events.empty())
+    return;
+  Publish(Stream::kEvents, std::move(events), input.generation);
+  if (!progress.empty())
+    Publish(Stream::kEventProgress, std::move(progress), input.generation);
+}
+
+// Score notifications carry the own row of one event each. Many are about events no events group lists; nothing
+// can describe those, so their progress is dropped. A notification names no round, so it counts only when its time
+// falls within the scoring window (start to display, or to end when the event has no display time) of the listed
+// round: one from just after a reset, before the new round is listed, or a late one from an earlier round, is
+// dropped. The notification's time is used for that check only and is not part of the record.
+void ProcessEventNotifications(const Input& input)
+{
+  const auto parsed = Parse<models::EventNotificationResponse>(input, "event notifications");
+  if (!parsed)
+    return;
+  RecordSet progress;
+  for (const auto& notification : parsed->tournamentnotifications()) {
+    const auto event = LoadRecord(Stream::kEvents, notification.configid(), input.generation);
+    if (!event)
+      continue;
+    const auto server_time = EventTime(notification.has_modified(), notification.modified());
+    const auto display     = event->at("display").get<int64_t>();
+    const auto window_end  = display > 0 ? display : event->at("end").get<int64_t>();
+    if (server_time < event->at("start").get<int64_t>() || (window_end > 0 && server_time > window_end))
+      continue;
+    std::shared_ptr<const json> stored;
+    const auto*                 last = LastProgress(progress, notification.configid(), stored, input.generation);
+    if (auto own = EventProgress(*event, notification.has_playerrank() ? &notification.playerrank() : nullptr,
+                                 notification.has_entrydata() ? &notification.entrydata() : nullptr, last))
+      progress[notification.configid()] = std::move(*own);
+  }
+  if (!progress.empty())
+    Publish(Stream::kEventProgress, std::move(progress), input.generation);
 }
 
 // AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.

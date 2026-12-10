@@ -1011,6 +1011,9 @@ buffs = false
 # Do you want to sync building data?
 buildings = false
 
+# Sync the live events the game lists and your own progress in them. Requires mod 1.1.11 or newer.
+events = false
+
 # Sync fleet deployment data.
 fleets = false
 

@@ -51,9 +51,9 @@ pub fn protobufLite(ctx: *const Ctx, absl: Lib) Lib {
 ///   1. protoc parses every schema into one descriptor set.
 ///   2. select-proto keeps the root messages and the types they reach, so unused messages emit no code.
 ///   3. protoc writes lite C++ from the trimmed set.
-/// Only the server models, the platform's store content, shared stfc types, the sync messages the game does not
-/// declare (stfc.sync.proto), and two well-known types are compiled. The other schema files are catalogs no sync code
-/// reads.
+/// Only the server models, the platform's store content and events, shared stfc types, the sync messages the game
+/// does not declare (stfc.sync.proto), and two well-known types are compiled. The other schema files are catalogs no
+/// sync code reads.
 pub fn generate(ctx: *const Ctx, runtime: Lib) ?Lib {
     const b = ctx.b;
     const protoc_dep = comptime switch (builtin.os.tag) {
@@ -80,6 +80,7 @@ pub fn generate(ctx: *const Ctx, runtime: Lib) ?Lib {
     for (schemas) |schema| {
         describe.addFileArg(schema_dir.path(b, schema));
         const read = std.mem.eql(u8, schema, "Digit.PrimePlatform.Content.proto") or
+            std.mem.eql(u8, schema, "Digit.PrimePlatform.Models.proto") or
             std.mem.eql(u8, schema, "Digit.PrimeServer.Models.proto") or std.mem.eql(u8, schema, "stfc.proto") or
             std.mem.eql(u8, schema, "stfc.sync.proto");
         if (read) {

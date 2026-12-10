@@ -203,6 +203,9 @@ enum class Stream {
   kBuffs,
   kBuildings,
   kEmerald,
+  // The events the platform lists, one record per event config, and the player's own progress in each.
+  kEvents,
+  kEventProgress,
   // Client fleet changes, a journal like battles: one entry per transition, re-read or snapshot.
   kFleets,
   // The server's view of deployed fleets, one record per fleet.
@@ -377,6 +380,8 @@ private:
     bool                 full    = false;
     Clock::time_point    retry_at{};
     std::chrono::seconds backoff{1};
+    // Until when a stream with a minimum interval holds back its next upload.
+    Clock::time_point quiet_until{};
   };
   // revision_ changes with the configuration, so an upload built for an older one cannot acknowledge anything.
   // Streams are visited round-robin from next_, so one stream that always has news cannot starve the rest.
@@ -452,6 +457,9 @@ void      ProcessStoreOffers(const Input& input);
 void      ProcessStoreBundles(const Input& input);
 void      ProcessStoreOrder(const Input& input);
 void      ProcessStoreOrders(const Input& input);
+// Platform events groups and score notifications. A notification counts only for an event already listed.
+void ProcessEvents(const Input& input);
+void ProcessEventNotifications(const Input& input);
 // The own alliance's league and level from an AllianceDetails response; needs the own profile to have been read.
 void ProcessAllianceLeague(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.
