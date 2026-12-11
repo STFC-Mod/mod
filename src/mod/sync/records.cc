@@ -1,0 +1,1118 @@
+// Game responses become canonical wire records, on the processing thread. Each processor parses one response kind
+// and publishes its records; Delivery (state.cc) owns comparison, removal and initial-sync state.
+
+#include "sync/sync.h"
+#include "text.h"
+
+#include <Digit.PrimePlatform.Content.pb.h>
+#include <Digit.PrimeServer.Models.pb.h>
+#include <google/protobuf/repeated_field.h>
+#include <stfc.sync.pb.h>
+
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <cmath>
+#include <map>
+#include <ranges>
+#include <set>
+#include <unordered_map>
+
+NLOHMANN_JSON_NAMESPACE_BEGIN
+template <typename T> struct adl_serializer<google::protobuf::RepeatedField<T>> {
+  static void to_json(json& j, const google::protobuf::RepeatedField<T>& values)
+  {
+    j = json::array();
+    for (const auto& value : values)
+      j.push_back(value);
+  }
+};
+NLOHMANN_JSON_NAMESPACE_END
+
+namespace data_sync
+{
+namespace
+{
+  namespace pb      = Digit::PrimeServer::Models;
+  namespace content = Digit::PrimePlatform::Content;
+
+  // Build the complete response before publishing: a malformed payload never partially changes current state.
+  template <typename Message, typename Build>
+  void Read(const Input& input, Stream stream, Build build, Update mode = Update::kMerge)
+  {
+    const auto message = Parse<Message>(input, Message::default_instance().GetTypeName());
+    if (!message)
+      return;
+    RecordSet records;
+    build(*message, records);
+    Publish(stream, std::move(records), input.generation, mode);
+  }
+
+  json Seconds(bool has, int64_t seconds)
+  { return has ? json(seconds) : json(nullptr); }
+
+  // 1234 not 1234.0, and 14.364 not 14.36400032043457.
+  json ShortNumber(float value)
+  {
+    if (std::trunc(value) == value && std::abs(value) < 9.0e15f)
+      return static_cast<int64_t>(value);
+    char   buffer[32];
+    double widened = value;
+    if (const auto [end, ec] = std::to_chars(std::begin(buffer), std::end(buffer), value); ec == std::errc{}) {
+      // Float from_chars needs macOS 26 in Apple's libc++; the JSON parser reads the shortest form back instead.
+      if (auto parsed = json::parse(std::begin(buffer), end, nullptr, false); parsed.is_number())
+        return parsed;
+    }
+    return widened;
+  }
+
+  json AwayAssignment(const pb::AwayAssignmentInstance& instance)
+  {
+    // Protobuf maps are unordered; both lists go out in key order.
+    const auto& slots    = instance.officerids();
+    auto        officers = json::array();
+    for (const auto id : std::map(slots.begin(), slots.end()) | std::views::values)
+      if (id)
+        officers.push_back(id);
+    auto traits = json::array();
+    for (const auto& trait : instance.officertraits())
+      traits.push_back({{"tid", trait.traitid()}, {"max_level", trait.maxlevel()}});
+    const auto& scores   = instance.parameters().criticaltraitscores();
+    auto        critical = json::array();
+    for (const auto& [id, score] : std::map(scores.begin(), scores.end()))
+      critical.push_back({{"tid", id}, {"score", score}});
+    return {{"aid", instance.id()},
+            {"template_id", instance.awayassignmenttemplateid()},
+            {"state", instance.state()},
+            {"officer_ids", officers},
+            {"job_uuid", instance.jobuuid()},
+            {"duration", instance.parameters().duration()},
+            {"rarity", instance.rarity()},
+            {"officer_traits", traits},
+            {"critical_trait_scores", critical},
+            {"success_chance", instance.parameters().successchance()},
+            {"critical_success_chance", instance.parameters().criticalsuccesschance()},
+            {"max_critical_success_chance", instance.maxcriticalsuccesschance()},
+            {"key_stat", instance.keystat()},
+            {"max_assignable_officers", instance.maxassignableofficerscount()},
+            {"attack_weight", instance.attackweight()},
+            {"defense_weight", instance.defenseweight()},
+            {"health_weight", instance.healthweight()}};
+  }
+  void ProcessAwayAssignments(const Input& input)
+  {
+    Read<pb::AwayAssignmentUserListResponse>(
+        input, Stream::kAway,
+        [](const auto& response, auto& records) {
+          for (const auto& instance : response.instances())
+            records[instance.id()] = AwayAssignment(instance);
+        },
+        Update::kReplace);
+  }
+  void ProcessAwayAssignment(const Input& input)
+  {
+    Read<pb::AwayAssignmentInstance>(input, Stream::kAway, [](const auto& instance, auto& records) {
+      records[instance.id()] = AwayAssignment(instance);
+    });
+  }
+  void ProcessBattleHeaders(const Input& input)
+  {
+    const auto response = Parse<pb::BattleResultHeadersResponse>(input, "battle headers");
+    if (!response)
+      return;
+    std::vector<uint64_t> ids;
+    for (const auto& header : response->headers())
+      ids.push_back(static_cast<uint64_t>(header.id()));
+    QueueNewBattles(ids, input.generation);
+  }
+  void ProcessBuffs(const Input& input)
+  {
+    Read<pb::GlobalActiveBuffsResponse>(
+        input, Stream::kBuffs,
+        [](const auto& response, auto& records) {
+          for (const auto& buff : response.globalactivebuffs()) {
+            const auto& active     = buff.activebuff();
+            records[buff.buffid()] = {{"bid", buff.buffid()},
+                                      {"level", buff.level()},
+                                      {"expiry_time", Seconds(active.has_expirytime(), active.expirytime().seconds())}};
+          }
+        },
+        Update::kReplace);
+  }
+  void ProcessAllianceGameProperties(const Input& input)
+  {
+    Read<pb::AllianceGamePropertiesResponse>(input, Stream::kEmerald, [](const auto& response, auto& records) {
+      const auto claimed = std::ranges::find_if(response.properties(), [](const pb::AllianceGameProperty& property) {
+        return property.propertyname() == "claimed_loyalty_tiers";
+      });
+      if (claimed == response.properties().end())
+        return;
+      // The highest claimed tier. from_chars reads a tier's leading digits, so "5x" counts as 5 and "x" as none.
+      int32_t level = -1;
+      for (const auto& tier : claimed->valuelist()) {
+        int32_t value = -1;
+        std::from_chars(tier.data(), tier.data() + tier.size(), value);
+        level = std::max(level, value);
+      }
+      records[nullptr] = {{"level", level}};
+    });
+  }
+  void ProcessStarbaseModules(const Input& input)
+  {
+    Read<pb::StarbaseModulesResponse>(input, Stream::kBuildings, [](const auto& response, auto& records) {
+      for (const auto& module : response.modulestates())
+        records[module.id()] = {{"bid", module.id()}, {"level", module.level()}};
+    });
+  }
+  // An empty list is not a complete Haven; upstream never sends one, and the first-sync flag waits for a real list.
+  void PublishHaven(Stream stream, RecordSet records, uint64_t generation)
+  {
+    if (!records.empty())
+      Publish(stream, std::move(records), generation, Update::kFull);
+  }
+  void ProcessHavenBase(const Input& input)
+  {
+    const auto response = Parse<pb::PlanetaryBase>(input, pb::PlanetaryBase::default_instance().GetTypeName());
+    if (!response)
+      return;
+    RecordSet records;
+    for (const auto& [piece, count] : response->pieces())
+      records[piece] = {{"sid", piece}, {"count", count}};
+    PublishHaven(Stream::kHavenPieces, std::move(records), input.generation);
+  }
+  void HavenBuildings(const pb::PlanetaryMapData& response, RecordSet& records)
+  {
+    for (const auto& [id, building] : response.buildings())
+      records[id] = {{"sid", building.specid()},
+                     {"id", id},
+                     {"level", building.level()},
+                     {"status", building.status()},
+                     {"position", building.position()}};
+  }
+  void ProcessHavenMap(const Input& input)
+  {
+    const auto response = Parse<pb::PlanetaryMapData>(input, pb::PlanetaryMapData::default_instance().GetTypeName());
+    if (!response)
+      return;
+    RecordSet records;
+    HavenBuildings(*response, records);
+    PublishHaven(Stream::kHaven, std::move(records), input.generation);
+  }
+  void ProcessHavenResponse(const Input& input)
+  {
+    const auto response = Parse<pb::PlanetaryMapResponse>(input, "Haven map");
+    if (!response || (!response->owneruserid().empty() && response->owneruserid() != input.user_id))
+      return;
+    RecordSet records;
+    HavenBuildings(response->mapdata(), records);
+    PublishHaven(Stream::kHaven, std::move(records), input.generation);
+  }
+  void ProcessHavenProsperity(const Input& input)
+  {
+    Read<pb::PlanetaryMapProsperityResponse>(input, Stream::kHavenProsperity, [](const auto& response, auto& records) {
+      records[nullptr] = {{"prosperity", response.prosperity()}};
+    });
+  }
+  void ProcessInventory(const Input& input)
+  {
+    Read<pb::InventoryResponse>(
+        input, Stream::kInventory,
+        [](const auto& response, auto& records) {
+          for (const auto& inventory : response.inventories() | std::views::values)
+            for (const auto& item : inventory.items())
+              if (item.has_commonparams()) {
+                const auto id                           = item.commonparams().refid();
+                records[json::array({item.type(), id})] = {
+                    {"item_type", item.type()}, {"refid", id}, {"count", item.count()}};
+              }
+        },
+        Update::kFull);
+  }
+  std::optional<json> Job(const pb::Job& job)
+  {
+    json record{{"job_type", job.type()},
+                {"uuid", job.uuid()},
+                {"start_time", job.starttime().seconds()},
+                {"duration", job.duration()},
+                {"reduction", job.reductioninseconds()}};
+    switch (job.type()) {
+      case pb::JOBTYPE_RESEARCH:
+        record.update({{"rid", job.researchparams().projectid()}, {"level", job.researchparams().level()}});
+        break;
+      case pb::JOBTYPE_STARBASECONSTRUCTION:
+        record.update({{"bid", job.starbaseconstructionparams().moduleid()},
+                       {"level", job.starbaseconstructionparams().level()}});
+        break;
+      case pb::JOBTYPE_SHIPTIERUP:
+        record.update({{"psid", job.tierupshipparams().shipid()}, {"tier", job.tierupshipparams().newtier()}});
+        break;
+      case pb::JOBTYPE_SHIPSCRAP:
+        record.update({{"psid", job.scrapyardparams().shipid()},
+                       {"hull_id", job.scrapyardparams().hullid()},
+                       {"level", job.scrapyardparams().level()}});
+        break;
+      case pb::JOBTYPE_AWAYASSIGNMENT:
+        record["aid"] = job.awayassignmentparams().awayassignmentinstanceid();
+        break;
+      // Part of fleet sync: jobs-only targets see nothing new. The repair changes the fleet's state later, so the
+      // fleet is re-read then.
+      case pb::JOBTYPE_REPAIRFLEET:
+        if (!Config::Sync::Get()->options.fleets)
+          return std::nullopt;
+        RereadFleet(job.repairfleetparams().fleetid());
+        record["fid"] = job.repairfleetparams().fleetid();
+        break;
+      default:
+        return std::nullopt;
+    }
+    return record;
+  }
+  void ProcessJobs(const Input& input)
+  {
+    Read<pb::JobResponse>(
+        input, Stream::kJobs,
+        [](const auto& response, auto& records) {
+          for (const auto& job : response.jobs())
+            if (auto record = Job(job))
+              records[job.uuid()] = std::move(*record);
+        },
+        Update::kReplace);
+  }
+  void ProcessActiveMissions(const Input& input)
+  {
+    // The whole list is one record, so each response replaces the last; an empty list still sends one entry with a
+    // null mid so targets can clear theirs.
+    Read<pb::ActiveMissionsResponse>(input, Stream::kActiveMissions, [](const auto& response, auto& records) {
+      std::set<int64_t> ids;
+      for (const auto& mission : response.activemissions())
+        ids.insert(mission.id());
+      auto missions = json::array();
+      for (const auto id : ids)
+        missions.push_back({{"mid", id}});
+      if (missions.empty())
+        missions.push_back({{"mid", nullptr}});
+      records[nullptr] = std::move(missions);
+    });
+  }
+  void ProcessCompletedMissions(const Input& input)
+  {
+    Read<pb::CompletedMissionsResponse>(input, Stream::kCompletedMissions, [](const auto& response, auto& records) {
+      for (const auto id : response.completedmissions())
+        records[id] = {{"mid", id}};
+    });
+  }
+  // Requirement types: 3 {v: mission id}; 2 {m: module type, v: level}; 7 {min, max}; 8 {f: faction id, v: amount};
+  // 0 and 1 {s: core stat, v}; 4 {h: hull type, v}; 5 {g: grade, v}; 6 {c: component, v}. An unset oneof is {t} only.
+  json Requirement(const pb::MissionRequirement& requirement)
+  {
+    json out{{"t", static_cast<int>(requirement.type())}};
+    switch (requirement.Params_case()) {
+      case pb::MissionRequirement::kAllOfficersCoreStatTotalParams: {
+        const auto& p = requirement.allofficerscorestattotalparams();
+        out.update({{"s", static_cast<int>(p.type())}, {"v", p.value()}});
+        break;
+      }
+      case pb::MissionRequirement::kAtLeastOneOfficerWithCoreStatParams: {
+        const auto& p = requirement.atleastoneofficerwithcorestatparams();
+        out.update({{"s", static_cast<int>(p.type())}, {"v", p.value()}});
+        break;
+      }
+      case pb::MissionRequirement::kStarbaseModuleLevelParams: {
+        const auto& p = requirement.starbasemodulelevelparams();
+        out.update({{"m", p.type()}, {"v", p.value()}});
+        break;
+      }
+      case pb::MissionRequirement::kPreviouslyCompletedMissionParams:
+        out["v"] = requirement.previouslycompletedmissionparams().value();
+        break;
+      case pb::MissionRequirement::kHullTypeParams: {
+        const auto& p = requirement.hulltypeparams();
+        out.update({{"h", static_cast<int>(p.type())}, {"v", p.value()}});
+        break;
+      }
+      case pb::MissionRequirement::kHullGradeParams: {
+        const auto& p = requirement.hullgradeparams();
+        out.update({{"g", p.grade()}, {"v", p.value()}});
+        break;
+      }
+      case pb::MissionRequirement::kComponentValueParams: {
+        const auto& p = requirement.componentvalueparams();
+        out.update({{"c", p.type()}, {"v", ShortNumber(p.value())}});
+        break;
+      }
+      case pb::MissionRequirement::kPlayerLevelRangeParams: {
+        const auto& p = requirement.playerlevelrangeparams();
+        out.update({{"min", p.minvalue()}, {"max", p.maxvalue()}});
+        break;
+      }
+      case pb::MissionRequirement::kFactionStandingParams: {
+        const auto& p = requirement.factionstandingparams();
+        out.update({{"f", p.id()}, {"v", p.amount()}});
+        break;
+      }
+      case pb::MissionRequirement::PARAMS_NOT_SET:
+        break;
+    }
+    return out;
+  }
+  // One record per spec, empty lists too, so a target can tell "needs nothing" from "unseen". Specs are static game
+  // data: the store sends a spec once, and again only when its list changes.
+  void AddRequirements(const google::protobuf::RepeatedPtrField<pb::Mission>& specs, RecordSet& records)
+  {
+    for (const auto& spec : specs) {
+      auto req = json::array();
+      for (const auto& requirement : spec.acceptancerequirements())
+        req.push_back(Requirement(requirement));
+      records[spec.id()] = {{"mid", spec.id()}, {"req", std::move(req)}};
+    }
+  }
+  void ProcessMissionSpecs(const Input& input)
+  {
+    Read<pb::MissionSpecsResponse>(input, Stream::kMissionRequirements, [](const auto& response, auto& records) {
+      AddRequirements(response.missionspecs(), records);
+    });
+  }
+  void ProcessNodeMissions(const Input& input)
+  {
+    Read<pb::NodeMissionsResponse>(input, Stream::kMissionRequirements, [](const auto& response, auto& records) {
+      AddRequirements(response.missionspecs(), records);
+    });
+  }
+  void ProcessOfficers(const Input& input)
+  {
+    Read<pb::OfficersResponse>(input, Stream::kOfficers, [](const auto& response, auto& records) {
+      for (const auto& officer : response.officers())
+        records[officer.id()] = {{"oid", officer.id()},
+                                 {"rank", officer.rankindex()},
+                                 {"level", officer.level()},
+                                 {"shard_count", officer.shardcount()}};
+    });
+  }
+  void ProcessResearch(const Input& input)
+  {
+    Read<pb::ResearchTreesState>(input, Stream::kResearch, [](const auto& response, auto& records) {
+      for (const auto& [id, level] : response.researchprojectlevels())
+        records[id] = {{"rid", id}, {"level", level}};
+    });
+  }
+  void ProcessResources(const Input& input)
+  {
+    Read<pb::ResourcesResponse>(
+        input, Stream::kResources,
+        [](const auto& response, auto& records) {
+          for (const auto& resource : response.resources())
+            records[resource.id()] = {{"rid", resource.id()}, {"amount", resource.currentamount()}};
+        },
+        Update::kFull);
+  }
+  void ProcessResourcesDelta(const Input& input)
+  {
+    Read<pb::ResourcesDeltaResponse>(input, Stream::kResources, [](const auto& response, auto& records) {
+      for (const auto& resource : response.resources())
+        records[resource.id()] = {{"rid", resource.id()}, {"amount", resource.amount()}};
+    });
+  }
+  void ProcessAllianceResources(const Input& input)
+  {
+    Read<pb::AllianceGetBankResourcesResponse>(
+        input, Stream::kAllianceResources,
+        [](const auto& response, auto& records) {
+          for (const auto& item : response.items())
+            if (item.has_commonparams()) {
+              const auto id = item.commonparams().refid();
+              records[id]   = {{"rid", id}, {"amount", item.count()}};
+            }
+        },
+        Update::kFull);
+  }
+  void ProcessAllianceResourcesDelta(const Input& input)
+  {
+    Read<pb::AllianceResourcesDeltaResponse>(
+        input, Stream::kAllianceResources, [](const auto& response, auto& records) {
+          for (const auto& resource : response.resources())
+            records[resource.id()] = {{"rid", resource.id()}, {"amount", resource.amount()}};
+        });
+  }
+
+  // Both transports use these same parameter shapes. Realtime timestamps and fleet setup abbreviations are
+  // converted at the JSON boundary below; the wire format never depends on which transport supplied a slot.
+  json Slot(int64_t id, int32_t type, int64_t spec, json item, json params)
+  {
+    return {{"sid", id},
+            {"slot_type", type},
+            {"spec_id", spec},
+            {"item_id", std::move(item)},
+            {"params", std::move(params)}};
+  }
+  std::optional<json> Slot(const pb::EntitySlot& slot)
+  {
+    json params;
+    switch (slot.slottype()) {
+      case pb::SLOTTYPE_CONSUMABLE:
+        if (slot.has_consumableslotparams()) {
+          const auto& p         = slot.consumableslotparams();
+          params["expiry_time"] = Seconds(p.has_expirytime(), p.expirytime().seconds());
+        }
+        break;
+      case pb::SLOTTYPE_OFFICERPRESET:
+        if (slot.has_officerpresetslotparams()) {
+          const auto& p = slot.officerpresetslotparams();
+          params        = {{"name", p.name()}, {"order", p.order()}, {"officer_ids", p.officerids()}};
+        }
+        break;
+      case pb::SLOTTYPE_FLEETCOMMANDER:
+        if (slot.has_fleetcommanderslotparams())
+          params["order"] = slot.fleetcommanderslotparams().order();
+        break;
+      case pb::SLOTTYPE_SELECTABLESKILL:
+        if (slot.has_selectableskillslotparams()) {
+          const auto& p                 = slot.selectableskillslotparams();
+          params["cooldown_expiration"] = Seconds(p.has_cooldownexpiration(), p.cooldownexpiration().seconds());
+        }
+        break;
+      case pb::SLOTTYPE_FORBIDDENTECH:
+        if (slot.has_forbiddentechslotparams()) {
+          const auto& p = slot.forbiddentechslotparams();
+          params        = {{"owner_id", p.ownerid()}, {"tier", p.tier()}, {"level", p.level()}};
+        }
+        break;
+      case pb::SLOTTYPE_FLEETPRESET:
+        if (slot.has_fleetpresetslotparams()) {
+          const auto& p      = slot.fleetpresetslotparams();
+          auto        setups = json::array();
+          for (const auto& setup : p.setups())
+            setups.push_back({{"drydock_id", setup.drydockid()},
+                              {"ship_id", setup.shipids_size() ? json(setup.shipids(0)) : json(nullptr)},
+                              {"officer_ids", setup.officerids()}});
+          params = {{"name", p.name()}, {"order", p.order()}, {"setup", setups}};
+        }
+        break;
+      default:
+        return std::nullopt;
+    }
+    return Slot(slot.id(), slot.slottype(), slot.slotspecid(),
+                slot.has_slotitemid() ? json(slot.slotitemid().value()) : json(nullptr), std::move(params));
+  }
+  void ProcessEntitySlots(const Input& input)
+  {
+    Read<pb::EntitySlots>(input, Stream::kSlots, [](const auto& response, auto& records) {
+      for (const auto& slot : response.entityslots_())
+        if (auto record = Slot(slot))
+          records[slot.id()] = std::move(*record);
+    });
+  }
+  void ProcessEntitySlotsData(const Input& input)
+  {
+    Read<pb::EntitySlotsData>(input, Stream::kSlots, [](const auto& response, auto& records) {
+      for (const auto& entity : response.entityslots())
+        for (const auto& slot : entity.slots())
+          if (auto record = Slot(slot))
+            records[slot.id()] = std::move(*record);
+    });
+  }
+  void ProcessForbiddenTech(const Input& input)
+  {
+    Read<pb::ForbiddenTechsResponse>(input, Stream::kTech, [](const auto& response, auto& records) {
+      for (const auto& tech : response.forbiddentechs())
+        records[tech.id()] = {
+            {"fid", tech.id()}, {"tier", tech.tier()}, {"level", tech.level()}, {"shard_count", tech.shardcount()}};
+    });
+  }
+  void ProcessOfficerTraits(const Input& input)
+  {
+    Read<pb::OfficerTraitsResponse>(input, Stream::kTraits, [](const auto& response, auto& records) {
+      for (const auto& [officer, traits] : response.activeofficertraits())
+        for (const auto& trait : traits.activetraits() | std::views::values)
+          records[json::array({officer, trait.traitid()})] = {
+              {"oid", officer}, {"tid", trait.traitid()}, {"level", trait.level()}};
+    });
+  }
+  json Ship(int64_t id, int64_t hull, int32_t tier, int32_t level, double progress, json components)
+  {
+    return {{"psid", id},
+            {"hull_id", hull},
+            {"tier", tier},
+            {"level", level},
+            {"level_percentage", progress},
+            {"components", std::move(components)}};
+  }
+  void ProcessShips(const Input& input)
+  {
+    Read<pb::PlayerShipsResponse>(
+        input, Stream::kShips,
+        [](const auto& response, auto& records) {
+          for (const auto& ship : response.ships() | std::views::values)
+            records[ship.id()] =
+                Ship(ship.id(), ship.hullid(), ship.tier(), ship.level(), ship.levelpercentage(), ship.components());
+        },
+        Update::kFull);
+  }
+
+  // The game's JSON response mixes categories, one section each.
+  void ProcessJson(const Input& input)
+  {
+    const bool battle_logs = Config::Sync::Get()->options.battlelogs;
+    const auto result      = json::parse(input.bytes, nullptr, false);
+    if (!result.is_object()) {
+      logging::Error("process", "JSON response", "the response does not parse");
+      return;
+    }
+    // The sections this response can carry, besides battle headers.
+    constexpr std::pair<std::string_view, Stream> kSections[] = {
+        {"resources", Stream::kResources}, {"starbase_modules", Stream::kBuildings}, {"ships", Stream::kShips}};
+    for (const auto& [name, section] : result.items()) {
+      if (name == "battle_result_headers" && battle_logs) {
+        std::vector<uint64_t> ids;
+        for (const auto& header : section)
+          if (header.is_object()) {
+            const auto id = header.find("id");
+            if (id != header.end() && id->is_number_unsigned())
+              ids.push_back(id->get<uint64_t>());
+          }
+        QueueNewBattles(ids, input.generation);
+        continue;
+      }
+      const auto known = std::ranges::find(kSections, name, &std::pair<std::string_view, Stream>::first);
+      if (known == std::end(kSections))
+        continue;
+      const auto stream = known->second;
+      RecordSet  records;
+      for (const auto& [key, record] : section.items()) {
+        try {
+          if (stream == Stream::kResources) {
+            const auto id = std::stoll(key);
+            records[id]   = {{"rid", id}, {"amount", record.at("current_amount").get<int64_t>()}};
+          } else if (stream == Stream::kBuildings) {
+            const auto id = record.at("id").get<int64_t>();
+            records[id]   = {{"bid", id}, {"level", record.at("level").get<int32_t>()}};
+          } else {
+            const auto id = record.at("id").get<int64_t>();
+            records[id]   = Ship(id, record.at("hull_id").get<int64_t>(), record.at("tier").get<int32_t>(),
+                                 record.at("level").get<int32_t>(), record.at("level_percentage").get<double>(),
+                                 record.at("components").get<std::vector<int64_t>>());
+          }
+        } catch (const std::exception& e) {
+          logging::Error("process", name, "skipping malformed record {}: {}", key, e.what());
+        }
+      }
+      // Skipped records are logged above; the rest still count as the full list.
+      Publish(stream, std::move(records), input.generation, Update::kFull);
+    }
+  }
+
+  const char* DeployedStateName(pb::DeployedFleetState state)
+  {
+    switch (state) {
+      case pb::DEPLOYEDFLEETSTATE_IDLE:
+        return "Idle";
+      case pb::DEPLOYEDFLEETSTATE_MOVING:
+        return "Moving";
+      case pb::DEPLOYEDFLEETSTATE_WARPING:
+        return "Warping";
+      case pb::DEPLOYEDFLEETSTATE_BATTLING:
+        return "Battling";
+      case pb::DEPLOYEDFLEETSTATE_RECALL:
+        return "Recall";
+      // Docked at a mining node, not the station.
+      case pb::DEPLOYEDFLEETSTATE_DOCKED:
+        return "OnNode";
+      case pb::DEPLOYEDFLEETSTATE_PREBATTLE:
+        return "PreBattle";
+      default:
+        return "Unknown";
+    }
+  }
+
+  using StatMap = google::protobuf::Map<int32_t, float>;
+
+  std::optional<float> Stat(const StatMap& stats, pb::ClientModifierType key)
+  {
+    if (const auto it = stats.find(key); it != stats.end())
+      return it->second;
+    return std::nullopt;
+  }
+
+  // Missing stats are left out instead of sent as 0.
+  void PutStat(json& record, const char* name, const StatMap& stats, pb::ClientModifierType key)
+  {
+    if (const auto value = Stat(stats, key); value && std::isfinite(*value))
+      record[name] = ShortNumber(*value);
+  }
+
+  // Summed over the fleet's ships: shipStats has the maximum, shipAttributes the damage taken.
+  void PutPoints(json& record, const char* current_name, const char* max_name, const pb::DeployedFleet& fleet,
+                 pb::ClientModifierType max_key, pb::ClientModifierType damage_key)
+  {
+    double total_max    = 0;
+    double total_damage = 0;
+    bool   found        = false;
+    for (const auto& [ship_id, stats] : fleet.shipstats()) {
+      const auto max = Stat(stats.shipattributes_(), max_key);
+      if (!max)
+        continue;
+      found = true;
+      total_max += *max;
+      if (const auto it = fleet.shipattributes().find(ship_id); it != fleet.shipattributes().end())
+        total_damage += Stat(it->second.shipattributes_(), damage_key).value_or(0.0f);
+    }
+    if (found) {
+      record[current_name] = std::llround(std::max(0.0, total_max - total_damage));
+      record[max_name]     = std::llround(total_max);
+    }
+  }
+
+  // The server's view of the player's deployed fleets. It resends every fleet on each update; delivery sends only
+  // fleets that changed, and a fleet that left (docked, destroyed) is dropped so it is sent again when it is back.
+  void ProcessDeployedFleets(const Input& input)
+  {
+    // Each changed or departed fleet is re-read on the game thread, which fills in some values from this data. The
+    // last record per fleet, for this session only, tells which ones those are. Leaked, like the processing thread
+    // that uses it.
+    static uint64_t seen_generation = 0;
+    static auto&    seen            = *new std::unordered_map<int64_t, size_t>;
+    if (seen_generation != input.generation) {
+      seen_generation = input.generation;
+      seen.clear();
+    }
+    const int64_t now =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    Read<pb::MyDeployedFleetsResponse>(
+        input, Stream::kDeployedFleets,
+        [&](const auto& response, auto& records) {
+          for (const auto& [fleet_id, fleet] : response.fleets()) {
+            json record{{"fid", fleet_id},
+                        {"src", "server"},
+                        {"server_state", static_cast<int>(fleet.state())},
+                        {"server_state_name", DeployedStateName(fleet.state())},
+                        {"node_id", fleet.nodeid()}};
+            // Widened through uint32 like the client records.
+            if (fleet.hullids_size() > 0)
+              record["hull_id"] = static_cast<int64_t>(static_cast<uint32_t>(fleet.hullids(0)));
+            if (fleet.has_nodeaddress())
+              record["system_id"] = fleet.nodeaddress().system();
+            PutPoints(record, "hull_hp", "hull_max", fleet, pb::CLIENTMODIFIERTYPE_MODHULLHPMAX,
+                      pb::CLIENTMODIFIERTYPE_SHIPHULLDAMAGE);
+            PutPoints(record, "shield_hp", "shield_max", fleet, pb::CLIENTMODIFIERTYPE_MODSHIELDHPMAX,
+                      pb::CLIENTMODIFIERTYPE_SHIPSHIELDDAMAGE);
+            PutStat(record, "cargo_cap", fleet.stats(), pb::CLIENTMODIFIERTYPE_MODCARGOCAPACITY);
+            PutStat(record, "warp_range", fleet.stats(), pb::CLIENTMODIFIERTYPE_MODWARPDISTANCE);
+            PutStat(record, "strength", fleet.attributes(), pb::CLIENTMODIFIERTYPE_FLEETSTRENGTH);
+            // A count only, no other players' ids.
+            record["pursued_by"] = fleet.pursuedbynum();
+
+            if (auto& last = seen[fleet_id]; last != std::hash<json>{}(record)) {
+              last = std::hash<json>{}(record);
+              RereadFleet(fleet_id);
+            }
+            record["t"]       = now;
+            records[fleet_id] = std::move(record);
+          }
+          std::erase_if(seen, [&](const auto& entry) {
+            if (response.fleets().contains(entry.first))
+              return false;
+            RereadFleet(entry.first);
+            return true;
+          });
+        },
+        Update::kReplace);
+  }
+
+  // The processor for each response kind.
+  struct Route {
+    EntityGroup::Kind type;
+    Processor         process;
+    // Battle log routes only run while a target wants battle logs.
+    bool battle_logs = false;
+  };
+  constexpr Route kRoutes[] = {
+      {EntityGroup::Kind::AwayAssignmentsList, ProcessAwayAssignments},
+      {EntityGroup::Kind::AwayAssignmentsInstance, ProcessAwayAssignment},
+      {EntityGroup::Kind::BattleResultHeaders, ProcessBattleHeaders, true},
+      {EntityGroup::Kind::UserProfiles, CachePlayerNames, true},
+      {EntityGroup::Kind::AllianceProfiles, CacheAllianceNames, true},
+      {EntityGroup::Kind::AllianceDetails, ProcessAllianceLeague},
+      {EntityGroup::Kind::GlobalActiveBuffs, ProcessBuffs},
+      {EntityGroup::Kind::AllianceGetGameProperties, ProcessAllianceGameProperties},
+      {EntityGroup::Kind::StarbaseModules, ProcessStarbaseModules},
+      {EntityGroup::Kind::MyDeployedFleets, ProcessDeployedFleets},
+      {EntityGroup::Kind::PlanetaryBaseData, ProcessHavenBase},
+      {EntityGroup::Kind::PlanetaryMapData, ProcessHavenMap},
+      {EntityGroup::Kind::PlanetaryMapResponse, ProcessHavenResponse},
+      {EntityGroup::Kind::PlanetaryMapProsperity, ProcessHavenProsperity},
+      {EntityGroup::Kind::PlayerInventories, ProcessInventory},
+      {EntityGroup::Kind::Jobs, ProcessJobs},
+      {EntityGroup::Kind::ActiveMissions, ProcessActiveMissions},
+      {EntityGroup::Kind::CompletedMissions, ProcessCompletedMissions},
+      {EntityGroup::Kind::MissionSpecs, ProcessMissionSpecs},
+      {EntityGroup::Kind::NodeMissions, ProcessNodeMissions},
+      {EntityGroup::Kind::Officers, ProcessOfficers},
+      {EntityGroup::Kind::ResearchTreesState, ProcessResearch},
+      {EntityGroup::Kind::Resources, ProcessResources},
+      {EntityGroup::Kind::ResourcesDelta, ProcessResourcesDelta},
+      {EntityGroup::Kind::AllianceGetBankResources, ProcessAllianceResources},
+      {EntityGroup::Kind::ResourcesDeltaAlliance, ProcessAllianceResourcesDelta},
+      {EntityGroup::Kind::Ships, ProcessShips},
+      {EntityGroup::Kind::EntitySlots, ProcessEntitySlots},
+      {EntityGroup::Kind::EntitySlotsData, ProcessEntitySlotsData},
+      {EntityGroup::Kind::ForbiddenTechs, ProcessForbiddenTech},
+      {EntityGroup::Kind::ActiveOfficerTraits, ProcessOfficerTraits},
+      {EntityGroup::Kind::Json, ProcessJson},
+  };
+
+  // Store offer prices are in Resource.amount; amountUlong is the fallback.
+  int64_t OfferAmount(const content::Resource& resource)
+  { return static_cast<int64_t>(resource.amount() != 0 ? resource.amount() : resource.amountulong()); }
+
+  // Platform ids are strings; numeric ones go out as numbers, like the rest of the sync data.
+  json OfferId(const std::string& id)
+  {
+    int64_t     value    = 0;
+    const auto* end      = id.data() + id.size();
+    const auto [ptr, ec] = std::from_chars(id.data(), end, value);
+    return !id.empty() && ec == std::errc{} && ptr == end ? json(value) : json(id);
+  }
+
+  // The consumable a bundle sells. Faction store offers are favor levels, sold as consumables.
+  const content::ContentItem* OfferConsumable(const content::BundleContent& bundle)
+  {
+    for (const auto* list : {&bundle.static_(), &bundle.showcase(), &bundle.gifts()})
+      for (const auto& item : list->items())
+        if (item.type() == "consumable")
+          return &item;
+    return nullptr;
+  }
+
+  // The categories the store bundle stream carries, as the game names them.
+  constexpr std::array<std::string_view, 3> kBundleCategories{"refining_materials", "refining_ship_parts",
+                                                              "alliance_games"};
+
+  json BundleItems(const content::ContentItemList& list)
+  {
+    auto items = json::array();
+    for (const auto& item : list.items())
+      items.push_back({{"id", OfferId(item.id())}, {"kind", item.type()}, {"qty", item.quantity()}});
+    return items;
+  }
+
+  // Epoch seconds, or null when the game sends no time or 0.
+  json BundleTime(bool has, int64_t seconds)
+  { return has && seconds > 0 ? json(seconds) : json(nullptr); }
+
+  json StoreBundle(const content::Bundle& bundle)
+  {
+    auto cost = json::array();
+    for (const auto& entry : bundle.cost()) {
+      auto resources = json::array();
+      for (const auto& resource : entry.cost_())
+        resources.push_back({{"rid", OfferId(resource.id())}, {"amount", OfferAmount(resource)}});
+      cost.push_back({{"qty", entry.quantity()}, {"res", std::move(resources)}});
+    }
+    auto requirements = json::array();
+    for (const auto& resource : bundle.requirements())
+      requirements.push_back(
+          {{"type", resource.type()}, {"id", OfferId(resource.id())}, {"amount", OfferAmount(resource)}});
+    auto dynamic = json::array();
+    for (const auto& list : bundle.content().dynamic())
+      dynamic.push_back(BundleItems(list));
+    const auto& details = bundle.offerdetails();
+    const auto  from    = BundleTime(details.has_validfromtimestamp(), details.validfromtimestamp().seconds());
+    const auto  until   = BundleTime(details.has_validuntiltimestamp(), details.validuntiltimestamp().seconds());
+    return {{"bid", bundle.bundleid()},
+            {"sort", bundle.sortorder()},
+            {"cost", std::move(cost)},
+            {"req", std::move(requirements)},
+            {"dynamic", std::move(dynamic)},
+            {"static", BundleItems(bundle.content().static_())},
+            {"uses_left", details.validcount()},
+            {"same_left", details.sameremainingcount()},
+            {"valid_from", from},
+            {"valid_until", until},
+            {"cooldown", details.cooldownconfigured()}};
+  }
+  // The alliance the own profile record listed in this session, kept for ProcessAllianceLeague. Both processors run
+  // on the processing thread, in response order.
+  struct OwnAlliance {
+    uint64_t generation = 0;
+    int64_t  id         = 0;
+  } own_alliance;
+} // namespace
+
+// A realtime slot update: the same record as the protobuf EntitySlot, from the realtime channel's JSON. The cases
+// follow Slot above; this channel abbreviates fleet setups and sends times as UTC timestamps.
+void ProcessRealtimeSlot(const Input& input)
+{
+  try {
+    const auto                                data     = json::parse(input.bytes);
+    const int32_t                             type     = data.at("slot_type").get<int32_t>();
+    constexpr std::pair<int32_t, const char*> fields[] = {
+        {pb::SLOTTYPE_CONSUMABLE, "consumable_slot_params"},
+        {pb::SLOTTYPE_OFFICERPRESET, "officer_preset_slot_params"},
+        {pb::SLOTTYPE_FLEETCOMMANDER, "fleet_commander_slot_params"},
+        {pb::SLOTTYPE_SELECTABLESKILL, "selectable_skill_slot_params"},
+        {pb::SLOTTYPE_FORBIDDENTECH, "forbidden_tech_slot_params"},
+        {pb::SLOTTYPE_FLEETPRESET, "fleet_preset_slot_params"}};
+    const auto field = std::ranges::find(fields, type, &std::pair<int32_t, const char*>::first);
+    if (field == std::end(fields))
+      return;
+    json params = data.value(field->second, json());
+    if (!params.is_null()) {
+      if (type == pb::SLOTTYPE_CONSUMABLE || type == pb::SLOTTYPE_SELECTABLESKILL) {
+        const char* key       = type == pb::SLOTTYPE_CONSUMABLE ? "expiry_time" : "cooldown_expiration";
+        const auto  timestamp = params.value(key, json());
+        const auto  seconds =
+            timestamp.is_string() ? ParseUtcTimestamp(timestamp.get_ref<const std::string&>()) : std::nullopt;
+        params = {{key, seconds ? json(*seconds) : json(nullptr)}};
+      } else if (type == pb::SLOTTYPE_FLEETPRESET) {
+        auto setups = json::array();
+        for (const auto& setup : params.at("setups")) {
+          const auto ships = setup.at("s").get<std::vector<int64_t>>();
+          setups.push_back({{"drydock_id", setup.at("d").get<int64_t>()},
+                            {"ship_id", ships.empty() ? json(nullptr) : json(ships.at(0))},
+                            {"officer_ids", setup.at("o").get<std::vector<int64_t>>()}});
+        }
+        params = {{"name", params.at("name").get<std::string>()},
+                  {"order", params.at("order").get<int32_t>()},
+                  {"setup", setups}};
+      } else if (type == pb::SLOTTYPE_FLEETCOMMANDER)
+        params = {{"order", params.at("order").get<int32_t>()}};
+      else if (type == pb::SLOTTYPE_OFFICERPRESET)
+        params = {{"name", params.at("name").get<std::string>()},
+                  {"order", params.at("order").get<int32_t>()},
+                  {"officer_ids", params.at("officer_ids").get<std::vector<int64_t>>()}};
+      else
+        params = {{"owner_id", params.at("owner_id").get<int64_t>()},
+                  {"tier", params.at("tier").get<int32_t>()},
+                  {"level", params.at("level").get<int32_t>()}};
+    }
+    const auto id     = data.at("slot_id").get<int64_t>();
+    const auto item   = data.value("slot_item_id", json());
+    auto       record = Slot(id, type, data.at("slot_spec_id").get<int64_t>(),
+                             item.is_null() ? json(nullptr) : json(item.get<int64_t>()), std::move(params));
+    Publish(Stream::kSlots, {{id, std::move(record)}}, input.generation);
+  } catch (const json::exception& e) {
+    logging::Error("process", "realtime slot", "the payload does not parse: {}", e.what());
+  }
+}
+
+// A store offers group carries whole store categories. The faction store's consumable offers are one record, which
+// targets receive again whenever it changes.
+void ProcessStoreOffers(const Input& input)
+{
+  const auto parsed = Parse<content::Bundles>(input, "store offers");
+  if (!parsed)
+    return;
+  const auto& response = *parsed;
+
+  constexpr std::string_view kCategory = "factions";
+  struct Offer {
+    const content::Bundle*      bundle;
+    const content::ContentItem* consumable;
+  };
+  std::vector<Offer> found;
+  bool               has_category = false;
+  for (const auto& bundle : response.bundles_()) {
+    if (bundle.category() != kCategory)
+      continue;
+    has_category = true;
+    if (const auto* consumable = OfferConsumable(bundle.content()))
+      found.push_back({&bundle, consumable});
+  }
+  // A group without the faction store says nothing about it.
+  if (!has_category)
+    return;
+  // In a fixed order, so the record does not change with the server's.
+  std::ranges::sort(found, {}, [](const Offer& offer) {
+    return std::pair{offer.bundle->bundleid(), std::string_view{offer.consumable->id()}};
+  });
+
+  auto offers = json::array();
+  for (const auto& [bundle, consumable] : found) {
+    auto cost = json::array();
+    for (const auto& entry : bundle->cost())
+      for (const auto& resource : entry.cost_())
+        cost.push_back({{"rid", OfferId(resource.id())}, {"amount", OfferAmount(resource)}});
+    // For faction_standing requirements the amount is a zero-based tier index.
+    auto requirements = json::array();
+    for (const auto& resource : bundle->requirements())
+      requirements.push_back(
+          {{"type", resource.type()}, {"id", OfferId(resource.id())}, {"amount", OfferAmount(resource)}});
+    const auto& details = bundle->offerdetails();
+    offers.push_back({{"bid", bundle->bundleid()},
+                      {"cid", OfferId(consumable->id())},
+                      {"cost", std::move(cost)},
+                      {"req", std::move(requirements)},
+                      {"valid_count", details.validcount()},
+                      {"same_remaining_count", details.sameremainingcount()}});
+  }
+  RecordSet records;
+  records[std::string(kCategory)] = {{"category", kCategory}, {"offers", std::move(offers)}};
+  Publish(Stream::kStoreOffers, std::move(records), input.generation);
+}
+
+// Store bundles: one record per category in kBundleCategories, the whole snapshot of its bundles in bundle id order.
+// A response without a category says nothing about it, so its last record stays.
+void ProcessStoreBundles(const Input& input)
+{
+  const auto parsed = Parse<content::Bundles>(input, "store bundles");
+  if (!parsed)
+    return;
+
+  std::map<std::string_view, std::vector<const content::Bundle*>> found;
+  for (const auto& bundle : parsed->bundles_())
+    if (std::ranges::find(kBundleCategories, bundle.category()) != kBundleCategories.end())
+      found[bundle.category()].push_back(&bundle);
+
+  RecordSet records;
+  for (auto& [category, bundles] : found) {
+    std::ranges::stable_sort(bundles, {}, [](const content::Bundle* bundle) { return bundle->bundleid(); });
+    auto snapshot = json::array();
+    for (const auto* bundle : bundles)
+      snapshot.push_back(StoreBundle(*bundle));
+    records[std::string(category)] = {{"category", category}, {"bundles", std::move(snapshot)}};
+  }
+  if (!records.empty())
+    Publish(Stream::kStoreBundles, std::move(records), input.generation);
+}
+
+// A refining store purchase: the platform's result of an order, resolved against the last store bundle snapshot.
+// The order says which bundle it bought but not what it cost, so the paid price is the cost entry whose quantity is
+// the number of items granted. Anything that cannot be resolved exactly is not sent. The order id only keys the
+// record, so a repeated response is skipped for as long as the order is among the kRecentStoreOrders most recent kept;
+// an older one has been pruned and would be sent again. It is never part of the event or of a log line.
+// Adds the record to `records` when the order resolves; an order that does not is skipped on its own.
+void AddStoreOrder(const content::Order& order, uint64_t generation, RecordSet& records)
+{
+  const auto skip = [](std::string_view reason) { logging::Debug("process", "store order", "not sent: {}", reason); };
+  if (order.orderid().empty() || !order.has_created() || order.created().seconds() <= 0 || order.orderitems().empty())
+    return skip("the order is incomplete");
+  if (LoadRecord(Stream::kStoreOrders, order.orderid(), generation))
+    return;
+  const uint32_t bundle_id = order.orderitems(0).bundleid();
+  if (bundle_id == 0 || !std::ranges::all_of(order.orderitems(), [bundle_id](const content::OrderItem& item) {
+        return item.bundleid() == bundle_id;
+      }))
+    return skip("the items do not share one bundle");
+
+  json        bundle;
+  std::string category;
+  for (const auto name : kBundleCategories) {
+    const auto snapshot = LoadRecord(Stream::kStoreBundles, std::string(name), generation);
+    if (!snapshot)
+      continue;
+    const auto found = std::ranges::find_if(snapshot->at("bundles"), [bundle_id](const json& candidate) {
+      return candidate.at("bid").get<int64_t>() == bundle_id;
+    });
+    if (found != snapshot->at("bundles").end()) {
+      bundle   = *found;
+      category = std::string(name);
+      break;
+    }
+  }
+  if (category.empty())
+    return skip("no store snapshot lists the bundle");
+  if (category != "refining_materials" && category != "refining_ship_parts")
+    return skip("the bundle is not in a refining category");
+
+  const auto  count = static_cast<int64_t>(order.orderitems_size());
+  const json* tier  = nullptr;
+  size_t      index = 0;
+  size_t      match = 0;
+  size_t      at    = 0;
+  for (const auto& cost : bundle.at("cost")) {
+    if (cost.at("qty").get<int64_t>() == count) {
+      tier  = &cost;
+      index = at;
+      ++match;
+    }
+    ++at;
+  }
+  if (match != 1)
+    return skip(match ? "several prices match the item count" : "no price matches the item count");
+  if (tier->at("res").empty())
+    return skip("the matching price has no resources");
+
+  auto chests = json::array();
+  for (const auto& item : order.orderitems()) {
+    const auto& customized = item.content().customized();
+    chests.push_back(customized.empty() ? json::array() : BundleItems(customized.Get(0).contents()));
+  }
+  records[order.orderid()] = {{"bid", bundle_id}, {"at", order.created().seconds()}, {"category", category},
+                              {"tier", index},    {"paid", tier->at("res")},         {"chests", std::move(chests)}};
+}
+
+// One order, delivered alone as the platform's order result.
+void ProcessStoreOrder(const Input& input)
+{
+  const auto parsed = Parse<content::Order>(input, "store order");
+  if (!parsed)
+    return;
+  RecordSet records;
+  AddStoreOrder(*parsed, input.generation, records);
+  if (!records.empty())
+    Publish(Stream::kStoreOrders, std::move(records), input.generation);
+}
+
+// A list of orders, which the game delivers for a bulk purchase: every order goes through the same rules as a single
+// one, an order that fails them is skipped on its own, and the records of one response are published together.
+void ProcessStoreOrders(const Input& input)
+{
+  const auto parsed = Parse<content::Orders>(input, "store orders");
+  if (!parsed)
+    return;
+  RecordSet records;
+  for (const auto& order : parsed->orders_())
+    AddStoreOrder(order, input.generation, records);
+  if (!records.empty())
+    Publish(Stream::kStoreOrders, std::move(records), input.generation);
+}
+
+// AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
+// The group may describe an alliance the player is looking at, so it counts only when it is the alliance the own
+// profile record lists; before that record has been read, nothing is sent. Nothing resets the record, so after
+// leaving an alliance the last league and level stay for the session.
+void ProcessAllianceLeague(const Input& input)
+{
+  const auto parsed = Parse<pb::AllianceProfile>(input, "alliance details");
+  if (!parsed)
+    return;
+  if (own_alliance.generation != input.generation || own_alliance.id == 0 || parsed->id() != own_alliance.id)
+    return;
+  RecordSet records;
+  records["alliance_league"] = {{"league", parsed->league()}, {"level", parsed->level()}};
+  Publish(Stream::kAlliance, std::move(records), input.generation);
+}
+
+// UserProfiles responses also list other players; only the local player's record is read. The level is the in-memory
+// Level captured with the response: it lags one own-record response after a level-up. (The record's own level is a
+// fixed32 field; it read 0 while it was declared as a varint.)
+void ProcessOwnProfile(const Input& input)
+{
+  const auto response = Parse<pb::UserProfilesResponse>(input, "own profile");
+  if (!response)
+    return;
+  const auto& profiles = response->userprofiles();
+  const auto  own      = std::ranges::find_if(
+      profiles, [&input](const pb::UserProfile& profile) { return profile.userid() == input.user_id; });
+  if (own == profiles.end())
+    return;
+  own_alliance = {input.generation, own->allianceid()};
+  RecordSet records;
+  records[input.user_id] = {{"uid", input.user_id},
+                            {"level", input.level},
+                            {"xp", own->xp()},
+                            {"military_might", own->militarymight()},
+                            {"planetary_base_unlocked", own->planetarybaseunlocked()}};
+  Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
+}
+
+// Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
+// switched on by a settings reload then gets the current state at once, not after the next login. Battle logs are
+// the exception, because processing their headers downloads every journal.
+Processor ProcessorFor(EntityGroup::Kind kind)
+{
+  const auto route = std::ranges::find(kRoutes, kind, &Route::type);
+  if (route == std::end(kRoutes))
+    return nullptr;
+  return !route->battle_logs || Config::Sync::Get()->options.battlelogs ? route->process : nullptr;
+}
+} // namespace data_sync

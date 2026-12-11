@@ -1,0 +1,1004 @@
+// The selected fleet and the target viewers in space: selecting ships with the number keys, engaging, scanning,
+// mining, queueing, warping, recalling and repairing from the keyboard, dismissing viewers with Escape, opening a
+// target's cargo when it is scanned, inspecting occupied mining nodes, the action queue switch, re-enabling
+// ability buttons whose cooldown ended, and [control] repair_speedups.
+
+#include "config.h"
+#include "features/features.h"
+#include "features/occupied_node_cycle.h"
+#include "shortcuts.h"
+
+#include "game/app.h"
+#include "game/fleet.h"
+#include "game/mining.h"
+#include "game/navigation.h"
+#include "game/queues.h"
+#include "game/ui.h"
+#include "game/viewers.h"
+
+#include <il2cpp/hook.h>
+#include <spdlog/spdlog.h>
+#include <unity/input.h>
+#include <unity/tracker.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <utility>
+
+namespace
+{
+// --- Fleet actions ---
+
+struct FleetPress {
+  bool primary       = false;
+  bool secondary     = false;
+  bool queue         = false;
+  bool queue_clear   = false;
+  bool recall        = false;
+  bool recall_cancel = false;
+  bool repair        = false;
+  // A replay of last frame's press, see pending_replay.
+  bool retry = false;
+
+  bool Any() const
+  { return primary || secondary || queue || queue_clear || recall || recall_cancel || repair; }
+};
+
+// The target's hull type is only known once the target's data has arrived; until then it reads as Any. A press
+// that lands in that window is replayed, as itself, on the next frame only.
+std::optional<FleetPress>             pending_replay;
+std::chrono::steady_clock::time_point fleet_last_press{};
+int32_t                               fleet_last_index = -1;
+
+bool ControllerShown(VisibilityController* controller)
+{ return controller && controller->IsShown(); }
+
+template <typename T> bool TargetShown(T* widget, const FleetPress& pressed)
+{
+  if (!widget || !ControllerShown(widget->visibilityController()))
+    return false;
+  if (!pressed.primary || !Config::Get().control.primary_requires_visible_target)
+    return true;
+  auto* parent = widget->Parent();
+  return parent && parent->IsShowing();
+}
+
+// The cards that show a target or a place in space.
+template <typename... Viewers> struct ViewerList {
+  static bool AnyShown()
+  { return (std::ranges::any_of(unity::Instances<Viewers>(), Shown<Viewers>) || ...); }
+
+  // Hides the shown viewers of the first type that has any.
+  static bool HideFirst()
+  { return (Hide<Viewers>() || ...); }
+
+private:
+  template <typename T> static bool Shown(T* widget)
+  { return ControllerShown(widget->visibilityController()); }
+
+  template <typename T> static bool Hide()
+  {
+    bool hid = false;
+    for (auto* widget : unity::Instances<T>())
+      if (Shown(widget)) {
+        widget->HideAllViewers();
+        hid = true;
+      }
+    return hid;
+  }
+};
+
+using TargetViewers = ViewerList<AllianceStarbaseObjectViewerWidget, ArmadaObjectViewerWidget,
+                                 CelestialObjectViewerWidget, EmbassyObjectViewer, HousingObjectViewerWidget,
+                                 MiningObjectViewerWidget, MissionsObjectViewerWidget, PreScanTargetWidget>;
+
+HullType TargetHullType(BattleTargetData* context)
+{
+  auto* deployed = context ? context->TargetFleetDeployedData() : nullptr;
+  auto* hull     = deployed ? deployed->Hull() : nullptr;
+  return hull ? hull->Type() : HullType::Any;
+}
+
+// A viewer without a visibility controller counts as visible.
+bool ArmadaViewerShown(ArmadaObjectViewerWidget* armada)
+{
+  if (!armada)
+    return false;
+  if (auto* controller = armada->visibilityController()) {
+    const auto state = controller->State();
+    return state == VisibilityState::Visible || state == VisibilityState::Show;
+  }
+  static bool reported = false;
+  if (!std::exchange(reported, true))
+    spdlog::warn("[Hotkeys] the armada viewer has no visibility controller; treating it as shown");
+  return true;
+}
+
+// The primary action joins a wave defense first: through the set-course widget's join button when it listens, else
+// through the primary button of a shown wave defense viewer. Both press the game's own button, so its checks run.
+bool JoinWaveDefense()
+{
+  if (auto* navigation = unity::Newest<NavigationInteractionUIViewController>();
+      navigation && navigation->TryPressJoinWaveDefense())
+    return true;
+  // A scene query rather than a tracked type, which would add constructor detours for this popup and its subclasses.
+  for (auto* viewer : il2cpp::Items(unity::FindObjectsOfType<WaveDefenseObjectViewerWidget>())) {
+    auto* parent = viewer && ControllerShown(viewer->visibilityController()) ? viewer->Parent() : nullptr;
+    if (parent && parent->IsShowing()) {
+      viewer->PressPrimaryButton();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Requests `type` on the fleet when it is in one of `states`. With `help_state`, a fleet in that state (or one the
+// action was just requested for) also asks its alliance for help.
+bool RequestFleetAction(FleetLocalViewController* panel, FleetPlayerData* fleet, ActionType type,
+                        std::span<const FleetState> states, FleetState help_state = FleetState::Unknown)
+{
+  bool requested = false;
+  if (std::ranges::contains(states, fleet->CurrentState())) {
+    NavigationSectionManager::HideInteraction();
+    requested = panel->RequestAction(fleet, type, 0, ActionBehaviour::Default);
+  }
+  if (help_state != FleetState::Unknown && (requested || fleet->CurrentState() == help_state))
+    requested = panel->RequestAction(fleet, type, 0, ActionBehaviour::AskHelp) || requested;
+  spdlog::trace("[Hotkeys] action {} on fleet {} in state {}: {}", type.flagValue, fleet->Id(),
+                std::to_underlying(fleet->CurrentState()), requested);
+  return requested;
+}
+
+// --- Repair speedups ---
+
+// A repair press keeps working on its fleet for a few seconds: once the repair runs, it asks for the game's speedup,
+// which finishes the repair for free within the free time and otherwise opens the speedup popup. There it presses the
+// one-click button, whose speedups stop at the free time, then asks once more to take the free repair. It never
+// spends latinum: the speedup asks for the popup rather than the instant price, and the popup's instant button is
+// never pressed.
+struct RepairSpeedups {
+  using Clock = std::chrono::steady_clock;
+
+  int64_t           fleet_id = 0;
+  Clock::time_point deadline{};
+  // The game answers through the server; wait this long after each step before the next.
+  Clock::time_point next_step{};
+  int32_t           speedups_requested = 0;
+  bool              tokens_used        = false;
+  bool              saw_repairing      = false;
+};
+
+std::optional<RepairSpeedups> repair_speedups;
+
+constexpr auto kRepairSpeedupsWindow = std::chrono::seconds(6);
+constexpr auto kRepairSpeedupsStep   = std::chrono::milliseconds(1500);
+
+void StartRepairSpeedups(FleetPlayerData* fleet)
+{
+  if (!Config::Get().control.repair_speedups)
+    return;
+  const auto now  = RepairSpeedups::Clock::now();
+  repair_speedups = RepairSpeedups{.fleet_id = fleet->Id(), .deadline = now + kRepairSpeedupsWindow};
+}
+
+void RepairSpeedupsFrame()
+{
+  if (!repair_speedups)
+    return;
+  auto&      chain = *repair_speedups;
+  const auto now   = RepairSpeedups::Clock::now();
+  if (!Config::Get().control.repair_speedups || now > chain.deadline) {
+    repair_speedups.reset();
+    return;
+  }
+  if (now < chain.next_step)
+    return;
+
+  // Another fleet selected ends it, so a speedup never lands on a ship the player has moved on from.
+  auto* panel = FleetBarViewController::NewestPanel();
+  auto* fleet = panel ? panel->fleet() : nullptr;
+  if (!fleet || fleet->Id() != chain.fleet_id) {
+    repair_speedups.reset();
+    return;
+  }
+  if (fleet->CurrentState() != FleetState::Repairing) {
+    // Before the repair starts there is nothing to speed up yet; after it ends there is nothing left to do.
+    if (chain.saw_repairing)
+      repair_speedups.reset();
+    return;
+  }
+  chain.saw_repairing = true;
+
+  if (SpeedupPopupShown()) {
+    // A second popup means the speedups did not reach the free time; it is the player's to decide.
+    if (chain.tokens_used || !PressOneClickSpeedup()) {
+      repair_speedups.reset();
+      return;
+    }
+    spdlog::info("[RepairSpeedups] spending speedups on the repair of fleet {}", chain.fleet_id);
+    chain.tokens_used = true;
+    chain.next_step   = now + kRepairSpeedupsStep;
+    chain.deadline    = now + kRepairSpeedupsWindow;
+    return;
+  }
+
+  // The first request takes the free repair or opens the popup; the second takes the free repair after the speedups.
+  if (chain.speedups_requested >= (chain.tokens_used ? 2 : 1)) {
+    repair_speedups.reset();
+    return;
+  }
+  // As the game's speedup button does: with RequestConfirmation the repair job opens the speedup popup, or finishes
+  // a repair within the free time. A bare Speedup asks to pay the instant price in latinum instead.
+  constexpr auto kSpeedup = static_cast<ActionBehaviour>(std::to_underlying(ActionBehaviour::Speedup)
+                                                         | std::to_underlying(ActionBehaviour::RequestConfirmation));
+  auto*          fleets    = FleetsManager::Instance();
+  const bool     requested = fleets && fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
+  spdlog::trace("[RepairSpeedups] speedup on fleet {}: {}", chain.fleet_id, requested);
+  if (!requested) {
+    repair_speedups.reset();
+    return;
+  }
+  ++chain.speedups_requested;
+  chain.next_step = now + kRepairSpeedupsStep;
+  chain.deadline  = now + kRepairSpeedupsWindow;
+}
+
+// Acts on a shown pre-scan card. Returns true when the press was used, including when it was deferred to the next
+// frame.
+bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, FleetPlayerData* fleet,
+                  ActionQueueManager* queue)
+{
+  auto* buttons = pre_scan->scanEngageButtonsWidget();
+
+  // A mining node's card sits on top of the pre-scan: scan it or start mining.
+  if (auto* mine = unity::Newest<MiningObjectViewerWidget>(); TargetShown(mine, pressed)) {
+    if (pressed.secondary && buttons) {
+      buttons->OnScanButtonClicked();
+      return true;
+    }
+    if (pressed.primary) {
+      mine->MineClicked();
+      return true;
+    }
+  }
+
+  if (auto* add_to_queue = pre_scan->addToQueueButtonWidget();
+      pressed.queue && queue->IsQueueUnlocked() && add_to_queue && buttons) {
+    const auto type = TargetHullType(buttons->Context());
+    if (type != HullType::ArmadaTarget && (type != HullType::Any || pressed.retry)) {
+      if (add_to_queue->isActiveAndEnabled()) {
+        if (auto* listener = add_to_queue->semaphoreButtonListener(); listener && !queue->IsQueueFull(fleet)) {
+          if (auto* button = listener->button()) {
+            button->Press();
+            TargetViewers::HideFirst();
+          }
+        }
+        return true;
+      }
+      if (type == HullType::Any) {
+        pending_replay = pressed;
+        return true;
+      }
+    }
+  }
+
+  if (pressed.secondary && buttons) {
+    buttons->OnScanButtonClicked();
+    return true;
+  }
+
+  if (pressed.primary && buttons && buttons->enabled()) {
+    const auto type = TargetHullType(buttons->Context());
+    // An armada target whose armada card is already open is joined from that card instead.
+    const bool joins_from_card =
+        type == HullType::ArmadaTarget && ArmadaViewerShown(unity::Newest<ArmadaObjectViewerWidget>());
+    if (!joins_from_card && (type != HullType::Any || pressed.retry)) {
+      if (type != HullType::ArmadaTarget) {
+        buttons->OnEngageButtonClicked();
+      } else if (auto* attack = pre_scan->armadaAttackButton(); attack && attack->isActiveAndEnabled()) {
+        if (auto* button = attack->UnityButton())
+          button->Press();
+      } else {
+        buttons->OnArmadaButtonClicked();
+      }
+      return true;
+    }
+    if (type == HullType::Any) {
+      pending_replay = pressed;
+      return true;
+    }
+  }
+  return false;
+}
+
+// Acts on whatever other viewer is open: a mining node, a system node, or an empty spot in space. Returns true
+// when the press was used.
+bool ActOnViewer(const FleetPress& pressed)
+{
+  if (auto* mine = unity::Newest<MiningObjectViewerWidget>(); TargetShown(mine, pressed)) {
+    if (auto* buttons = mine->scanEngageButtonsWidget(); pressed.secondary && buttons) {
+      if (!buttons->Context())
+        return false;
+      buttons->OnScanButtonClicked();
+      return true;
+    }
+    if (pressed.primary) {
+      mine->MineClicked();
+      return true;
+    }
+    return false;
+  }
+
+  if (auto* node = unity::Newest<StarNodeObjectViewerWidget>();
+      node && node->Context()
+      && (!pressed.primary || !Config::Get().control.primary_requires_visible_target || TargetShown(node, pressed))) {
+    if (pressed.secondary) {
+      node->OnViewButtonActivation();
+      return true;
+    }
+    if (pressed.primary) {
+      node->InitiateWarp();
+      return true;
+    }
+    return false;
+  }
+
+  auto* navigation = unity::Newest<NavigationInteractionUIViewController>();
+  if (!navigation || !pressed.primary)
+    return false;
+
+  auto* armada = unity::Newest<ArmadaObjectViewerWidget>();
+  if (!ArmadaViewerShown(armada)) {
+    if (Config::Get().control.primary_requires_visible_target && !navigation->IsSetCourseVisible())
+      return false;
+    navigation->OnSetCourseButtonClick();
+    return true;
+  }
+  if (auto* join = armada->joinContext(); join && join->Interactable()) {
+    armada->ValidateThenJoinArmada();
+    return true;
+  }
+  return false;
+}
+
+void ActOnSelectedFleet(const FleetPress& pressed)
+{
+  if (Shortcut::IsDown(Action::kActionPrimary) && JoinWaveDefense())
+    return;
+  auto* panel = FleetBarViewController::NewestPanel();
+  auto* fleet = panel ? panel->fleet() : nullptr;
+  if (!fleet)
+    return;
+  auto* queue = ActionQueueManager::Instance();
+  if (!queue)
+    return;
+
+  if (pressed.queue_clear) {
+    queue->ClearQueue(fleet);
+    return;
+  }
+  const auto state = fleet->CurrentState();
+  if (pressed.recall_cancel && (state == FleetState::WarpCharging || state == FleetState::Warping)) {
+    panel->CancelButtonClicked();
+    return;
+  }
+
+  for (auto* pre_scan : unity::Instances<PreScanTargetWidget>())
+    if (TargetShown(pre_scan, pressed) && ActOnPreScan(pre_scan, pressed, fleet, queue))
+      return;
+
+  if (ActOnViewer(pressed))
+    return;
+
+  static constexpr std::array kRecallable{FleetState::IdleInSpace, FleetState::Impulsing, FleetState::Mining,
+                                          FleetState::Capturing};
+  static constexpr std::array kRepairable{FleetState::Docked, FleetState::Destroyed};
+  if (pressed.recall && RequestFleetAction(panel, fleet, ActionType::Recall, kRecallable))
+    return;
+  if (pressed.repair) {
+    RequestFleetAction(panel, fleet, ActionType::Repair, kRepairable, FleetState::Repairing);
+    StartRepairSpeedups(fleet);
+  }
+}
+
+void ViewSelectedFleet(FleetPlayerData* fleet)
+{
+  NavigationSectionManager::HideInteraction();
+  if (auto* fleets = FleetsManager::Instance())
+    fleets->RequestViewFleet(fleet, true);
+}
+
+// --- Target cargo ---
+
+// Frames left in which to show the cargo of a pre-scanned target. The rewards widget can appear a few frames
+// after the pre-scan itself, so a request keeps trying for a while.
+int show_cargo_frames = 0;
+
+// The cargo panel of a pre-scan card that is showing, or null.
+VisibilityController* ShownTargetCargo(PreScanTargetWidget* pre_scan)
+{
+  auto* rewards = pre_scan->rewardsButtonWidget();
+  auto* cargo   = rewards ? rewards->rewardsController() : nullptr;
+  return cargo && ControllerShown(pre_scan->visibilityController()) ? cargo : nullptr;
+}
+
+// --- Occupied mining-node inspection ---
+
+occupied_node::Cycle occupied_cycle;
+using InspectionPhase = occupied_node::Cycle::Phase;
+occupied_node::AutoOpen occupied_auto_open;
+bool                    InspectOccupiedNode();
+
+std::optional<occupied_node::Address> InspectionAddress(NodeAddress* address)
+{
+  // Zero is a valid galaxy/instance. A missing property must not impersonate either.
+  if (!address || !NodeAddress::Class::HasProperty<"Galaxy", int64_t>()
+      || !NodeAddress::Class::HasProperty<"Instance", int32_t>())
+    return std::nullopt;
+  occupied_node::Address value{address->Galaxy(), address->System(), address->Instance()};
+  return value.system > 0 ? std::optional(value) : std::nullopt;
+}
+
+NavigationManager* InspectionNavigation()
+{
+  if (Hub::CurrentSection() != SectionID::Navigation_System)
+    return nullptr;
+  auto* section = NavigationSectionManager::Instance();
+  return section ? section->NavigationManager() : nullptr;
+}
+
+POI* ViewerPoi(ObjectViewerBaseWidget* viewer)
+{
+  auto* context = viewer->Context();
+  return context ? context->Poi() : nullptr;
+}
+
+FleetDeployedData* InspectionFleet(ScanEngageButtonsWidget* buttons)
+{
+  auto* context = buttons ? buttons->Context() : nullptr;
+  return context ? context->TargetFleetDeployedData() : nullptr;
+}
+
+struct InspectionSelection {
+  MiningObjectViewerWidget* mine = nullptr;
+  PreScanTargetWidget*      ship = nullptr;
+  int64_t                   poi = 0, fleet = 0;
+};
+
+InspectionSelection SelectedInspectionTarget()
+{
+  for (auto* mine : unity::Instances<MiningObjectViewerWidget>())
+    if (ControllerShown(mine->visibilityController())) {
+      auto* poi = ViewerPoi(mine);
+      return {mine, nullptr, poi ? poi->ID() : 0, 0};
+    }
+  for (auto* ship : unity::Instances<PreScanTargetWidget>())
+    if (ControllerShown(ship->visibilityController())) {
+      auto* poi   = ViewerPoi(ship);
+      auto* fleet = InspectionFleet(ship->scanEngageButtonsWidget());
+      return {nullptr, ship, poi ? poi->ID() : 0, fleet ? fleet->Id() : 0};
+    }
+  return {};
+}
+
+// --- Occupied node mining data on the occupant's card ---
+
+// The node's slot, as its mining card showed it when the inspection began. Identities only, never the pooled card.
+int64_t occupied_mining_node = 0, occupied_mining_slot = 0;
+// The resource name last localized, so a refresh does not localize it again.
+int64_t     occupied_resource_id = 0;
+std::string occupied_resource_name;
+// When the line is next rebuilt; the game updates the slot about once a second.
+occupied_node::Cycle::Clock::time_point occupied_mining_refresh{};
+
+// The rewards label this file set, so it is only cleared while it still reads that.
+struct MiningInfoLabel {
+  il2cpp::GcHandle handle;
+  std::string      text;
+
+  TextLocalizer* Get() const
+  { return handle.Get<TextLocalizer>(); }
+
+  void Clear()
+  {
+    auto*      label    = Get();
+    const auto previous = std::exchange(text, {});
+    handle.Reset();
+    if (unity::Alive(label) && label->textOverride() && il2cpp::ToUtf8(label->CurrentText()) == previous)
+      label->ClearTextOverride();
+  }
+
+  void Apply(TextLocalizer* label, const std::string& desired)
+  {
+    if (Get() != label) {
+      Clear();
+      // Don't take ownership from an existing text override.
+      if (label->textOverride())
+        return;
+      handle = il2cpp::GcHandle::Weak(label);
+    }
+    const auto current = il2cpp::ToUtf8(label->CurrentText());
+    if (!text.empty() && label->textOverride() && current != text) {
+      Clear();
+      return;
+    }
+    if (text == desired && label->textOverride() && current == desired)
+      return;
+    label->OverrideLocalizedText(il2cpp::NewString(desired));
+    text = desired;
+  }
+};
+// Never destroyed: freeing a GC handle in a static destructor can run after the runtime has shut down.
+auto& mining_info_label = *new MiningInfoLabel;
+
+void RememberOccupiedSlot(MiningSlotData* slot)
+{
+  auto* data              = slot ? slot->SlotData() : nullptr;
+  occupied_mining_slot    = slot ? slot->ID() : 0;
+  occupied_mining_node    = data ? data->ParentID() : 0;
+  occupied_mining_refresh = {};
+}
+
+// The occupied slot from the client's mining cache, found by the slot the card showed or by the occupying fleet.
+MiningSlotData* OccupiedMiningSlot()
+{
+  auto* manager = MiningManager::Existing();
+  if (!manager)
+    return nullptr;
+  for (const int64_t node_id : {occupied_mining_node, occupied_cycle.node}) {
+    auto* node  = node_id > 0 ? manager->GetCachedNodeData(node_id) : nullptr;
+    auto* slots = node ? node->MiningSlots() : nullptr;
+    if (!slots)
+      continue;
+    for (auto* slot : il2cpp::Items(slots)) {
+      if (!slot)
+        continue;
+      if (occupied_mining_slot > 0 && slot->ID() == occupied_mining_slot)
+        return slot;
+      auto* fleet = slot->DockedFleet();
+      if (fleet && fleet->Id() == occupied_cycle.occupant)
+        return slot;
+    }
+  }
+  return nullptr;
+}
+
+// The resource's name in the player's language, or its internal name when no translation is found.
+std::string MiningResourceName(ResourceData* resource)
+{
+  auto*         spec = resource->Spec();
+  auto*         refs = spec ? spec->idRefs() : nullptr;
+  const int64_t ids[]{refs ? refs->locaId() : 0, resource->ID()};
+  for (const int64_t id : ids) {
+    if (id <= 0)
+      continue;
+    const auto identifier = "resource_name_" + std::to_string(id);
+    for (const char* category : {"materials", "resources", "resource"}) {
+      auto* context = il2cpp::New<LocaleTextContext>(il2cpp::NewString(identifier), il2cpp::NewString(category));
+      auto  name    = context ? il2cpp::ToUtf8(Localizer::Localise(context)) : std::string();
+      // An unknown identifier localizes to itself.
+      if (!name.empty() && name != identifier)
+        return name;
+    }
+  }
+  auto* name = spec ? spec->name() : nullptr;
+  return name ? il2cpp::ToUtf8(name) : std::string();
+}
+
+// Writes the node's mining data into the rewards area of the occupant's card, or restores it when `ship` is null.
+void ShowOccupiedMining(PreScanTargetWidget* ship)
+{
+  if (!ship) {
+    mining_info_label.Clear();
+    return;
+  }
+  const auto now = occupied_node::Cycle::Clock::now();
+  if (now < occupied_mining_refresh)
+    return;
+  occupied_mining_refresh = now + std::chrono::seconds(1);
+
+  auto* rewards  = ship->rewardsButtonWidget();
+  auto* slot     = rewards ? OccupiedMiningSlot() : nullptr;
+  auto* resource = slot ? slot->SlotResourceData() : nullptr;
+  // The cargo line when the card shows one, otherwise the rewards title.
+  auto* label = rewards ? rewards->cargoInfoLabel() : nullptr;
+  if (!label || !unity::ActiveAndEnabled(label))
+    label = rewards ? rewards->rewardTitleLabel() : nullptr;
+  if (!resource || !label) {
+    mining_info_label.Clear();
+    return;
+  }
+  if (const auto id = resource->ID(); id != occupied_resource_id || occupied_resource_name.empty()) {
+    occupied_resource_id   = id;
+    occupied_resource_name = MiningResourceName(resource);
+  }
+  auto* data = slot->SlotData();
+  mining_info_label.Apply(label, occupied_node::MiningLine(occupied_resource_name, resource->Amount(),
+                                                           data ? data->PerHourRate() : 0, slot->TimeToDepletion()));
+}
+
+void ClearOccupiedInspection()
+{
+  occupied_cycle.Clear();
+  show_cargo_frames = 0;
+  mining_info_label.Clear();
+  occupied_mining_node = occupied_mining_slot = 0;
+  occupied_mining_refresh                     = {};
+}
+
+void OccupiedInspectionFrame()
+{
+  auto*      navigation = InspectionNavigation();
+  auto*      view       = navigation ? navigation->ViewData() : nullptr;
+  const auto address    = InspectionAddress(view ? view->ViewingAddress() : nullptr);
+  const auto selected   = SelectedInspectionTarget();
+  if (!occupied_cycle.Active()) {
+    const auto& ui         = Config::Get().ui;
+    auto*       fleet      = selected.mine ? InspectionFleet(selected.mine->scanEngageButtonsWidget()) : nullptr;
+    auto*       visibility = selected.mine ? selected.mine->visibilityController() : nullptr;
+    auto*       parent     = selected.mine ? selected.mine->Parent() : nullptr;
+    const bool  eligible   = address && selected.mine && visibility && visibility->state() == VisibilityState::Visible
+                             && parent && parent->IsShowing() && fleet && fleet->Id() > 0
+                             && selected.mine->occupiedState() == OccupiedState::OtherPlayerOccupied
+                             && fleet->FleetType() == DeployedFleetType::Player;
+    if (occupied_auto_open.Observe(eligible ? *address : occupied_node::Address{}, eligible ? selected.poi : 0,
+                                   eligible ? fleet->Id() : 0, ui.show_cargo_default && ui.show_player_cargo,
+                                   occupied_node::Cycle::Clock::now())) {
+      static int32_t trace_remaining = 12;
+      if (trace_remaining > 0) {
+        --trace_remaining;
+        spdlog::info("[OccupiedNodeInspection] delayed fallback: node={} fleet={}", selected.poi, fleet->Id());
+      }
+      InspectOccupiedNode();
+    }
+    return;
+  }
+  if (selected.ship)
+    occupied_auto_open = {};
+  if (!address || !occupied_cycle.Matches(*address, selected.poi, occupied_node::Cycle::Clock::now())
+      || (selected.ship && selected.fleet > 0 && selected.fleet != occupied_cycle.occupant)) {
+    if (occupied_cycle.Pending())
+      spdlog::debug("[OccupiedNodeInspection] selection changed or viewer timed out");
+    ClearOccupiedInspection();
+    return;
+  }
+  // The occupant's card carries the node's mining data until the cycle returns to the node's own card.
+  const bool on_occupant =
+      selected.ship && selected.poi == occupied_cycle.occupant && selected.fleet == occupied_cycle.occupant
+      && occupied_cycle.phase != InspectionPhase::kAwaitMining && occupied_cycle.phase != InspectionPhase::kMining;
+  ShowOccupiedMining(on_occupant ? selected.ship : nullptr);
+  if (occupied_cycle.phase == InspectionPhase::kAwaitMining && selected.mine && selected.poi == occupied_cycle.node) {
+    occupied_cycle.phase = InspectionPhase::kMining;
+    return;
+  }
+  if (occupied_cycle.phase == InspectionPhase::kAwaitLoot && selected.ship && selected.poi == occupied_cycle.occupant
+      && selected.fleet == occupied_cycle.occupant) {
+    auto* rewards = selected.ship->rewardsButtonWidget();
+    auto* context = rewards ? rewards->Context() : nullptr;
+    auto* target  = context ? context->TargetFleetDeployedData() : nullptr;
+    if (!target || target->Id() != occupied_cycle.occupant)
+      return;
+    if (auto* cargo = ShownTargetCargo(selected.ship)) {
+      if (!cargo->IsShown())
+        cargo->Show(true);
+      if (cargo->IsShown())
+        occupied_cycle.phase = InspectionPhase::kLoot;
+    }
+  }
+}
+
+bool InspectOccupiedNode()
+{
+  if (occupied_cycle.Pending())
+    return true;
+  auto* navigation = InspectionNavigation();
+  if (!navigation)
+    return false;
+  auto*      view    = navigation->ViewData();
+  const auto address = InspectionAddress(view ? view->ViewingAddress() : nullptr);
+  if (!address)
+    return false;
+  const auto selected = SelectedInspectionTarget();
+  if (selected.mine) {
+    if (selected.mine->occupiedState() != OccupiedState::OtherPlayerOccupied)
+      return false;
+    auto*      fleet  = InspectionFleet(selected.mine->scanEngageButtonsWidget());
+    auto*      poi    = ViewerPoi(selected.mine);
+    const auto origin = InspectionAddress(poi ? poi->Address() : nullptr);
+    if (!fleet || fleet->FleetType() != DeployedFleetType::Player || origin != address
+        || !occupied_cycle.Begin(*address, selected.poi, fleet->Id(), occupied_node::Cycle::Clock::now()))
+      return true;
+    show_cargo_frames = 0;
+    RememberOccupiedSlot(selected.mine->nodeSlot());
+    if (!navigation->CanSelectPoi(occupied_cycle.occupant)) {
+      ClearOccupiedInspection();
+      return true;
+    }
+    navigation->HideInteraction();
+    if (!navigation->SelectPoi(occupied_cycle.occupant)) {
+      spdlog::debug("[OccupiedNodeInspection] occupant selection failed");
+      ClearOccupiedInspection();
+    }
+    return true;
+  }
+  if (!occupied_cycle.Active())
+    return false;
+  if (!selected.ship || selected.poi != occupied_cycle.occupant || selected.fleet != occupied_cycle.occupant) {
+    ClearOccupiedInspection();
+    return false;
+  }
+  auto* cargo = ShownTargetCargo(selected.ship);
+  if (!cargo) {
+    ClearOccupiedInspection();
+    return true;
+  }
+  show_cargo_frames = 0;
+  // Use the visible state so clicking the rewards button and the shortcut stay in sync.
+  if (cargo->IsShown()) {
+    cargo->Hide();
+    occupied_cycle.phase = InspectionPhase::kStrength;
+  } else if (occupied_cycle.phase == InspectionPhase::kStrength) {
+    // Back to the node's own mining card, so its resource data can be read; the next press reopens cargo.
+    if (!navigation->CanSelectPoi(occupied_cycle.node)) {
+      occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+      return true;
+    }
+    occupied_cycle.Wait(InspectionPhase::kAwaitMining, occupied_node::Cycle::Clock::now());
+    navigation->HideInteraction();
+    if (!navigation->SelectPoi(occupied_cycle.node)) {
+      spdlog::debug("[OccupiedNodeInspection] mining node selection failed");
+      ClearOccupiedInspection();
+    }
+  } else {
+    occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+  }
+  return true;
+}
+
+void ToggleTargetCargo()
+{
+  for (auto* pre_scan : unity::Instances<PreScanTargetWidget>()) {
+    if (auto* cargo = ShownTargetCargo(pre_scan)) {
+      if (cargo->IsShown())
+        cargo->Hide();
+      else
+        show_cargo_frames = 5;
+    }
+  }
+}
+
+void ShowPendingTargetCargo()
+{
+  for (auto* pre_scan : unity::Instances<PreScanTargetWidget>())
+    if (auto* cargo = ShownTargetCargo(pre_scan); cargo && !cargo->IsShown())
+      cargo->Show(true);
+  --show_cargo_frames;
+}
+
+// Whether the target's cargo opens by itself, per the show_*_cargo settings for its kind.
+bool ShowsCargoByDefault(RewardsButtonWidget* widget)
+{
+  const auto& config = Config::Get();
+  auto*       target = widget && config.ui.show_cargo_default ? widget->Context() : nullptr;
+  if (!target)
+    return false;
+
+  auto* deployed = target->TargetFleetDeployedData();
+  if (!deployed)
+    return config.ui.show_station_cargo;
+  switch (deployed->FleetType()) {
+    case DeployedFleetType::Player:
+      return config.ui.show_player_cargo;
+    case DeployedFleetType::Marauder: {
+      auto* hull = deployed->Hull();
+      return hull && hull->Type() == HullType::ArmadaTarget ? config.ui.show_armada_cargo
+                                                            : config.ui.show_hostile_cargo;
+    }
+    default:
+      return false;
+  }
+}
+
+void ShowCargoByDefault(RewardsButtonWidget* widget)
+{
+  if (occupied_cycle.Active())
+    return;
+  if (auto* cargo = widget ? widget->rewardsController() : nullptr; cargo && ShowsCargoByDefault(widget)) {
+    cargo->Show(true);
+    show_cargo_frames = 1;
+  }
+}
+
+void RewardsButtonWidget_OnDidBindContext_Hook(auto original, RewardsButtonWidget* _this)
+{
+  original(_this);
+  ShowCargoByDefault(_this);
+}
+
+void PreScanTargetWidget_ShowWithFleet_Hook(auto original, PreScanTargetWidget* _this, void* fleet)
+{
+  original(_this, fleet);
+  ShowCargoByDefault(_this->rewardsButtonWidget());
+}
+
+// --- Queue switch ---
+
+// queue_enabled switches the game's action queue off by telling it the queue is locked.
+bool ActionQueueManager_IsQueueUnlocked_Hook(auto original, ActionQueueManager* _this)
+{ return Config::Get().control.queue_enabled && original(_this); }
+
+// --- Ability buttons ---
+
+// The game can leave an ability's button disabled after its cooldown ends; this enables it again once the ability is
+// usable. Four checks a second are plenty for a button.
+void AbilityButtonsFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  if (!throttle.Due())
+    return;
+  auto* controller = FleetBarViewController::NewestPanel();
+  auto* fleet      = controller ? controller->fleet() : nullptr;
+  if (!fleet || (std::to_underlying(fleet->CurrentState()) & std::to_underlying(FleetState::CanActivateAbility)) == 0)
+    return;
+  auto* manager = ActivatedAbilityManager::Existing();
+  auto* panel   = controller->shipActionPanelLocalViewController();
+  if (!manager || !panel || !CanvasController::Shows(panel) || panel->HasShipAnActiveAbilityWithActiveEffect())
+    return;
+  // The panel's ability ids and buttons are parallel arrays.
+  auto* ids     = panel->abilityIDs();
+  auto* buttons = panel->buttons();
+  for (const auto [ability_id, button] : std::views::zip(il2cpp::Items(ids), il2cpp::Items(buttons))) {
+    auto* context = button ? button->Context() : nullptr;
+    if (!context || !button->isActiveAndEnabled() || context->Interactable())
+      continue;
+    auto* timer = panel->GetRemainingCooldown(ability_id);
+    // TimeSpan is an eight-byte value in 100 ns ticks. Repair at -1 second or below.
+    if (timer && timer->RemainingTime().ticks <= -10'000'000 && manager->CanUseAbility(fleet, ability_id))
+      context->SetInteractable(true);
+  }
+}
+
+bool InstallQueueSwitch()
+{
+  il2cpp::HookSet hooks("QueueSwitch");
+  IL2CPP_STAGE(hooks, ActionQueueManager::Class::Method("IsQueueUnlocked"), ActionQueueManager_IsQueueUnlocked_Hook);
+  return hooks.Commit();
+}
+} // namespace
+
+bool TargetViewerShown()
+{ return TargetViewers::AnyShown(); }
+
+void ResetFleetShortcuts()
+{
+  ClearOccupiedInspection();
+  occupied_auto_open = {};
+  pending_replay.reset();
+  repair_speedups.reset();
+  fleet_last_press = {};
+  fleet_last_index = -1;
+}
+
+bool SelectShipShortcuts()
+{
+  using Clock = std::chrono::steady_clock;
+  // The number keys select a ship in the fleet bar; pressing the same one again within select_timer flies the
+  // camera to it. With disable_preview_locate, the second press only selects while a target card is open.
+  constexpr std::array kShips{Action::kSelectShip1, Action::kSelectShip2, Action::kSelectShip3, Action::kSelectShip4,
+                              Action::kSelectShip5, Action::kSelectShip6, Action::kSelectShip7, Action::kSelectShip8};
+
+  const auto ship = std::ranges::find_if(kShips, [](Action action) { return Shortcut::IsDown(action); });
+  // TODO(tashcan): Shift+ship used to request a tow by the Discovery. Its bindings had drifted, so it never ran on
+  // recent clients, and it was disabled until someone verifies it in game. Shift+ship does nothing meanwhile.
+  if (ship == kShips.end() || unity::Key::IsInputFocused())
+    return false;
+  const auto index = static_cast<int32_t>(ship - kShips.begin());
+
+  if (SelectManagedDock(index)) {
+    fleet_last_index = -1;
+    return true;
+  }
+
+  auto* fleet_bar = unity::Newest<FleetBarViewController>();
+  if (!fleet_bar)
+    return false;
+
+  const auto now        = Clock::now();
+  const bool can_locate = !Config::Get().ui.disable_preview_locate || !TargetViewerShown();
+  if (can_locate && index == fleet_last_index && fleet_bar->IsIndexSelected(index)
+      && now - fleet_last_press < std::chrono::milliseconds(Config::Get().control.select_timer)) {
+    auto* fleet = fleet_bar->SelectedFleet();
+    if (!fleet)
+      return true;
+    ViewSelectedFleet(fleet);
+  } else {
+    fleet_bar->RequestSelect(index);
+  }
+  fleet_last_index = index;
+  fleet_last_press = now;
+  return true;
+}
+
+bool FleetShortcuts()
+{
+  if (Shortcut::IsDown(Action::kSelectCurrent)) {
+    auto* panel = FleetBarViewController::NewestPanel();
+    if (auto* fleet = panel ? panel->fleet() : nullptr) {
+      ViewSelectedFleet(fleet);
+      return true;
+    }
+  }
+  if (Shortcut::IsDown(Action::kToggleQueue)) {
+    auto& queue_enabled = Config::Get().control.queue_enabled;
+    queue_enabled       = !queue_enabled;
+    return true;
+  }
+  return false;
+}
+
+bool FleetActionShortcuts()
+{
+  // A replay lives for exactly the next frame, whatever that frame does.
+  const auto replayed = std::exchange(pending_replay, std::nullopt);
+  if (unity::Key::IsInputFocused())
+    return false;
+
+  if (unity::Key::Pressed(unity::KeyCode::Escape) && TargetViewers::HideFirst())
+    return true;
+
+  // Escape or the primary action dismisses the golden rewards screen. Down, not Pressed: a held Escape would go
+  // back a section every frame while the screen closes.
+  if (Shortcut::IsDown(Action::kActionPrimary) || unity::Key::Down(unity::KeyCode::Escape)) {
+    if (auto* rewards = unity::Newest<AnimatedRewardsScreenViewController>(); rewards && rewards->IsActive()) {
+      rewards->GoBackToLastSection();
+      return true;
+    }
+  }
+
+  FleetPress pressed{
+      .primary     = Shortcut::IsDown(Action::kActionPrimary),
+      .secondary   = Shortcut::IsDown(Action::kActionSecondary),
+      .queue       = Shortcut::IsDown(Action::kActionQueue),
+      .queue_clear = Shortcut::IsDown(Action::kActionQueueClear),
+      // With disable_preview_recall, recall only works while no target card is open.
+      .recall =
+          Shortcut::IsDown(Action::kActionRecall) && (!Config::Get().ui.disable_preview_recall || !TargetViewerShown()),
+      .recall_cancel = Shortcut::IsDown(Action::kActionRecallCancel),
+      .repair        = Shortcut::IsDown(Action::kActionRepair),
+  };
+  if (replayed && !pressed.Any()) {
+    pressed       = *replayed;
+    pressed.retry = true;
+  }
+  if (pressed.Any() && Hub::IsInSystemOrGalaxyOrStarbase() && !Hub::IsInChat())
+    ActOnSelectedFleet(pressed);
+
+  if (Shortcut::IsDown(Action::kActionView) && !InspectOccupiedNode())
+    ToggleTargetCargo();
+  if (show_cargo_frames > 0)
+    ShowPendingTargetCargo();
+  return false;
+}
+
+void InstallFleetActions()
+{
+  il2cpp::HookSet hooks("FleetActions");
+  IL2CPP_STAGE(hooks, RewardsButtonWidget::Class::Method("OnDidBindContext"),
+               RewardsButtonWidget_OnDidBindContext_Hook);
+  IL2CPP_STAGE(hooks, PreScanTargetWidget::Class::Method("ShowWithFleet"), PreScanTargetWidget_ShowWithFleet_Hook);
+  hooks.Commit();
+}
+
+const Feature kQueueSwitch{"QueueSwitch", &Config::Patches::testpatches, InstallQueueSwitch};
+// Frame work only, installed with the hotkeys it was introduced with.
+const Feature kAbilityButtons{"AbilityButtons", &Config::Patches::hotkeyhooks, nullptr, AbilityButtonsFrame};
+
+const Feature kRepairSpeedups{"RepairSpeedups", &Config::Patches::hotkeyhooks, nullptr, RepairSpeedupsFrame};
+
+const Feature kOccupiedNodeInspection{"OccupiedNodeInspection", &Config::Patches::hotkeyhooks, nullptr,
+                                      OccupiedInspectionFrame};
