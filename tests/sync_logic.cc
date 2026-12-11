@@ -1602,6 +1602,212 @@ void AllianceLeague()
   league(AllianceBytes(55, 4, 45));
   Check(!Drain(target).contains("alliance_league"), "an own profile without an alliance sends nothing");
 }
+game::TerritoriesStaticDataResponse TerritoryStatic(const std::vector<int64_t>& ids)
+{
+  game::TerritoriesStaticDataResponse response;
+  for (const auto id : ids) {
+    auto& territory = (*response.mutable_territories())[id];
+    territory.set_territoryid(id);
+    territory.add_nodeids(id * 10);
+    territory.add_nodeids(id * 10 + 1);
+    territory.set_tier(static_cast<int32_t>(id % 3) + 1);
+    territory.add_neighbors(999);
+    auto* period = territory.add_takeoverperiods();
+    period->set_weekday(3);
+    period->set_starthour(18);
+    period->set_duration(120);
+    period->set_region(5);
+    (*period->mutable_joincosts())[1] = 77;
+  }
+  return response;
+}
+game::AllianceTerritorySlotsResponse
+TerritorySlots(int64_t alliance, const std::map<int64_t, game::AllianceAssignedTerritorySlot::TerritorySlotState>& held)
+{
+  game::AllianceTerritorySlotsResponse response;
+  auto*                                slots = response.mutable_allianceterritoryslots();
+  slots->set_allianceid(alliance);
+  slots->set_slotsize(static_cast<int64_t>(held.size()));
+  int64_t slot = 0;
+  for (const auto& [id, state] : held) {
+    auto& assigned = (*slots->mutable_assignedslots())[slot++];
+    assigned.set_territoryid(id);
+    assigned.set_state(state);
+  }
+  return response;
+}
+game::TerritoryTakeover TerritoryWindow(int64_t id, int64_t start, int64_t end)
+{
+  game::TerritoryTakeover takeover;
+  takeover.set_territoryid(id);
+  takeover.mutable_starttime()->set_seconds(start);
+  takeover.mutable_endtime()->set_seconds(end);
+  (*takeover.mutable_scores())[55] = 9001;
+  (*takeover.mutable_scores())[66] = 4242;
+  return takeover;
+}
+void OwnProfile(int64_t alliance)
+{
+  game::UserProfilesResponse profiles;
+  auto*                      own = profiles.add_userprofiles();
+  own->set_userid("me");
+  own->set_allianceid(alliance);
+  ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
+}
+void Territories()
+{
+  using Slot         = game::AllianceAssignedTerritorySlot;
+  auto       target  = Target();
+  const auto statics = [] { Process(EntityGroup::Kind::TerritoryStaticData, TerritoryStatic({7, 8, 9})); };
+  const auto slots   = [](int64_t alliance, const std::map<int64_t, Slot::TerritorySlotState>& held) {
+    Process(EntityGroup::Kind::TerritoryAllianceSlots, TerritorySlots(alliance, held));
+  };
+  const auto territories = [](const std::map<std::string, json>& sent) {
+    return sent.contains("territory") ? sent.at("territory") : json::array();
+  };
+
+  // The responses arrive before the own alliance is known: nothing is sent until it is.
+  statics();
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}});
+  Check(!Drain(target).contains("territory"), "nothing is sent before the own alliance is known");
+  OwnProfile(55);
+  const auto first = territories(Drain(target));
+  Check(first.size() == 2, "the own alliance's territories are sent once it is known");
+  std::map<int64_t, json> by_id;
+  for (const auto& record : first)
+    by_id[record.at("territory_id").get<int64_t>()] = record;
+  Check(by_id.at(7)
+            == json::parse(R"({"type":"territory","territory_id":7,"state":"owned","node_ids":[70,71],"tier":2,)"
+                           R"("takeover_periods":[{"weekday":3,"start_hour_utc":18,"duration_min":120,"type":0}],)"
+                           R"("last_takeover":null})"),
+        "a territory is its id, state, systems, tier and periods");
+  Check(by_id.at(8).at("state") == "takeover" && by_id.at(8).at("tier") == 3, "a takeover slot has its own state");
+  const auto text = first.dump();
+  Check(text.find("999") == std::string::npos && text.find("77") == std::string::npos
+            && text.find("region") == std::string::npos,
+        "neighbours, join costs and regions are not sent");
+
+  // Takeover windows: one territory's screen, then the map. Scores and other territories are never sent.
+  Process(EntityGroup::Kind::TerritoryTakeover, [] {
+    game::TerritoryTakeoverResponse response;
+    *response.mutable_territorytakeover() = TerritoryWindow(7, 1700000000, 1700007200);
+    return response;
+  }());
+  const auto window = territories(Drain(target));
+  Check(window.size() == 1 && window[0].at("territory_id") == 7
+            && window[0].at("last_takeover") == json::parse(R"({"start":1700000000,"end":1700007200})"),
+        "a wrapped takeover response sets the last window of an own territory");
+  Check(window.dump().find("score") == std::string::npos && window.dump().find("9001") == std::string::npos
+            && window.dump().find("4242") == std::string::npos,
+        "no score is sent");
+  Process(EntityGroup::Kind::TerritoryTakeover, [] {
+    game::TerritoryTakeoverResponse response;
+    *response.mutable_territorytakeover() = TerritoryWindow(7, 1700000000, 1700007200);
+    return response;
+  }());
+  Check(!Drain(target).contains("territory"), "the same window again sends nothing");
+  game::AllTerritoryTakeoversResponse all;
+  (*all.mutable_territorytakeovers())[7] = TerritoryWindow(7, 1700600000, 1700607200);
+  (*all.mutable_territorytakeovers())[8] = TerritoryWindow(8, 1700500000, 1700507200);
+  (*all.mutable_territorytakeovers())[9] = TerritoryWindow(9, 1700400000, 1700407200);
+  (*all.mutable_territorytakeovers())[3] = game::TerritoryTakeover{}; // no window
+  Process(EntityGroup::Kind::TerritoryAllTakeovers, all);
+  const auto map = territories(Drain(target));
+  Check(map.size() == 2, "the map's windows reach only the own alliance's territories");
+  Check(map.dump().find("\"territory_id\":9") == std::string::npos, "another alliance's territory is not sent");
+  Process(EntityGroup::Kind::TerritoryAllTakeovers, all);
+  Check(!Drain(target).contains("territory"), "the same map again sends nothing");
+  statics();
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}});
+  OwnProfile(55);
+  Check(!Drain(target).contains("territory"), "unchanged data sends nothing");
+
+  // Another alliance's slots are not used, and do not change what is held.
+  slots(66, {{9, Slot::TERRITORYSLOTSTATE_OWNED}});
+  Check(!Drain(target).contains("territory"), "another alliance's slots send nothing");
+  // They leave the own set alone, so a new own window is still sent.
+  Process(EntityGroup::Kind::TerritoryTakeover, [] {
+    game::TerritoryTakeoverResponse response;
+    *response.mutable_territorytakeover() = TerritoryWindow(7, 1700700000, 1700707200);
+    return response;
+  }());
+  const auto after_other = territories(Drain(target));
+  Check(after_other.size() == 1 && after_other[0].at("territory_id") == 7
+            && after_other[0].at("last_takeover").at("start") == 1700700000,
+        "a new window is sent after another alliance's slots");
+
+  // A territory the alliance no longer holds is reported as lost, and a new one is sent.
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {9, Slot::TERRITORYSLOTSTATE_OWNED}});
+  const auto changed = territories(Drain(target));
+  Check(changed.size() == 2, "a lost and a gained territory are both reported");
+  bool lost = false, gained = false;
+  for (const auto& record : changed) {
+    lost |= record == json::parse(R"({"type":"lost_territory","territory_id":8})");
+    gained |= record.at("type") == "territory" && record.at("territory_id") == 9
+              && record.at("last_takeover") == json::parse(R"({"start":1700400000,"end":1700407200})");
+  }
+  Check(lost && gained, "the lost territory is named and the new one carries its known window");
+
+  // A response that is not the wrapped message, or that does not parse, sends nothing.
+  Process(EntityGroup::Kind::TerritoryTakeover, TerritoryWindow(7, 1700900000, 1700907200));
+  ProcessorFor(EntityGroup::Kind::TerritoryAllianceSlots)({store.Generation(), "\xff\xff garbage"});
+  ProcessorFor(EntityGroup::Kind::TerritoryStaticData)({store.Generation(), "\xff\xff garbage"});
+  Check(!Drain(target).contains("territory"), "a bare or unparseable response sends nothing");
+
+  // A target without the option receives nothing.
+  auto off        = SyncTargetConfig{Options()};
+  off.territories = false;
+  Delivery other;
+  other.Configure(off);
+  Check(!Drain(other).contains("territory"), "a target without territories receives none");
+
+  // A new session forgets the alliance: its responses alone send nothing. An own profile without an alliance
+  // matches no alliance.
+  store.Reset();
+  statics();
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}});
+  Check(!Drain(target).contains("territory"), "the own alliance of an earlier session is forgotten");
+  OwnProfile(0);
+  Check(!Drain(target).contains("territory"), "an own profile without an alliance sends nothing");
+  OwnProfile(55);
+  Check(territories(Drain(target)).size() == 1, "the own alliance makes the same responses count");
+
+  // The static data may arrive last, and a later partial one does not make held territories unknown.
+  store.Reset();
+  slots(55, {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}});
+  OwnProfile(55);
+  Check(!Drain(target).contains("territory"), "nothing is sent before the static data");
+  statics();
+  Check(territories(Drain(target)).size() == 2, "the static data completes the territories");
+  Process(EntityGroup::Kind::TerritoryStaticData, TerritoryStatic({7}));
+  Check(!Drain(target).contains("territory"), "a partial static resend reports nothing lost");
+
+  // A static entry without its own territory id is keyed by the map key; an unknown slot state goes out as a number.
+  game::TerritoriesStaticDataResponse keyed;
+  (*keyed.mutable_territories())[12].add_nodeids(120);
+  Process(EntityGroup::Kind::TerritoryStaticData, keyed);
+  slots(
+      55,
+      {{7, Slot::TERRITORYSLOTSTATE_OWNED}, {8, Slot::TERRITORYSLOTSTATE_TAKEOVER}, {12, Slot::TerritorySlotState(5)}});
+  const auto keyed_sent = territories(Drain(target));
+  Check(keyed_sent.size() == 1 && keyed_sent[0].at("territory_id") == 12 && keyed_sent[0].at("state") == 5
+            && keyed_sent[0].at("node_ids") == json::parse("[120]"),
+        "a keyed static entry and an unknown state are sent");
+
+  // Joining another alliance ends the old set; leaving one does too. A profile that lists none first does not.
+  OwnProfile(77);
+  const auto left = territories(Drain(target));
+  Check(left.size() == 3 && std::ranges::all_of(left, [](const json& r) { return r.at("type") == "lost_territory"; }),
+        "an alliance change reports the old territories as lost");
+  slots(77, {{9, Slot::TERRITORYSLOTSTATE_OWNED}});
+  const auto joined = territories(Drain(target));
+  Check(joined.size() == 1 && joined[0].at("type") == "territory" && joined[0].at("territory_id") == 9,
+        "the new alliance's territories are sent");
+  OwnProfile(0);
+  const auto gone = territories(Drain(target));
+  Check(gone.size() == 1 && gone[0] == json::parse(R"({"type":"lost_territory","territory_id":9})"),
+        "leaving the alliance reports its territories as lost");
+}
 void ProtobufJournals()
 {
   const auto body      = BattleReportBody(SyntheticJournal());
@@ -1751,6 +1957,7 @@ int main()
   run("store orders", StoreOrders);
   run("store order lists", StoreOrderLists);
   run("alliance league", AllianceLeague);
+  run("territories", Territories);
   if (!failures)
     std::cout << "Sync wire and delivery tests passed\n";
   return failures ? 1 : 0;

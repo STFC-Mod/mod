@@ -1059,6 +1059,10 @@ store_orders = false
 # Do you want to sync owned forbidden tech data?
 tech = false
 
+# Sync the territories your own alliance holds or is taking over: the systems they cover, tier, weekly takeover windows
+# and the last takeover window. Nothing about other alliances. Requires mod 1.1.11 or newer.
+territories = false
+
 # Do you want to sync trait data?
 traits = false
 
