@@ -227,6 +227,8 @@ struct BelowDeckSeat {
   Officer* officer      = nullptr;
   bool     locked       = false;
   int32_t  unlock_level = 0;
+
+  bool operator==(const BelowDeckSeat&) const = default;
 };
 
 // Every below decks seat the hull has, by seat, empty and locked ones included, from the whole crew by seat. An
@@ -715,17 +717,31 @@ struct FleetBelowDeckRow {
   il2cpp::GcHandle              holder;
   std::vector<il2cpp::GcHandle> tiles;
   std::vector<Moved>            moved;
+  // The fleet and seats the row shows, held weakly, so a refresh that changes neither keeps it.
+  il2cpp::GcHandle              fleet;
+  std::vector<BelowDeckSeat>    seats;
+  // Laid out for them, with or without a row: a hull with no below decks seats has none.
+  bool                          placed        = false;
   int32_t                       settle_frames = 0;
   int32_t                       start_frames  = 0;
 
   FleetOfficersWidget* Widget() const
   { return widget.Get<FleetOfficersWidget>(); }
+  // Shows `seats` of `fleet_data`, or is about to.
+  bool Shows(FleetPlayerData* fleet_data, const std::vector<BelowDeckSeat>& now) const
+  {
+    const bool made = placed || settle_frames > 0 || start_frames > 0;
+    return made && fleet_data && fleet.Get<FleetPlayerData>() == fleet_data && seats == now;
+  }
   // The row only; what was moved stays, so a new crew does not make the screen jump.
   void ClearOfficers()
   {
     unity::Destroy(holder.Get<unity::GameObject>());
     holder.Reset();
     tiles.clear();
+    fleet.Reset();
+    seats.clear();
+    placed        = false;
     settle_frames = start_frames = 0;
   }
   // Puts back what was moved.
@@ -1007,8 +1023,10 @@ void FleetBelowDecksFrame(bool enabled)
         static bool warned = false;
         if (!std::exchange(warned, true))
           spdlog::warn("[LowerDecks] below decks officers not shown on the ship screen: {}", failure);
-      } else if (!row.tiles.empty()) {
-        row.start_frames = kBelowDeckStartFrames;
+      } else {
+        row.placed = true;
+        if (!row.tiles.empty())
+          row.start_frames = kBelowDeckStartFrames;
       }
     }
     if (row.start_frames > 0 && --row.start_frames == 0)
@@ -1024,10 +1042,18 @@ void FleetOfficersWidget_SetWidgetData_Hook(auto original, FleetOfficersWidget* 
     fleet_below_deck_rows.push_back({.widget = il2cpp::GcHandle::Weak(_this)});
     row = std::prev(fleet_below_deck_rows.end());
   }
-  // A new fleet or crew: the row is made again once the tiles have been laid out.
-  row->ClearOfficers();
-  if (Config::Get().ui.lower_decks)
-    row->settle_frames = kBelowDeckSettleFrames;
+  // The screen binds the widget again for any change to the ship: each second of a repair's countdown, and every
+  // frame for some repairs. The row stays unless the ship or its seats changed, since it takes frames to make again.
+  auto*      fleet = _this->Context();
+  const auto seats = FleetBelowDeckSeats(_this);
+  if (!Config::Get().ui.lower_decks || !row->Shows(fleet, seats)) {
+    row->ClearOfficers();
+    if (Config::Get().ui.lower_decks) {
+      row->fleet         = il2cpp::GcHandle::Weak(fleet);
+      row->seats         = seats;
+      row->settle_frames = kBelowDeckSettleFrames;
+    }
+  }
 }
 
 void LowerDecksFrame()
