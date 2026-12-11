@@ -94,6 +94,9 @@ bool ChatChannelShortcuts();
 extern const Feature kForbiddenTechConfirm;
 extern const Feature kRevealConfirm;
 
+// cosmetics.cc
+extern const Feature kNewCosmeticsFirst;
+
 // dock.cc
 extern const Feature kPinnedShips;
 extern const Feature kPinnedShipClick;

@@ -672,6 +672,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"cargoformathooks", &Patches::cargoformathooks},
       {"chatpatches", &Patches::chatpatches},
       {"chattitledisplayhooks", &Patches::chattitledisplayhooks},
+      {"cosmeticsorthooks", &Patches::cosmeticsorthooks},
       {"dailyfactionbulkclaimhooks", &Patches::dailyfactionbulkclaimhooks},
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
       {"exocompsearchhooks", &Patches::exocompsearchhooks},
@@ -858,6 +859,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "ship_can_build", u.ship_can_build);
   r.Read("ui", "tech_search", u.tech_search);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
+  r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);
   r.Read("ui", "lower_decks", u.lower_decks);
   r.Read("ui", "arrow_keys_to_select_ship", u.arrow_keys_to_select_ship);
