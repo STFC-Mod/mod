@@ -933,7 +933,8 @@ forbidden_tech_ship_name = true
 # Format abbreviated cargo values using Cargo Significant Decimals
 format_cargo_values = true
 
-# Show below-decks officers on scans, battle reports and the ship screen, plus Forbidden Tech and Chaos Tech for both sides in battle reports.
+# Show player ships' below-decks officers on scans, battle reports and the ship screen, where clicking them opens Assign Officers,
+# plus Forbidden Tech and Chaos Tech for both sides in battle reports.
 lower_decks = true
 
 # List new avatars, frames and player titles first on the avatar selection screen.
