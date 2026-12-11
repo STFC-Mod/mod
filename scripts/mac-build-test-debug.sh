@@ -57,10 +57,12 @@ fi
 LOADER="$APP/Contents/stfc-community-mod-loader"
 
 build() {
-  if [[ "$(zig version)" != 0.16.0 ]]; then
-    echo "Zig 0.16.0 is required" >&2
-    exit 1
-  fi
+  local zver
+  zver="$(zig version)"
+  case "$zver" in
+    0.16.*|0.17.*) ;;
+    *) echo "Zig 0.16 or 0.17 is required (found $zver)" >&2; exit 1 ;;
+  esac
   if [[ "$ARCH" == universal ]]; then
     scripts/package-mac-app.sh "$MODE"
     return

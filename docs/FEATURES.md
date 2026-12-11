@@ -68,6 +68,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - Open alliance side chat once per login, once the station and chat have finished loading, and set side chat's
   starting width. Both are off by default.
 - Hide **Exchange All** in the artifact-shards popup while retaining single exchanges.
+- List avatars, frames, and player titles marked new first on the avatar selection screen. This is off by default.
 - Restore the native **Research** actions on Alliance Games Store items, and refresh the store's currencies and
   visible offers after it reloads them.
 

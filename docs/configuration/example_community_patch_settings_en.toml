@@ -325,6 +325,9 @@ chatpatches = true
 # Enable chat player-title visibility hooks.
 chattitledisplayhooks = true
 
+# Enable listing new avatars, frames and player titles first.
+cosmeticsorthooks = true
+
 # Enable per-faction bulk claiming for Daily Goals
 dailyfactionbulkclaimhooks = true
 doubleclickassignshiphooks = true
@@ -932,6 +935,9 @@ format_cargo_values = true
 
 # Show below-decks officers on scans, battle reports and the ship screen, plus Forbidden Tech and Chaos Tech for both sides in battle reports.
 lower_decks = true
+
+# List new avatars, frames and player titles first on the avatar selection screen.
+new_cosmetics_first = false
 
 # Restore the Below Deck Ability officer sort option
 officer_sort = true
