@@ -11,6 +11,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace
 {
@@ -22,28 +23,33 @@ bool CosmeticIsNew(NewFlagsManager* flags, UserCosmeticContext* item)
   return item && flags->IsKnown(NewFlagType::InventoryItemCosmetics, item->NewFlagID(), is_new) && is_new;
 }
 
-// Moves the new items of `list` to its front, keeping the order within both groups. Each item is shifted through the
-// list itself, so every item stays referenced by the list while it moves. True when an item moved.
+// Moves the new items of `list` to its front, keeping the order within both groups. The items are read from a managed
+// copy, which keeps each one referenced while the list is rewritten. True when an item moved.
 bool MoveNewCosmeticsFirst(il2cpp::List<UserCosmeticContext*>* list, NewFlagsManager* flags)
 {
-  if (!list)
+  const int32_t count = list ? list->Count() : 0;
+  auto*         items = count > 0 ? list->GetRange(0, count) : nullptr;
+  if (!items)
     return false;
-  const int32_t count = list->Count();
-  int32_t       front = 0;
-  bool          moved = false;
-  for (int32_t i = 0; i < count; ++i) {
-    auto* item = (*list)[i];
-    if (!CosmeticIsNew(flags, item))
-      continue;
-    for (int32_t j = i; j > front; --j)
-      list->Set(j, (*list)[j - 1]);
-    if (i != front) {
-      list->Set(front, item);
-      moved = true;
+  std::vector<UserCosmeticContext*> fresh;
+  std::vector<UserCosmeticContext*> rest;
+  bool                              moved = false;
+  for (auto* item : il2cpp::Items(items)) {
+    if (CosmeticIsNew(flags, item)) {
+      moved = moved || !rest.empty();
+      fresh.push_back(item);
+    } else {
+      rest.push_back(item);
     }
-    ++front;
   }
-  return moved;
+  if (!moved)
+    return false;
+  int32_t index = 0;
+  for (auto* item : fresh)
+    list->Set(index++, item);
+  for (auto* item : rest)
+    list->Set(index++, item);
+  return true;
 }
 
 // --- Hooks ---
@@ -56,7 +62,7 @@ void PlayerAvatarsSelectionContext_Populate_Hook(auto original, PlayerAvatarsSel
   original(_this, avatars, frames, player_titles, default_frame, default_player_title, user_profile);
   if (!Config::Get().ui.new_cosmetics_first)
     return;
-  auto* flags = NewFlagsManager::Instance();
+  auto* flags = NewFlagsManager::Existing();
   if (!flags)
     return;
   bool moved = false;

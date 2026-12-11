@@ -72,7 +72,7 @@ struct PlayerAvatarsSelectionContext : il2cpp::Object {
 
   // One list per tab (avatars, frames, player titles), in the order the tab shows them.
   il2cpp::Array<il2cpp::List<UserCosmeticContext*>*>* Selection()
-  { return reinterpret_cast<il2cpp::Array<il2cpp::List<UserCosmeticContext*>*>*>(Get<"Selection", il2cpp::Object*>()); }
+  { return Get<"Selection", il2cpp::Array<il2cpp::List<UserCosmeticContext*>*>*>(); }
   // Finds each tab's equipped item again, by its position in the lists.
   void UpdateIndices()
   { Call<"UpdateIndices">(); }
