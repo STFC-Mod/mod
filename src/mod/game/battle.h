@@ -43,6 +43,9 @@ struct BattleResultData : il2cpp::Object {
 
   SpecService* specService()
   { return Field<"_specService", SpecService*>(); }
+  // The BattleType property; named Type so it does not hide the enum.
+  ::BattleType Type()
+  { return Get<"BattleType", ::BattleType>(); }
   // A List<IBattleLogEntry>: boxed BattleAction structs, as BattleAction reads them.
   il2cpp::List<il2cpp::Object*>* BattleLogEntries()
   { return Get<"BattleLogEntries", il2cpp::List<il2cpp::Object*>*>(); }

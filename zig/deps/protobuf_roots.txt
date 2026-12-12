@@ -2,6 +2,8 @@
 Digit.PrimePlatform.Content.Bundles
 Digit.PrimePlatform.Content.Order
 Digit.PrimePlatform.Content.Orders
+Digit.PrimePlatform.Models.EventNotificationResponse
+Digit.PrimePlatform.Models.Events
 Digit.PrimeServer.Models.ActiveMissionsResponse
 Digit.PrimeServer.Models.AllTerritoryTakeoversResponse
 Digit.PrimeServer.Models.AllianceGamePropertiesResponse

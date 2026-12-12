@@ -5,15 +5,19 @@
 #include "sync/sync.h"
 
 #include <Digit.PrimePlatform.Content.pb.h>
+#include <Digit.PrimePlatform.Models.pb.h>
 #include <Digit.PrimeServer.Models.pb.h>
 #include <stfc.sync.pb.h>
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 struct CountedLogValue {
   int* formats;
@@ -1808,6 +1812,542 @@ void Territories()
   Check(gone.size() == 1 && gone[0] == json::parse(R"({"type":"lost_territory","territory_id":9})"),
         "leaving the alliance reports its territories as lost");
 }
+namespace models                      = Digit::PrimePlatform::Models;
+constexpr const char* kMilestoneEvent = "1584fa0000000000000000000000000000000001";
+constexpr const char* kRankedEvent    = "9a68b50000000000000000000000000000000002";
+// An event with the own row, the other players' rows and a group name, none of which may leave the mod but the own
+// score, position and rank.
+models::EventModel* AddEvent(models::Events& events, const char* cid, models::PlacementType placement)
+{
+  auto* event = events.add_tournaments();
+  event->set_configid(cid);
+  event->set_source("generic::player");
+  event->set_eventtype("tournament");
+  event->set_category(models::EVENTCATEGORIES_STANDARD);
+  event->set_placementtype(placement);
+  event->set_groupname("group-name");
+  event->set_categorygroupid("None");
+  auto* schedule = event->mutable_schedule();
+  schedule->set_term("None");
+  schedule->set_roundnumber(3);
+  schedule->mutable_announce()->set_seconds(900);
+  schedule->mutable_start()->set_seconds(1000);
+  schedule->mutable_display()->set_seconds(2000);
+  schedule->mutable_delay()->set_seconds(3000);
+  schedule->mutable_end()->set_seconds(4000);
+  event->mutable_metadata()->set_priority(5);
+  event->mutable_metadata()->set_visualassetfilename("None");
+  event->mutable_metadata()->add_groupinstances()->add_values(77);
+  auto* segment = event->add_segments();
+  segment->set_type(models::SEGMENTTYPE_RANGEMULTI);
+  for (const auto& [from, to, chest] : {std::tuple{240, 240, "chest_1"}, std::tuple{600, 600, "chest_2"}}) {
+    auto* reward = segment->add_rewards();
+    reward->add_position(from);
+    reward->add_position(to);
+    reward->set_amount(1);
+    reward->set_type(chest);
+  }
+  auto* own = event->mutable_ranking();
+  own->set_id("own-account-id");
+  own->set_instanceid(41);
+  own->set_scoredouble(545);
+  own->set_score(545);
+  own->set_position(12);
+  own->set_rank(2);
+  auto* other = event->add_ranks();
+  other->set_id("other-player-id");
+  other->set_scoredouble(99999);
+  auto* entry = event->mutable_entrydata();
+  entry->set_isregistered(true);
+  entry->set_lastclaimedrewardindex(-1);
+  return event;
+}
+void ListEvents(const models::Events& events)
+{ ProcessEvents({store.Generation(), events.SerializeAsString()}); }
+// A score notification for one event: no score when `score` is negative.
+void Notify(const char* cid, int64_t modified, double score, int32_t claimed, bool can_claim = false,
+            int32_t position = 12)
+{
+  models::EventNotificationResponse response;
+  auto*                             notification = response.add_tournamentnotifications();
+  notification->set_configid(cid);
+  notification->mutable_modified()->set_seconds(modified);
+  auto* rank = notification->mutable_playerrank();
+  rank->set_id("own-account-id");
+  rank->set_instanceid(41);
+  rank->set_position(position);
+  if (score >= 0)
+    rank->set_scoredouble(score);
+  auto* entry = notification->mutable_entrydata();
+  entry->set_isregistered(true);
+  entry->set_canclaim(can_claim);
+  entry->set_lastclaimedrewardindex(claimed);
+  ProcessEventNotifications({store.Generation(), response.SerializeAsString()});
+}
+json Only(const std::map<std::string, json>& uploads, const char* type)
+{
+  const auto found = uploads.find(type);
+  return found == uploads.end() ? json::array() : found->second;
+}
+void EventShapes()
+{
+  auto           target = Target();
+  models::Events events;
+  AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  auto* ranked = AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  ranked->set_source("generic::alliance");
+  ranked->set_categorygroupid(kMilestoneEvent);
+  ranked->set_category(models::EVENTCATEGORIES_BATTLEPASSSEASON);
+  ranked->mutable_schedule()->set_term("weekly");
+  ranked->mutable_schedule()->mutable_nextstart()->set_seconds(5000);
+  ranked->mutable_metadata()->set_priority(-2);
+  ranked->mutable_metadata()->set_visualassetfilename("event_banner.png");
+  auto* range = ranked->mutable_segments(0)->mutable_rewards(1);
+  range->set_position(0, 2);
+  range->set_position(1, 10);
+  ranked->mutable_segments(0)->mutable_rewards(0)->set_position(1, 1);
+  ranked->mutable_segments(0)->mutable_rewards(0)->set_position(0, 1);
+  ranked->mutable_ranking()->set_scoredouble(1.5e16 + 0.5);
+  ListEvents(events);
+  const auto uploads = Drain(target);
+  Check(Only(uploads, "event")
+            == json::parse(std::string(R"([{"type":"event","cid":")") + kMilestoneEvent
+                           + R"(","parent":"","source":"player",
+              "category":0,"placement":1,"term":"none","round":3,"announce":900,"start":1000,"display":2000,"delay":3000,
+              "end":4000,"next_start":0,"priority":5,"asset":"","milestones":[{"at":240,"reward":"chest_1","amount":1},
+              {"at":600,"reward":"chest_2","amount":1}]},{"type":"event","cid":")"
+                           + kRankedEvent + R"(","parent":")" + kMilestoneEvent
+                           + R"(","source":"alliance","category":5,"placement":0,"term":"weekly",
+              "round":3,"announce":900,"start":1000,"display":2000,"delay":3000,"end":4000,"next_start":5000,
+              "priority":-2,"asset":"event_banner.png","ranks":[{"from":1,"to":1,"reward":"chest_1","amount":1},
+              {"from":2,"to":10,"reward":"chest_2","amount":1}]}])"),
+        "event wire fixture: milestones, ranks, negative priority");
+  const auto progress = Only(uploads, "event_progress");
+  Check(progress.size() == 2
+            && progress[0]
+                   == json::parse(std::string(R"({"type":"event_progress","cid":")") + kMilestoneEvent
+                                  + R"(","start":1000,"score":545,"registered":true,"can_claim":false,"claimed":-1})"),
+        "milestone progress has no position or rank");
+  Check(progress[1].at("position") == 12 && progress[1].at("rank") == 2 && progress[1].at("score").is_number_float()
+            && progress[1].at("score").get<double>() == 1.5e16,
+        "ranked progress has the own position and rank, and a large score stays a number");
+  for (const auto& [type, records] : uploads) {
+    const auto text = records.dump();
+    Check(text.find("own-account-id") == std::string::npos && text.find("other-player-id") == std::string::npos
+              && text.find("99999") == std::string::npos && text.find("group-name") == std::string::npos
+              && text.find("41") == std::string::npos && text.find("77") == std::string::npos,
+          "no id, other player's row, group or instance is sent");
+  }
+
+  // A milestone event without rewards, or without a segment, has an empty list.
+  models::Events empty;
+  AddEvent(empty, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE)->mutable_segments(0)->clear_rewards();
+  ListEvents(empty);
+  Check(Only(Drain(target), "event")[0].at("milestones") == json::array(), "an empty milestone list is kept");
+  empty.mutable_tournaments(0)->clear_segments();
+  empty.mutable_tournaments(0)->mutable_metadata()->set_priority(6);
+  ListEvents(empty);
+  Check(Only(Drain(target), "event")[0].at("milestones") == json::array(), "an event without a segment has none");
+
+  // A source outside the known three is not sent, and nor is its progress.
+  models::Events unknown;
+  AddEvent(unknown, "0000000000000000000000000000000000000003", models::PLACEMENTTYPE_MILESTONE)
+      ->set_source("generic::someone");
+  ListEvents(unknown);
+  Check(Drain(target).empty(), "an unknown source is not sent");
+}
+void EventDedupe()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          milestone = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  auto*          ranked    = AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  ListEvents(events);
+  Drain(target);
+  ListEvents(events);
+  Check(Drain(target).empty(), "an identical events group sends nothing");
+
+  // Other players move the own position in a milestone event: nothing changes.
+  milestone->mutable_ranking()->set_position(13);
+  milestone->mutable_ranking()->set_relativeposition(4);
+  ListEvents(events);
+  Check(Drain(target).empty(), "position drift in a milestone event sends nothing");
+
+  // A score or a ranked position changes progress only.
+  milestone->mutable_ranking()->set_scoredouble(600);
+  ranked->mutable_ranking()->set_position(11);
+  now += std::chrono::seconds(60);
+  ListEvents(events);
+  const auto ranking = Drain(target);
+  Check(!ranking.contains("event") && Only(ranking, "event_progress").size() == 2,
+        "a ranking change sends progress, not the event");
+
+  // The same progress from the next events group is unchanged.
+  now += std::chrono::seconds(60);
+  Notify(kMilestoneEvent, 1500, 700, -1);
+  const auto notified = Only(Drain(target), "event_progress");
+  Check(notified.size() == 1 && notified[0].at("score") == 700, "a notification sends its score");
+  milestone->mutable_ranking()->set_scoredouble(700);
+  now += std::chrono::seconds(60);
+  ListEvents(events);
+  Check(Drain(target).empty(), "the events group repeating the notified progress sends nothing");
+  Notify(kMilestoneEvent, 1600, 700, -1);
+  Check(Drain(target).empty(), "a later notification with the same progress sends nothing");
+
+  // A schedule change is a new event record.
+  milestone->mutable_schedule()->mutable_display()->set_seconds(2100);
+  ListEvents(events);
+  Check(Only(Drain(target), "event").size() == 1, "a changed schedule sends the event again");
+}
+void EventProgressRules()
+{
+  auto target = Target();
+  Notify(kMilestoneEvent, 1100, 10, -1);
+  Check(Drain(target).empty(), "progress for an event never listed is dropped");
+
+  models::Events events;
+  auto*          event = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  event->mutable_entrydata()->set_lastclaimedrewardindex(1);
+  ListEvents(events);
+  Drain(target);
+  now += std::chrono::seconds(60);
+  // A stale claimed index from a notification does not undo a claim of the same round.
+  Notify(kMilestoneEvent, 1200, 650, -1, true);
+  auto progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("claimed") == 1 && progress[0].at("can_claim") == true
+            && progress[0].at("score") == 650,
+        "claimed is the highest index seen in the round");
+  // A notification without a score keeps the last one.
+  now += std::chrono::seconds(60);
+  Notify(kMilestoneEvent, 1300, -1, 2);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("score") == 650 && progress[0].at("claimed") == 2,
+        "a notification without a score keeps the last score");
+  // A fractional score stays fractional.
+  now += std::chrono::seconds(60);
+  Notify(kMilestoneEvent, 1400, 650.25, 2);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("score") == 650.25, "a fractional score is sent as it is");
+
+  // A new round starts over.
+  now += std::chrono::seconds(60);
+  event->mutable_schedule()->mutable_start()->set_seconds(5000);
+  event->mutable_schedule()->mutable_display()->set_seconds(6000);
+  event->mutable_schedule()->set_roundnumber(4);
+  event->mutable_ranking()->set_scoredouble(0);
+  event->mutable_ranking()->set_score(0);
+  event->mutable_entrydata()->set_lastclaimedrewardindex(-1);
+  ListEvents(events);
+  const auto round = Drain(target);
+  progress         = Only(round, "event_progress");
+  Check(Only(round, "event").size() == 1 && progress.size() == 1 && progress[0].at("start") == 5000
+            && progress[0].at("claimed") == -1 && progress[0].at("score") == 0,
+        "a new round resets claimed and score");
+  now += std::chrono::seconds(60);
+  Notify(kMilestoneEvent, 5100, -1, -1);
+  Check(Drain(target).empty(), "a notification without a score in a new round does not bring back the old score");
+
+  // A notification names no round: one after the listed round's scoring window (a reset not yet listed), or one from
+  // an earlier round, is dropped.
+  now += std::chrono::seconds(60);
+  Notify(kMilestoneEvent, 6100, 10, -1);
+  Check(Drain(target).empty(), "a notification after the listed round's display time is dropped");
+  Notify(kMilestoneEvent, 1500, 900, 5, true);
+  Check(Drain(target).empty(), "a late notification from an earlier round is dropped");
+
+  // Within a round the score only grows.
+  Notify(kMilestoneEvent, 5200, 300, -1);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("score") == 300 && !progress[0].contains("modified"),
+        "a notification in the listed round is sent");
+  now += std::chrono::seconds(60);
+  event->clear_ranking();
+  ListEvents(events);
+  Check(Drain(target).empty(), "a group without a ranking keeps the score");
+  event->mutable_ranking()->set_scoredouble(100);
+  ListEvents(events);
+  Check(Drain(target).empty(), "a group with a lower score keeps the higher one");
+  event->mutable_ranking()->set_scoredouble(400);
+  ListEvents(events);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("score") == 400, "a higher score from a group is sent");
+
+  // A target without events receives nothing.
+  auto off   = SyncTargetConfig{Options()};
+  off.events = false;
+  Delivery other;
+  other.Configure(off);
+  ListEvents(events);
+  Notify(kMilestoneEvent, 5300, 500, -1);
+  Check(Drain(other).empty(), "a target without events receives neither stream");
+}
+// Without a ranking in the events list, a ranked event keeps its last position and rank within the round, as the
+// score is kept.
+void EventRankedCarry()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          ranked = AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  ListEvents(events);
+  auto progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("position") == 12 && progress[0].at("rank") == 2, "ranked progress");
+  now += std::chrono::seconds(60);
+  ranked->clear_ranking();
+  ListEvents(events);
+  Check(Drain(target).empty(), "a list without a ranking keeps the last score, position and rank");
+  ranked->mutable_schedule()->mutable_start()->set_seconds(5000);
+  ranked->mutable_schedule()->mutable_display()->set_seconds(6000);
+  ListEvents(events);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("position") == 0 && progress[0].at("rank") == 0,
+        "a new round does not carry them");
+}
+// An own score only grows within a round, but a group's score is the game's own total: it can drop when the player
+// changes alliance.
+void EventGroupScore()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          alliance = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  alliance->set_source("generic::alliance");
+  alliance->mutable_ranking()->set_scoredouble(500);
+  ListEvents(events);
+  Drain(target);
+  now += std::chrono::seconds(60);
+  alliance->mutable_ranking()->set_scoredouble(200);
+  ListEvents(events);
+  auto progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("score") == 200, "a lower group score is taken as it is");
+  now += std::chrono::seconds(60);
+  alliance->clear_ranking();
+  ListEvents(events);
+  Check(Drain(target).empty(), "a group list without a ranking keeps the last score");
+}
+// An event with a folder (bucket) on the Events screen; the id and art id are set to show they never leave the mod.
+models::EventModel* AddFolderEvent(models::Events& events, const char* cid, const std::string& trans_id,
+                                   int64_t sort_order = 0)
+{
+  auto* event  = AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  auto* bucket = event->mutable_metadata()->mutable_bucket();
+  bucket->set_id(7777);
+  bucket->set_transid(trans_id);
+  bucket->set_artid("folder-art");
+  bucket->set_sortorder(sort_order);
+  event->mutable_metadata()->add_scoringinfo()->set_id(1);
+  return event;
+}
+void EventFolders()
+{
+  auto           target = Target();
+  const char*    plain  = "5eed0000000000000000000000000000000000a1";
+  const char*    zero   = "5eed0000000000000000000000000000000000a2";
+  const char*    sorted = "5eed0000000000000000000000000000000000a3";
+  const char*    badid  = "5eed0000000000000000000000000000000000a4";
+  const char*    empty  = "5eed0000000000000000000000000000000000a5";
+  const char*    longid = "5eed0000000000000000000000000000000000a6";
+  models::Events events;
+  AddEvent(events, plain, models::PLACEMENTTYPE_MILESTONE);
+  AddFolderEvent(events, zero, "fold_zero_bucket", 0);
+  AddFolderEvent(events, sorted, "m9.fold:two-bucket", 12);
+  AddFolderEvent(events, badid, "has space");
+  AddFolderEvent(events, empty, "");
+  AddFolderEvent(events, longid, std::string(65, 'a'));
+  ListEvents(events);
+  std::map<std::string, json> records;
+  for (const auto& record : Only(Drain(target), "event"))
+    records[record.at("cid")] = record;
+  Check(records.size() == 6, "every event is sent");
+  Check(!records.at(plain).contains("bucket") && !records.at(plain).contains("bucket_sort"),
+        "an event without a bucket has no folder fields");
+  Check(records.at(zero).at("bucket") == "fold_zero_bucket" && records.at(zero).at("bucket_sort") == 0
+            && records.at(zero).at("bucket_sort").is_number_integer(),
+        "bucket_sort is sent when it is 0");
+  Check(records.at(sorted).at("bucket") == "m9.fold:two-bucket" && records.at(sorted).at("bucket_sort") == 12,
+        "bucket and sort order");
+  for (const auto* cid : {badid, empty, longid})
+    Check(!records.at(cid).contains("bucket") && !records.at(cid).contains("bucket_sort"),
+          "an invalid translation id drops both folder fields");
+  for (const auto& [cid, record] : records)
+    Check(record.dump().find("7777") == std::string::npos && record.dump().find("folder-art") == std::string::npos,
+          "the bucket id and art id are never sent");
+}
+void EventUnlockCost()
+{
+  auto target = Target();
+  // The same event, sent with a cost and without: the cost adds one key and nothing else changes.
+  const auto sent = [&](const std::function<void(content::Resource*)>& set_cost) {
+    store.Reset();
+    models::Events events;
+    auto*          event = AddFolderEvent(events, "5eed0000000000000000000000000000000000e1", "unlock_bucket", 3);
+    if (set_cost)
+      set_cost(event->mutable_metadata()->mutable_rewardunlockcost());
+    ListEvents(events);
+    return Only(Drain(target), "event")[0];
+  };
+  const auto none = sent(nullptr);
+  Check(!none.contains("unlock_cost"), "an event without a cost has no unlock_cost");
+  const auto narrow = sent([](content::Resource* cost) {
+    cost->set_id("2640856342");
+    cost->set_amount(500);
+  });
+  Check(narrow.at("unlock_cost") == json::parse(R"({"rid":"2640856342","amount":500})"), "the cost");
+  auto without = narrow;
+  without.erase("unlock_cost");
+  Check(without.dump() == none.dump(), "everything else is as without a cost");
+  const auto wide = sent([](content::Resource* cost) {
+    cost->set_id("1");
+    cost->set_amountulong(9000000000ULL);
+  });
+  Check(wide.at("unlock_cost") == json::parse(R"({"rid":"1","amount":9000000000})"), "amount from amountUlong");
+  const auto both = sent([](content::Resource* cost) {
+    cost->set_id("7");
+    cost->set_amount(5);
+    cost->set_amountulong(99);
+  });
+  Check(both.at("unlock_cost").at("amount") == 5, "amount wins when it is set");
+  Check(!sent([](content::Resource* cost) { cost->set_id("7"); }).contains("unlock_cost"), "no amount: left out");
+  Check(!sent([](content::Resource* cost) { cost->set_amount(5); }).contains("unlock_cost"), "no id: left out");
+  Check(!sent([](content::Resource* cost) {
+           cost->set_id("12a");
+           cost->set_amount(5);
+         }).contains("unlock_cost"),
+        "a non-digit id: left out");
+  Check(!sent([](content::Resource* cost) {
+           cost->set_id(std::string(21, '1'));
+           cost->set_amount(5);
+         }).contains("unlock_cost"),
+        "an id of 21 digits: left out");
+  Check(sent([](content::Resource* cost) {
+          cost->set_id(std::string(20, '1'));
+          cost->set_amount(5);
+        }).contains("unlock_cost"),
+        "an id of 20 digits is sent");
+  const auto exact = sent([](content::Resource* cost) {
+    cost->set_id("7");
+    cost->set_amountulong((uint64_t{1} << 53) - 1);
+  });
+  Check(exact.at("unlock_cost").at("amount") == (uint64_t{1} << 53) - 1, "the largest exact amount is sent");
+  Check(!sent([](content::Resource* cost) {
+           cost->set_id("7");
+           cost->set_amountulong(uint64_t{1} << 53);
+         }).contains("unlock_cost"),
+        "an amount a JSON reader cannot hold exactly: left out");
+}
+// A notification counts within the scoring window: start to display, or to end when the event has no display time,
+// or without an upper bound when it has neither.
+void EventNotificationWindow()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          no_display = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  no_display->mutable_schedule()->clear_display();
+  auto* open_ended = AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  open_ended->mutable_schedule()->clear_display();
+  open_ended->mutable_schedule()->clear_end();
+  ListEvents(events);
+  Drain(target);
+  const auto score = [&](const char* cid, int64_t time, double value) {
+    now += std::chrono::seconds(60);
+    Notify(cid, time, value, -1);
+    const auto sent = Only(Drain(target), "event_progress");
+    return sent.size() == 1 ? sent[0].at("score").get<double>() : -1.0;
+  };
+  Check(score(kMilestoneEvent, 3500, 700) == 700, "without a display time, a notification up to the end counts");
+  Check(score(kMilestoneEvent, 4500, 800) == -1.0, "without a display time, a notification after the end is dropped");
+  Check(score(kMilestoneEvent, 900, 800) == -1.0, "a notification before the start is dropped");
+  Check(score(kRankedEvent, 9000000, 700) == 700, "without display and end times there is no upper bound");
+}
+// The record holds only the game's own state: the same progress gives the same record in a new session, whatever
+// times the notifications carry.
+void EventProgressSessions()
+{
+  models::Events events;
+  AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  const auto session = [&](int64_t time) {
+    store.Reset();
+    now         = {};
+    auto target = Target();
+    ListEvents(events);
+    Notify(kMilestoneEvent, time, 700, 1, true);
+    Notify(kRankedEvent, time + 5, 800, -1);
+    return Only(Drain(target), "event_progress");
+  };
+  const auto first  = session(1500);
+  const auto second = session(1700);
+  Check(first.size() == 2 && first == second, "event progress is identical in a new session");
+  Check(!first[0].contains("modified") && !first[1].contains("modified"), "progress has no time of its own");
+}
+void EventEngagement()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          idle = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  idle->clear_ranking();
+  idle->mutable_entrydata()->set_isregistered(false);
+  auto* claimed = AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_MILESTONE);
+  claimed->clear_ranking();
+  claimed->mutable_entrydata()->set_isregistered(false);
+  claimed->mutable_entrydata()->set_lastclaimedrewardindex(0);
+  ListEvents(events);
+  auto uploads  = Drain(target);
+  auto progress = Only(uploads, "event_progress");
+  Check(Only(uploads, "event").size() == 2 && progress.size() == 1 && progress[0].at("cid") == kRankedEvent
+            && progress[0].at("claimed") == 0 && progress[0].at("score") == 0,
+        "progress only for an event with a ranking, registration or claim");
+  now += std::chrono::seconds(60);
+  idle->mutable_entrydata()->set_isregistered(true);
+  ListEvents(events);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("cid") == kMilestoneEvent && progress[0].at("registered") == true,
+        "registering sends progress");
+  // A new round resets a record already sent, even without a ranking or registration.
+  now += std::chrono::seconds(60);
+  idle->mutable_entrydata()->set_isregistered(false);
+  idle->mutable_schedule()->mutable_start()->set_seconds(5000);
+  idle->mutable_schedule()->mutable_display()->set_seconds(6000);
+  ListEvents(events);
+  progress = Only(Drain(target), "event_progress");
+  Check(progress.size() == 1 && progress[0].at("start") == 5000 && progress[0].at("registered") == false
+            && progress[0].at("claimed") == -1,
+        "a new round resets an earlier record");
+}
+void EventThrottle()
+{
+  auto           target = Target();
+  models::Events events;
+  auto*          milestone = AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  ListEvents(events);
+  // Progress waits for the event record it belongs to.
+  auto first = Take(target);
+  Check(first.stream == Stream::kEvents, "the event record goes first");
+  target.Complete(std::move(first), false, store.Generation(), now);
+  Check(!target.Next(store, now), "progress waits while the event record is retried");
+  now += std::chrono::seconds(1);
+  Check(Send(target)[0].at("type") == "event", "the event record is retried");
+  const auto sent = now;
+  Check(Send(target)[0].at("type") == "event_progress", "then progress follows");
+
+  // Within a minute, changes wait and coalesce; event records do not wait.
+  Notify(kMilestoneEvent, 1100, 600, -1);
+  Notify(kMilestoneEvent, 1110, 700, 0);
+  Check(!target.Next(store, now), "progress waits a minute after the last upload");
+  milestone->mutable_ranking()->set_scoredouble(700);
+  milestone->mutable_entrydata()->set_lastclaimedrewardindex(0);
+  AddEvent(events, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  ListEvents(events);
+  now         = sent + std::chrono::seconds(30);
+  auto listed = Take(target);
+  Check(listed.stream == Stream::kEvents && listed.Records().size() == 1, "a new event is not held back");
+  target.Complete(std::move(listed), true, store.Generation(), now);
+  now = sent + std::chrono::seconds(59);
+  Check(!target.Next(store, now), "still within the minute");
+  now                 = sent + std::chrono::seconds(60);
+  const auto progress = Send(target);
+  Check(progress.size() == 2 && progress[0].at("score") == 700 && progress[0].at("claimed") == 0,
+        "after the minute, the latest progress of each event is sent once");
+  Check(!target.Next(store, now), "nothing more to send");
+}
 void ProtobufJournals()
 {
   const auto body      = BattleReportBody(SyntheticJournal());
@@ -1958,6 +2498,17 @@ int main()
   run("store order lists", StoreOrderLists);
   run("alliance league", AllianceLeague);
   run("territories", Territories);
+  run("event shapes", EventShapes);
+  run("event dedupe", EventDedupe);
+  run("event progress", EventProgressRules);
+  run("event ranked carry", EventRankedCarry);
+  run("event group score", EventGroupScore);
+  run("event folders", EventFolders);
+  run("event unlock cost", EventUnlockCost);
+  run("event throttle", EventThrottle);
+  run("event engagement", EventEngagement);
+  run("event notification window", EventNotificationWindow);
+  run("event progress sessions", EventProgressSessions);
   if (!failures)
     std::cout << "Sync wire and delivery tests passed\n";
   return failures ? 1 : 0;

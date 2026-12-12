@@ -133,6 +133,9 @@ extern const Feature kFleetLabels;
 void FleetLabelsFollowDepth(NavigationZoom* zoom, NodeDepth depth);
 void FleetLabelsAfterZoom(NavigationZoom* zoom);
 
+// opc_indicators.cc
+extern const Feature kOpcIndicators;
+
 // forbidden_tech_ship_name.cc
 extern const Feature kForbiddenTechShipName;
 

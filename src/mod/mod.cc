@@ -154,6 +154,8 @@ constexpr const Feature* kFeatures[] = {
     &kRepairSpeedups,
     // fleet_labels.cc
     &kFleetLabels,
+    // opc_indicators.cc
+    &kOpcIndicators,
     // forbidden_tech_ship_name.cc
     &kForbiddenTechShipName,
     // game_config.cc

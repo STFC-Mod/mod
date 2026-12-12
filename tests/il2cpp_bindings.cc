@@ -356,6 +356,8 @@ MethodInfo* base_describe     = nullptr;
 MethodInfo* shared_method     = nullptr;
 int32_t     shared_result     = 41;
 int         boxed_invocations = 0;
+bool        shared_throws     = false;
+bool        shared_has_box    = true;
 
 void BuildRuntime()
 {
@@ -387,6 +389,7 @@ void BuildRuntime()
   AddMethod(base_class, "Explode", reinterpret_cast<void*>(&Base_Explode), T(int_class), {});
   shared_method = &AddMethod(base_class, "Shared", reinterpret_cast<void*>(&Never), T(int_class), {});
   shared_method->has_full_generic_sharing_signature = 1;
+  shared_method->invoker_method = +[](Il2CppMethodPointer, const MethodInfo*, void*, void**, void*) {};
   AddField(base_class, "_count", int_class, offsetof(TestObject, count));
   AddField(base_class, "_target", base_class, offsetof(TestObject, target));
   AddField(base_class, "s_flag", int_class, 0, true);
@@ -597,7 +600,9 @@ API(Il2CppObject*, il2cpp_runtime_invoke, (const MethodInfo* method, void*, void
     std::abort();
   }
   ++boxed_invocations;
-  return &string_object;
+  if (shared_throws)
+    *exception = &thrown;
+  return shared_has_box ? &string_object : nullptr;
 }
 END_API
 API(void, il2cpp_format_exception, (const Il2CppException*, char* message, int size))
@@ -833,6 +838,15 @@ int main()
 
   // Fully shared generic code is marshalled by the runtime.
   Require(base->Call<"Shared", int32_t>() == 41 && boxed_invocations == 1, "shared generic fallback");
+  shared_result       = 0;
+  const auto observed = base->TryCall<"Shared", int32_t>();
+  Require(observed && observed.value == 0, "a checked call preserves a known zero");
+  shared_has_box = false;
+  Require(!base->TryCall<"Shared", int32_t>(), "a missing value-type box is not zero");
+  shared_has_box = true;
+  shared_throws  = true;
+  Require(!base->TryCall<"Shared", int32_t>() && ErrorsMentioning("Shared"), "a managed exception fails the check");
+  shared_throws = false;
 
   // Delegates bind static methods and can jump to native code.
   auto  target   = Base::Class::Method("OnEvent");

@@ -56,6 +56,9 @@ struct TargetDataContext : il2cpp::Object {
 
   TargetData* targetData()
   { return Field<"TargetData", TargetData*>(); }
+  // The battle scanned for: a fight with hostiles or with players. A report reads its own.
+  ::BattleType battleType()
+  { return Field<"BattleType", ::BattleType>(); }
 };
 
 // One officer's portrait tile.

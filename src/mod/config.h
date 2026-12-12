@@ -33,6 +33,7 @@ struct SyncConfig {
   bool        battlelogs           = false;
   bool        buffs                = false;
   bool        buildings            = false;
+  bool        events               = false;
   bool        fleets               = false;
   bool        haven                = false;
   bool        inventory            = false;
@@ -62,6 +63,7 @@ constexpr auto SyncOptions = std::to_array<SyncConfig::Option>({
     {"battlelogs", &SyncConfig::battlelogs},
     {"buffs", &SyncConfig::buffs},
     {"buildings", &SyncConfig::buildings},
+    {"events", &SyncConfig::events},
     {"fleets", &SyncConfig::fleets},
     {"haven", &SyncConfig::haven},
     {"inventory", &SyncConfig::inventory},
@@ -163,6 +165,7 @@ public:
     bool audioeventhooks            = true;
     bool bufffixhooks               = true;
     bool cargoformathooks           = true;
+    bool opcindicatorhooks          = true;
     bool chatpatches                = true;
     bool chattitledisplayhooks      = true;
     bool cosmeticsorthooks          = true;
@@ -337,8 +340,8 @@ public:
     bool new_cosmetics_first = false;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort              = true;
-    // Shows each ship's below decks seats under its bridge officers on the scan screen, battle reports and the ship
-    // screen, and each side's forbidden and chaos tech on battle reports.
+    // Shows each player ship's below decks seats under its bridge officers on the scan screen, battle reports and the
+    // ship screen, and each side's forbidden and chaos tech on battle reports.
     bool lower_decks               = true;
     bool arrow_keys_to_select_ship = true;
     bool auto_confirm_ft_upgrade   = false;
@@ -351,12 +354,16 @@ public:
     bool extend_donation_slider    = true;
     int  extend_donation_max       = 80;
 
-    bool show_cargo_default    = true;
-    bool show_player_cargo     = true;
-    bool show_station_cargo    = true;
-    bool show_hostile_cargo    = true;
-    bool show_armada_cargo     = true;
-    bool instant_cargo_counter = true;
+    bool show_cargo_default         = true;
+    bool show_player_cargo          = true;
+    bool show_station_cargo         = true;
+    bool show_hostile_cargo         = true;
+    bool show_armada_cargo          = true;
+    bool mining_preview_auto_open   = true;
+    bool mining_preview_cargo_first = true;
+    bool highlight_opc_fleets       = true;
+    bool fleet_hud_opc_eta          = true;
+    bool instant_cargo_counter      = true;
     // Decimal places in abbreviated cargo values such as 1.25M.
     int cargo_significant_decimals = 2;
 
