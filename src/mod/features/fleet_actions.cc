@@ -366,16 +366,37 @@ bool ActOnViewer(const FleetPress& pressed)
   return false;
 }
 
-void ActOnSelectedFleet(const FleetPress& pressed)
+bool FleetHasQueuedActions(ActionQueueManager* manager, FleetPlayerData* fleet)
 {
-  if (Shortcut::IsDown(Action::kActionPrimary) && JoinWaveDefense())
-    return;
+  if (!manager || !fleet)
+    return false;
+  // Zero is a valid dock. A missing index binding must not be treated as dock zero.
+  if (!FleetPlayerData::Class::HasProperty<"Index", int32_t>())
+    return false;
+  const auto id = fleet->Id();
+  if (id <= 0)
+    return false;
+
+  // The dock can be rebound while its native queue is stale. Require the selected fleet's ownership.
+  auto* queue   = il2cpp::At(manager->battleQueue(), fleet->Index());
+  auto* actions = queue && queue->PlayerFleetId() == id ? queue->actionQueue() : nullptr;
+  return actions && actions->Count() > 0;
+}
+
+void ActOnSelectedFleet(FleetPress pressed)
+{
   auto* panel = FleetBarViewController::NewestPanel();
   auto* fleet = panel ? panel->fleet() : nullptr;
-  if (!fleet)
+  auto* queue = fleet ? ActionQueueManager::Instance() : nullptr;
+  if (pressed.primary && Config::Get().control.primary_protects_queue && FleetHasQueuedActions(queue, fleet)) {
+    pressed.primary = false;
+    // Keep queueing available, but a shared Cancel warp key must not interrupt this fleet either.
+    pressed.recall_cancel = !pressed.retry && pressed.recall_cancel
+                            && Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary);
+  }
+  if (!pressed.retry && pressed.primary && JoinWaveDefense())
     return;
-  auto* queue = ActionQueueManager::Instance();
-  if (!queue)
+  if (!fleet || !queue || !pressed.Any())
     return;
 
   if (pressed.queue_clear) {

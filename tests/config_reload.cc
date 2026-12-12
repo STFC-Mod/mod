@@ -219,6 +219,24 @@ int main()
           "the original TOML is restored byte for byte after a partial Windows replacement");
 #endif
 
+    const std::string queue_original = "# keep queue comment\n[control]\nsave_settings = false\n";
+    write_bytes(queue_original);
+    Check(Config::Reload() && !Config::Get().control.primary_protects_queue, "queue protection defaults off");
+    Check(Config::SetPrimaryProtectsQueue(true) && Config::Get().control.primary_protects_queue
+              && ReadConfigText(path) == queue_original,
+          "queue protection applies live without writing the inactive saving option");
+    write_bytes(queue_original + "select_timer = 250\n");
+    Check(Config::Reload() && Config::Get().control.select_timer == 250 && Config::Get().control.primary_protects_queue,
+          "an unrelated file reload keeps the queue protection edit");
+    write_bytes(queue_original + "primary_protects_queue = false\n");
+    Check(Config::Reload() && !Config::Get().control.primary_protects_queue,
+          "an explicit file queue setting takes precedence over the session edit");
+    Check(Config::SetSaveSettings(true) && Config::SetPrimaryProtectsQueue(true) && Config::Reload()
+              && Config::Get().control.primary_protects_queue
+              && ReadConfigText(path).contains("primary_protects_queue = true")
+              && ReadConfigText(path).starts_with("# keep queue comment\n"),
+          "saving persists the queue setting without disturbing comments");
+
     const auto before_invalid = Config::Sync::Get();
     Write("[broken");
     Check(!Config::SetMirrorSpaceTimer(false) && !Config::Reload() && Config::Sync::Get() == before_invalid,

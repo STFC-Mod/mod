@@ -1,4 +1,4 @@
-// [patches] nativesettingshooks adds Mod Settings for [control] save_settings and [graphics] mirror_space_timer.
+// [patches] nativesettingshooks adds the native Mod Settings page and its live toggles.
 #include "config.h"
 #include "features/features.h"
 #include "settings/native_boolean_callback.h"
@@ -27,7 +27,11 @@ SettingsToggle            mirror_timer{"Mirror Space timer",
                                        [] { return Config::Get().graphics.mirror_space_timer; },
                                        Config::SetMirrorSpaceTimer,
                                        {}};
-constexpr SettingsToggle* kToggles[] = {&save_settings, &mirror_timer};
+SettingsToggle            queue_protection{"Protect queue from primary action",
+                                           [] { return Config::Get().control.primary_protects_queue; },
+                                           Config::SetPrimaryProtectsQueue,
+                                           {}};
+constexpr SettingsToggle* kToggles[] = {&save_settings, &mirror_timer, &queue_protection};
 
 mod_settings::NativeCallback<void, bool> toggle_set;
 mod_settings::NativeCallback<int>        settings_query;
@@ -139,6 +143,7 @@ bool InstallModSettings()
   const auto query = SettingsSectionDirector::QueryMethod();
   if (!save_settings.getter.Initialize(get.Info(), ToggleValue<save_settings>)
       || !mirror_timer.getter.Initialize(get.Info(), ToggleValue<mirror_timer>)
+      || !queue_protection.getter.Initialize(get.Info(), ToggleValue<queue_protection>)
       || !toggle_set.Initialize(set.Info(), ToggleRenderCallback)
       || !settings_query.Initialize(query.Info(), ModSettingsVisible)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");

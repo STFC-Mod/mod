@@ -521,6 +521,31 @@ void ParseDoesNotActivateSettings()
   Check(Value(effective, "shortcuts", "quit") == "F2", "the candidate records its own bindings");
 }
 
+void SharedShortcutKeys()
+{
+  using unity::KeyCode;
+  Load("");
+  Hold({KeyCode::Space});
+  Check(Shortcut::IsDown(Action::kActionRecallCancel), "the ordinary cancel binding is still usable");
+  Check(!Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary),
+        "the default primary key is a shared cancel");
+  Load("[shortcuts]\naction_recall_cancel = 'SPACE|F8'\n");
+  Hold({KeyCode::Space, KeyCode::F8});
+  Check(Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary),
+        "a separate cancel key is usable alongside the shared primary binding");
+  Hold({KeyCode::F8});
+  Check(Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary),
+        "a separate cancel key is usable by itself");
+  Load("[shortcuts]\naction_primary = 'CTRL-F8'\naction_recall_cancel = 'SHIFT-F8'\n");
+  Hold({KeyCode::LeftShift, KeyCode::F8});
+  Check(Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary),
+        "a common key alone does not suppress a differently modified chord");
+  Hold({KeyCode::LeftControl, KeyCode::LeftShift, KeyCode::F8});
+  Check(!Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary),
+        "the same physical key with both matching modifiers is shared");
+  Hold({});
+}
+
 void Matching()
 {
   Load(""); // defaults: move_down = "S|DOWN", toggle_shortcut_hints = "HOME"
@@ -655,6 +680,7 @@ int main()
   RenamedSettings();
   PanControls();
   ParseDoesNotActivateSettings();
+  SharedShortcutKeys();
   Matching();
   ChatStartupGate();
   ReloadGate();

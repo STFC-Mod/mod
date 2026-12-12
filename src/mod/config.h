@@ -146,6 +146,7 @@ public:
   static bool Reload();
   static bool SetSaveSettings(bool enabled);
   static bool SetMirrorSpaceTimer(bool enabled);
+  static bool SetPrimaryProtectsQueue(bool enabled);
   // The frame tick's check: reloads once the settings file has changed and then stayed unchanged for a second.
   static void ReloadIfChanged();
 
@@ -211,6 +212,7 @@ public:
   struct Control {
     bool save_settings                   = false;
     bool primary_requires_visible_target = false;
+    bool primary_protects_queue          = false;
     bool kirshara_fixes                  = true;
     bool queue_enabled                   = true;
     bool hotkeys_enabled                 = true;
