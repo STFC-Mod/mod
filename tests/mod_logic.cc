@@ -1,6 +1,7 @@
 // Settings parsing and shortcut matching, run against production code with Unity input replaced by a fake.
 #include "config.h"
 #include "features/chat_startup.h"
+#include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
@@ -23,6 +24,7 @@
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <set>
 #include <source_location>
 #include <utility>
@@ -952,6 +954,9 @@ void ModSettingsCatalog()
   Check(Snap(scale, 0.61) == 0.6 && FormatNumber(scale, 0.6) == "0.6x", "sliders snap to their step");
   const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms", 0, 2000};
   Check(Snap(timer, 512) == 500 && FormatNumber(timer, 500) == "500 ms", "whole numbers format without decimals");
+  const auto& jump = std::get<Number>(FindRow("mod.ui.instant_warp_jump_after")->control);
+  Check(FormatNumber(jump, 0) == "Off" && FormatNumber(jump, 90) == "90 s" && NumberText(jump, 0) == "0",
+        "a slider can name its zero");
 
   // A typed value keeps its exact digits and can lie outside the slider.
   Check(accepts(scale, " 0.613 ", 0.613) && accepts(scale, "0.613x", 0.613) && accepts(scale, "12", 12),
@@ -966,6 +971,25 @@ void ModSettingsCatalog()
         "the text box starts with the exact value");
   Check(NumberLimits(scale) == "Any number above 0." && NumberLimits(timer) == "From 0 to 2000.",
         "limits read as a sentence");
+}
+
+void InstantWarpChoices()
+{
+  using enum InstantWarpConfirmation;
+  const auto choose = [](std::optional<InstantWarpConfirmation> rule, float seconds, int after, bool can_jump,
+                         InstantWarpConfirmation fallback) {
+    return ChooseInstantWarp(rule, WarpSeconds(seconds), after, can_jump, fallback);
+  };
+  for (const auto fallback : {kNone, kWarp, kJump}) {
+    Check(choose({}, 500.0f, 0, true, fallback) == fallback, "zero never jumps for a long warp");
+    Check(choose({}, 89.0f, 90, true, fallback) == fallback, "a shorter warp keeps the default");
+    Check(choose({}, 90.0f, 90, true, fallback) == kJump, "a warp of the set length jumps");
+    Check(choose({}, 500.0f, 90, false, fallback) == fallback, "a ship that cannot jump keeps the default");
+    for (const float unusable : {0.0f, -1.0f, HUGE_VALF, std::numeric_limits<float>::quiet_NaN()})
+      Check(choose({}, unusable, 90, true, fallback) == fallback, "an unusable warp time keeps the default");
+    for (const auto rule : {kNone, kWarp, kJump})
+      Check(choose(rule, 500.0f, 90, true, fallback) == rule, "the ship lists win over the length of the warp");
+  }
 }
 
 int main()
@@ -993,6 +1017,7 @@ int main()
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();
+  InstantWarpChoices();
   ShortcutEditing();
   ModSettingsCatalog();
   if (failures)

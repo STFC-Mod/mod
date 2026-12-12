@@ -533,6 +533,9 @@ struct CourseData : il2cpp::Object {
 
   FleetPlayerData* PlayerFleet()
   { return Get<"PlayerFleet", FleetPlayerData*>(); }
+  // Seconds, as the warp-or-jump prompt shows them.
+  float TotalDuration()
+  { return Get<"TotalDuration", float>(); }
 };
 
 // Places a ship model in system view; the hook scales it by ui_scale_ship.

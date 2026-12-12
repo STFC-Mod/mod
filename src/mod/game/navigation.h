@@ -190,6 +190,9 @@ struct NavigationInteractionUIContext : il2cpp::Object {
 
   POI* Poi()
   { return Field<"Poi", POI*>(); }
+  // Seconds the selected ship would take, as the card's button shows them.
+  float TimeToPosition()
+  { return Field<"TimeToPosition", float>(); }
 };
 
 struct SetCourseWidget : unity::Behaviour {
@@ -268,11 +271,24 @@ struct BookmarksManager : MonoSingleton<BookmarksManager> {
   }
 };
 
+struct ResourcesUtilities {
+  using Class = il2cpp::Class<"Assembly-CSharp", "", "ResourcesUtilities">;
+
+  // `cost` is a List<ResourceCostData>.
+  static bool CanAfford(il2cpp::Object* cost)
+  { return cost && Class::Call<"CanAfford", bool>(cost); }
+};
+
 struct CoursePromptPopupDataContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "CoursePromptPopupDataContext">;
 
   bool HasInstantWarp()
   { return Field<"HasInstantWarp", bool>(); }
+  // Too far for a regular warp.
+  bool IsOutOfWarpRange()
+  { return Field<"IsOutOfWarpRange", bool>(); }
+  il2cpp::Object* InstantWarpCost()
+  { return Field<"InstantWarpCost", il2cpp::Object*>(); }
   // A public field, named after it, so the type needs `::` here.
   ::CourseData* CourseData()
   { return Field<"CourseData", ::CourseData*>(); }
@@ -281,6 +297,9 @@ struct CoursePromptPopupDataContext : il2cpp::Object {
 struct CoursePromptPopupWidget : Widget<CoursePromptPopupDataContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "CoursePromptPopupWidget">;
 
+  // The jump button, which is not interactable in an arena.
+  GenericButtonContext* instantWarpButtonContext()
+  { return Field<"_instantWarpButtonContext", GenericButtonContext*>(); }
   void InitiateRegularWarp()
   { Call<"InitiateRegularWarp">(); }
   void OnInstantWarpButtonClick()

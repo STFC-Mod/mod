@@ -331,7 +331,9 @@ public:
     std::vector<std::string> daily_bulk_claim_factions{"federation", "klingon", "romulan"};
     bool                     daily_bulk_claim_toggle_default_on = false;
 
-    InstantWarpConfirmation               auto_confirm_instant_warp = InstantWarpConfirmation::kNone;
+    InstantWarpConfirmation auto_confirm_instant_warp = InstantWarpConfirmation::kNone;
+    // Seconds of warp from which a ship jumps instead; zero never does.
+    int                                   instant_warp_jump_after = 0;
     ShipFilter                            instant_warp_auto_jump;
     ShipFilter                            instant_warp_auto_warp;
     ShipFilter                            instant_warp_always_ask;

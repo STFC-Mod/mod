@@ -40,6 +40,8 @@ struct Number {
   // The range a typed value must be in, which can be wider than the slider's. Zero is allowed only when the slider
   // reaches it.
   double minimum, maximum;
+  // What the slider shows at zero instead of the number; empty for the number.
+  std::string_view zero = {};
 };
 
 // One of a fixed set of values, written to TOML by name.

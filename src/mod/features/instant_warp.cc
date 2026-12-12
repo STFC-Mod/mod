@@ -1,8 +1,10 @@
-// [ui] auto_confirm_instant_warp and the instant_warp_* ship filters: answers the warp-or-jump prompt for the ship,
-// previews that answer on the system card's visit button, and the shortcut that cycles the default.
+// [ui] auto_confirm_instant_warp, instant_warp_jump_after and the instant_warp_* ship filters: answers the warp-or-jump
+// prompt for the ship, previews that answer on the system card's visit button, and the shortcut that cycles the
+// default.
 
 #include "config.h"
 #include "features/features.h"
+#include "features/instant_warp_choice.h"
 #include "mod.h"
 #include "text.h"
 
@@ -19,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,8 +33,8 @@ constexpr std::array kInstantWarpNames{"none", "warp", "jump"};
 
 // --- Course prompt ---
 
-// The action auto-confirm takes for `fleet`: always-ask wins, then auto-jump, then auto-warp, then the default.
-InstantWarpConfirmation ResolveConfirmation(FleetPlayerData* fleet)
+// What the ship lists say for `fleet`: always-ask wins, then auto-jump, then auto-warp.
+std::optional<InstantWarpConfirmation> InstantWarpShipRule(FleetPlayerData* fleet)
 {
   const auto& ui      = Config::Get().ui;
   const auto  words   = fleet ? ShipNameWords(fleet->DisplayName()) : std::vector<std::string>();
@@ -45,7 +48,32 @@ InstantWarpConfirmation ResolveConfirmation(FleetPlayerData* fleet)
     return InstantWarpConfirmation::kJump;
   if (matches(ui.instant_warp_auto_warp))
     return InstantWarpConfirmation::kWarp;
-  return ui.auto_confirm_instant_warp;
+  return std::nullopt;
+}
+
+InstantWarpConfirmation ResolveConfirmation(FleetPlayerData* fleet, std::optional<float> warp_seconds, bool can_jump)
+{
+  const auto& ui = Config::Get().ui;
+  return ChooseInstantWarp(InstantWarpShipRule(fleet), warp_seconds, ui.instant_warp_jump_after, can_jump,
+                           ui.auto_confirm_instant_warp);
+}
+
+// Pressing the prompt's jump button would jump, rather than do nothing or offer to buy what is missing.
+bool CanJump(CoursePromptPopupWidget* widget, CoursePromptPopupDataContext* context)
+{
+  auto* button = widget->instantWarpButtonContext();
+  return button && button->Interactable() && !context->IsOutOfWarpRange()
+         && ResourcesUtilities::CanAfford(context->InstantWarpCost());
+}
+
+// Says once why a long warp was not turned into a jump.
+void ReportNoJump(std::optional<float> warp_seconds, bool can_jump)
+{
+  static bool reported = false;
+  if (Config::Get().ui.instant_warp_jump_after <= 0 || (warp_seconds && can_jump) || std::exchange(reported, true))
+    return;
+  spdlog::info("[InstantWarp] instant_warp_jump_after is not used when {}",
+               warp_seconds ? "the ship cannot jump or the jump cannot be paid for" : "the game gives no warp time");
 }
 
 void CoursePromptPopupViewController_AboutToShow_Hook(auto original, CoursePromptPopupViewController* _this)
@@ -58,8 +86,11 @@ void CoursePromptPopupViewController_AboutToShow_Hook(auto original, CoursePromp
   if (!context || !context->HasInstantWarp())
     return;
 
-  auto*      course = context->CourseData();
-  const auto action = ResolveConfirmation(course ? course->PlayerFleet() : nullptr);
+  auto*      course       = context->CourseData();
+  const auto warp_seconds = course ? WarpSeconds(course->TotalDuration()) : std::nullopt;
+  const bool can_jump     = CanJump(widget, context);
+  ReportNoJump(warp_seconds, can_jump);
+  const auto action = ResolveConfirmation(course ? course->PlayerFleet() : nullptr, warp_seconds, can_jump);
   spdlog::debug("[InstantWarp] answering the prompt with {}", kInstantWarpNames[std::to_underlying(action)]);
   switch (action) {
     case InstantWarpConfirmation::kWarp:
@@ -140,11 +171,11 @@ void InstantWarpFrame()
   if (!throttle.Due())
     return;
 
-  // Without a default or a jump/warp filter every prompt resolves to "ask"; skip the fleet lookups.
+  // Without a default, a warp length or a jump/warp filter every prompt resolves to "ask"; skip the fleet lookups.
   const auto& ui    = Config::Get().ui;
   const auto  empty = [](const ShipFilter& filter) { return !filter.all && filter.names.empty(); };
-  if (ui.auto_confirm_instant_warp == InstantWarpConfirmation::kNone && empty(ui.instant_warp_auto_jump)
-      && empty(ui.instant_warp_auto_warp)) {
+  if (ui.auto_confirm_instant_warp == InstantWarpConfirmation::kNone && ui.instant_warp_jump_after <= 0
+      && empty(ui.instant_warp_auto_jump) && empty(ui.instant_warp_auto_warp)) {
     action_label.Clear();
     return;
   }
@@ -159,7 +190,10 @@ void InstantWarpFrame()
     auto* deployment = DeploymentManager::Existing();
     auto* fleet      = unity::Alive(fleets) ? fleets->GetSelectedFleetData() : nullptr;
     if (fleet && unity::Alive(deployment) && deployment->HasInstantWarpAbility(fleet)) {
-      switch (ResolveConfirmation(fleet)) {
+      // The cost is only known once the prompt opens.
+      auto*      context      = widget->CanvasContext();
+      const auto warp_seconds = context ? WarpSeconds(context->TimeToPosition()) : std::nullopt;
+      switch (ResolveConfirmation(fleet, warp_seconds, true)) {
         case InstantWarpConfirmation::kWarp:
           desired = "WARP";
           break;
