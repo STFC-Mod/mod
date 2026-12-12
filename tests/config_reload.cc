@@ -65,6 +65,8 @@ bool Down(KeyCode)
 { return false; }
 bool IsModified()
 { return false; }
+bool AnyPressed()
+{ return false; }
 } // namespace unity::Key
 
 int main()

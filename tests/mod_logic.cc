@@ -7,6 +7,7 @@
 #include "features/toast_text.h"
 #include "reload.h"
 #include "settings/catalog.h"
+#include "settings/shortcut_editing.h"
 #include "shortcuts.h"
 #include "text.h"
 
@@ -602,6 +603,8 @@ bool Pressed(unity::KeyCode key)
 { return held[std::to_underlying(key)]; }
 bool Down(unity::KeyCode key)
 { return Pressed(key); }
+bool AnyPressed()
+{ return std::ranges::contains(held, true); }
 bool IsModified()
 {
   return std::ranges::any_of(std::array{unity::KeyCode::LeftControl, unity::KeyCode::RightControl,
@@ -664,6 +667,125 @@ void MouseNavigationGestures()
           "cancelled gesture does not become a command");
   }
 }
+void ShortcutEditing()
+{
+  using namespace mod_settings;
+  const auto same     = [](const char* a, const char* b) { return KeyChord::Parse(a).SameAs(KeyChord::Parse(b)); };
+  const auto overlaps = [](const char* a, const char* b) {
+    const auto one = KeyChord::Parse(a), two = KeyChord::Parse(b);
+    Check(one.Overlaps(two) == two.Overlaps(one), "overlapping goes both ways");
+    return one.Overlaps(two);
+  };
+  Check(same("CTRL-SHIFT-F1", "SHIFT-CTRL-F1") && same("CMD-F1", "APPLE-F1") && !same("CTRL-F1", "LCTRL-F1")
+            && !same("F1", "CTRL-F1") && !same("F1", "F2"),
+        "the same keys are the same chord");
+  Check(overlaps("F1", "F1") && overlaps("CTRL-F1", "CTRL-SHIFT-F1") && overlaps("CTRL-F1", "LCTRL-F1"),
+        "a chord overlaps one that holds its modifiers");
+  Check(!overlaps("F1", "CTRL-F1") && !overlaps("CTRL-F1", "ALT-F1") && !overlaps("LCTRL-F1", "RCTRL-F1")
+            && !overlaps("F1", "F2"),
+        "a plain key and other modifiers do not overlap");
+
+  // Every key that can be bound has a name that reads back as that key.
+  for (int code = 1; code < std::to_underlying(unity::KeyCode::Max); ++code) {
+    const auto key  = static_cast<unity::KeyCode>(code);
+    const auto name = KeyChord::NameOf(key);
+    Check(name.empty() || KeyChord::Parse(name).key == key, "a key's name reads back as the key");
+  }
+  Check(KeyChord::NameOf(unity::KeyCode::A) == "A" && KeyChord::NameOf(unity::KeyCode::Alpha0) == "0"
+            && KeyChord::NameOf(unity::KeyCode::F12) == "F12" && KeyChord::NameOf(unity::KeyCode::Keypad3) == "KEY3"
+            && KeyChord::NameOf(unity::KeyCode::Minus) == "MINUS",
+        "keys are named as in the settings file");
+  Check(KeyChord::NameOf(unity::KeyCode::LeftControl).empty() && KeyChord::NameOf(unity::KeyCode::None).empty(),
+        "a modifier is not a key of its own");
+  Check(Shortcut::ParseChords("none").empty() && Shortcut::ParseChords(" ctrl-g |F8|BOGUS").size() == 2
+            && Shortcut::ChordsText(Shortcut::ParseChords("ctrl-g|F8")) == "CTRL-G | F8",
+        "chord lists read and write as in the settings file");
+  for (const auto& label : ShortcutLabels())
+    Check(Shortcut::SettingOf(label.action).action == label.action && !label.label.empty() && !label.help.empty(),
+          "every shortcut has its setting, a name and help");
+
+  // Conflicts.
+  Load("", true, true);
+  const auto conflicts = [](Action action, const char* chord) {
+    return ShortcutConflicts(action, KeyChord::Parse(chord));
+  };
+  for (const auto& label : ShortcutLabels())
+    Check(ShortcutConflictText(label.action, Shortcut::ChordsOf(label.action)).empty(),
+          "the defaults do not conflict with each other");
+  Check(conflicts(Action::kQuit, "G") == std::vector{Action::kShowGalaxy}, "another action's key is a conflict");
+  Check(conflicts(Action::kShowGalaxy, "G").empty(), "an action does not conflict with itself");
+  Check(conflicts(Action::kActionRepair, "R").empty() && conflicts(Action::kQuit, "R").size() == 2,
+        "actions that share a default key are not conflicts of each other");
+  Check(ShortcutConflictText(Action::kQuit, Shortcut::ParseChords("G | F10 | H"))
+            == "G is also used by View galaxy.\nH is also used by View system.",
+        "conflicts are named for each chord");
+  Load("[shortcuts]\nshow_galaxy = 'NONE'\n");
+  Check(conflicts(Action::kQuit, "G").empty(), "a shortcut without keys conflicts with none");
+
+  // The draft.
+  ShortcutDraft draft(Shortcut::ParseChords("G | F8"));
+  const auto    text = [&draft] { return Shortcut::ChordsText(draft.chords()); };
+  Check(!draft.Changed() && !draft.CanUndo(), "a draft starts unchanged");
+  Check(!draft.Add(KeyChord::Parse("F8")) && !draft.CanUndo(), "a chord is added once");
+  Check(draft.Add(KeyChord::Parse("CTRL-H")) && text() == "G | F8 | CTRL-H" && draft.Changed(),
+        "a chord is added last");
+  draft.Remove(0);
+  draft.Remove(9);
+  Check(text() == "F8 | CTRL-H", "a chord is removed");
+  draft.Replace(Shortcut::ParseChords("W"));
+  draft.Replace(Shortcut::ParseChords("W"));
+  Check(text() == "W", "a list is replaced");
+  draft.Undo();
+  Check(text() == "F8 | CTRL-H", "undo takes back one change, and no-ops are not changes");
+  draft.Undo();
+  draft.Undo();
+  Check(text() == "G | F8" && !draft.Changed() && !draft.CanUndo(), "undo goes back to the start");
+  draft.Undo();
+  for (const auto* chord : {"1", "2", "3", "4"})
+    Check(draft.Add(KeyChord::Parse(chord)), "a draft has room for six chords");
+  Check(!draft.HasRoom() && !draft.Add(KeyChord::Parse("5")), "and no more");
+
+  // Recording.
+  using unity::KeyCode;
+  ChordCapture capture;
+  Hold({KeyCode::G});
+  Check(!capture.Frame() && !capture.active(), "nothing is recorded until it starts");
+  const auto start = [&capture] {
+    capture.Start();
+    Hold({});
+    capture.Frame();
+  };
+  capture.Start();
+  Check(!capture.Frame() && capture.active(), "a key held from before is not recorded");
+  Hold({});
+  Check(!capture.Frame(), "recording waits for a key");
+  Hold({KeyCode::LeftControl, KeyCode::RightShift});
+  Check(!capture.Frame() && capture.active(), "modifiers alone are not a chord");
+  Hold({KeyCode::LeftControl, KeyCode::RightShift, KeyCode::G});
+  auto chord = capture.Frame();
+  Check(chord && chord->Text() == "CTRL-SHIFT-G" && !capture.active(), "the first key ends the recording");
+  start();
+  Hold({KeyCode::Escape});
+  Check(!capture.Frame() && !capture.active(), "Escape stops recording");
+  start();
+  Hold({KeyCode::Mouse0});
+  Check(!capture.Frame() && capture.active(), "the left mouse button still works the panel");
+  Hold({KeyCode::Mouse3});
+  chord = capture.Frame();
+  Check(chord && chord->Text() == "MOUSE3", "other mouse buttons are recorded");
+  start();
+  Hold({KeyCode::A, KeyCode::B});
+  Check(!capture.Frame() && capture.active() && capture.ambiguous(), "two keys at once are not taken");
+  Hold({KeyCode::B});
+  Check(!capture.Frame(), "nor the one released last");
+  Hold({});
+  capture.Frame();
+  Hold({KeyCode::LeftCommand, KeyCode::LeftWindows, KeyCode::PageUp});
+  chord = capture.Frame();
+  Check(chord && chord->Text() == "CMD-PGUP", "Command is not also recorded as Windows");
+  Hold({});
+}
+
 // Every in-game Mod Settings row names a setting the reader knows, and a value the row writes reads back as that value.
 void ModSettingsCatalog()
 {
@@ -819,6 +941,7 @@ int main()
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();
+  ShortcutEditing();
   ModSettingsCatalog();
   if (failures)
     return EXIT_FAILURE;
