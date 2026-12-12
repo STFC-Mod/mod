@@ -3,8 +3,9 @@
 // [ui] lower_decks: the scan screen, and the battle report summary built on it, show only each ship's captain
 // and bridge officers, though they list the below decks officers' abilities; this adds a row of smaller tiles under
 // them for every below decks seat the hull has, empty ones included, and a padlock with the unlock level on a seat
-// the ship's level has yet to unlock. The ship screen gets the same row under its bridge officers, which move up and
-// centre over the screen's buttons, with the tech slots set apart to their right. A battle report
+// the ship's level has yet to unlock; a hostile's side gets none. The ship screen gets the same row under its bridge
+// officers, which move up and centre over the screen's buttons, with the tech slots set apart to their right; a click
+// on the row opens the officer assignment screen, as a click on the bridge does. A battle report
 // also leaves off each side's forbidden and chaos tech slots; this adds them back, with the tech found from the
 // side's standing buffs and the battle log.
 
@@ -258,13 +259,26 @@ std::vector<BelowDeckSeat> BelowDeckSeats(il2cpp::List<Officer*>* crew, HullSpec
   return seats;
 }
 
-// The below decks seats of a scan or report side.
+// Battles with hostiles, where the side that is not the player's is hostile. Every other battle, docking points
+// included, is between players.
+constexpr BattleType kBelowDeckHostileBattles[] = {
+    BattleType::PassiveMarauder,           BattleType::NpcInstantiated, BattleType::ActiveMarauder_MarauderInit,
+    BattleType::ActiveMarauder_PlayerInit, BattleType::ArmadaMarauder,  BattleType::PveDockingPoint,
+    BattleType::Hazard,                    BattleType::PveCuttingBeam,  BattleType::PveChainShot,
+};
+
+// The below decks seats of a scan or report side; none for a hostile.
 std::vector<BelowDeckSeat> BelowDeckOfficers(TargetInfoWidget* side)
 {
   auto* context = side->Context();
   auto* target  = context ? context->targetData() : nullptr;
-  return target ? BelowDeckSeats(target->Officers(), target->Hull(), BelowDeckShipLevel(target))
-                : std::vector<BelowDeckSeat>{};
+  if (!target)
+    return {};
+  auto*      report = target->battleResult();
+  const auto battle = report ? report->Type() : context->battleType();
+  if (!target->isPlayer() && std::ranges::contains(kBelowDeckHostileBattles, battle))
+    return {};
+  return BelowDeckSeats(target->Officers(), target->Hull(), BelowDeckShipLevel(target));
 }
 
 // The row of tiles added under one side's bridge officers. It is the mod's own object beside the game's officer
@@ -702,6 +716,8 @@ void BindBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
 constexpr float kFleetTechGap = 0.6f;
 // The space between the bridge tiles and the below decks row, in bridge tiles; the captain's marker hangs into it.
 constexpr float kFleetRowGap = 0.2f;
+// The GameObject holding the ship screen's Assign Officers button.
+constexpr std::string_view kFleetAssignButtonName = "AssignOfficerButton";
 
 // The ship screen's bridge officer tiles are centred over its action buttons and moved up, with a row of every below
 // decks seat in the space they leave; the tech slots move up too and sit apart to the right. The row is a child of
@@ -716,6 +732,8 @@ struct FleetBelowDeckRow {
   il2cpp::GcHandle              widget;
   il2cpp::GcHandle              holder;
   std::vector<il2cpp::GcHandle> tiles;
+  // The button over the tiles that takes their clicks.
+  il2cpp::GcHandle              cover;
   std::vector<Moved>            moved;
   // The fleet and seats the row shows, held weakly, so a refresh that changes neither keeps it.
   il2cpp::GcHandle              fleet;
@@ -739,6 +757,7 @@ struct FleetBelowDeckRow {
     unity::Destroy(holder.Get<unity::GameObject>());
     holder.Reset();
     tiles.clear();
+    cover.Reset();
     fleet.Reset();
     seats.clear();
     placed        = false;
@@ -970,13 +989,15 @@ const char* AddFleetBelowDeckRow(FleetBelowDeckRow& row, FleetOfficersWidget* wi
     spot->gameObject()->SetActive(true);
     row.tiles.push_back(il2cpp::GcHandle::Weak(copy));
   }
-  // A clear cover takes the copies' clicks, which would act on the bridge seat they were copied from.
+  // A clear button over the copies takes their clicks, which would act on the bridge seat they were copied from;
+  // Button_OnPointerClick_Hook opens the officer assignment screen instead.
   il2cpp::GcHandle cover;
   auto*            cover_rect = unity::CreateUiObject("ModBelowDecksCover", holder, cover);
   auto*            image = cover_rect ? cover.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
   if (image) {
     cover_rect->Place({0, 0}, {1, 1}, {0.5f, 0.5f}, {0, 0}, {0, 0});
     image->SetColor({0, 0, 0, 0});
+    row.cover = il2cpp::GcHandle::Weak(cover.Get<unity::GameObject>()->AddComponent<unity::Button>());
     cover.Get<unity::GameObject>()->SetActive(true);
   }
   return nullptr;
@@ -1056,6 +1077,40 @@ void FleetOfficersWidget_SetWidgetData_Hook(auto original, FleetOfficersWidget* 
   }
 }
 
+// The ship screen's Assign Officers button, which the screen names; the bridge tiles open the same screen.
+unity::Button* FleetBelowDeckAssignButton(ShipManagementViewController* screen)
+{
+  auto* root    = BelowDeckRectOf(screen);
+  auto* buttons = root ? root->gameObject()->GetComponentsInChildren<unity::Button>(false) : nullptr;
+  for (auto* button : il2cpp::Items(buttons)) {
+    auto* parent = unity::Alive(button) ? button->ParentObject() : nullptr;
+    if (parent && parent->NameIs(kFleetAssignButtonName))
+      return button;
+  }
+  return nullptr;
+}
+
+// A click on a ship screen row opens the officer assignment screen, as a click on the bridge does, through the
+// screen's Assign Officers button. Every other button clicks as it would.
+void Button_OnPointerClick_Hook(auto original, unity::Button* _this, unity::PointerEventData* data)
+{
+  const auto row = std::ranges::find_if(fleet_below_deck_rows, [&](const FleetBelowDeckRow& each) {
+    return each.cover.Get<unity::Button>() == _this;
+  });
+  if (row == fleet_below_deck_rows.end())
+    return original(_this, data);
+  auto* widget = row->Widget();
+  auto* screen = widget ? FleetBelowDeckScreen(widget) : nullptr;
+  auto* assign = screen ? FleetBelowDeckAssignButton(screen) : nullptr;
+  if (assign) {
+    assign->Press();
+    return;
+  }
+  static bool reported_assign = false;
+  if (!std::exchange(reported_assign, true))
+    spdlog::warn("[LowerDecks] the ship screen has no {}; below decks clicks do nothing", kFleetAssignButtonName);
+}
+
 void LowerDecksFrame()
 {
   if (!fleet_below_deck_rows.empty())
@@ -1115,6 +1170,7 @@ bool InstallLowerDecks()
   il2cpp::HookSet hooks("LowerDecks");
   IL2CPP_STAGE(hooks, bind, TargetInfoWidget_OnDidBindContext_Hook);
   IL2CPP_STAGE(hooks, FleetOfficersWidget::Class::Method("SetWidgetData", 0), FleetOfficersWidget_SetWidgetData_Hook);
+  IL2CPP_STAGE(hooks, unity::Button::Class::Method("OnPointerClick", 1), Button_OnPointerClick_Hook);
   return hooks.Commit();
 }
 } // namespace

@@ -335,8 +335,8 @@ public:
     bool new_cosmetics_first = false;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort              = true;
-    // Shows each ship's below decks seats under its bridge officers on the scan screen, battle reports and the ship
-    // screen, and each side's forbidden and chaos tech on battle reports.
+    // Shows each player ship's below decks seats under its bridge officers on the scan screen, battle reports and the
+    // ship screen, and each side's forbidden and chaos tech on battle reports.
     bool lower_decks               = true;
     bool arrow_keys_to_select_ship = true;
     bool auto_confirm_ft_upgrade   = false;
