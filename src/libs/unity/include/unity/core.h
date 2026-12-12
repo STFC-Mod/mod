@@ -306,6 +306,8 @@ template <typename T> T* Instantiate(T* original, Transform* parent, bool world_
 struct Behaviour : Component {
   using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Behaviour">;
 
+  bool enabled()
+  { return Get<"enabled", bool>(); }
   void SetEnabled(bool value)
   { Set<"enabled">(value); }
   bool isActiveAndEnabled()

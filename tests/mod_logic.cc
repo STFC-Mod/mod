@@ -6,6 +6,7 @@
 #include "features/ship_shortcut_hint.h"
 #include "features/toast_text.h"
 #include "reload.h"
+#include "settings/catalog.h"
 #include "shortcuts.h"
 #include "text.h"
 
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -662,6 +664,56 @@ void MouseNavigationGestures()
           "cancelled gesture does not become a command");
   }
 }
+// Every in-game Mod Settings row names a setting the reader knows, and a value the row writes reads back as that value.
+void ModSettingsCatalog()
+{
+  using namespace mod_settings;
+  toml::table defaults;
+  Config::Parse({}, defaults, false);
+  std::set<std::string> ids;
+  for (const auto& row : Rows()) {
+    Check(ids.insert(row.Id()).second, "Mod Settings rows are unique");
+    Check(std::ranges::any_of(Pages(), [&](const Page& page) { return page.title == row.page; }),
+          "every Mod Settings row is on a page");
+    if (std::holds_alternative<Info>(row.control)) {
+      Check(row.section.empty(), "Info rows name no setting");
+      continue;
+    }
+    Check(defaults[row.section][row.key].node() != nullptr, "every Mod Settings row is a setting the reader knows");
+    const auto read_back = [&](const toml::node& value) {
+      toml::table file, effective;
+      file.insert(row.section, toml::table{});
+      file[row.section].as_table()->insert(row.key, value);
+      return Config::Parse(file, effective, false);
+    };
+    if (const auto* toggle = std::get_if<Toggle>(&row.control)) {
+      for (const bool value : {true, false})
+        Check(toggle->field(*read_back(toml::value<bool>(value))) == value, "a toggle changes its own setting");
+    } else if (const auto* number = std::get_if<Number>(&row.control)) {
+      Check(number->slider_min < number->slider_max && number->step > 0, "a slider has a range and a step");
+      for (const double value : {double(number->slider_min), double(number->slider_max)}) {
+        const auto snapped = Snap(*number, value);
+        const auto config  = number->whole ? read_back(toml::value<int64_t>(std::llround(snapped)))
+                                           : read_back(toml::value<double>(snapped));
+        Check(std::abs(number->read(*config) - snapped) < 1e-4, "a number reads back as written");
+      }
+    } else if (const auto* choice = std::get_if<Choice>(&row.control)) {
+      Check(choice->labels.size() == choice->values.size(), "each choice has a label");
+      for (int i = 0; i < static_cast<int>(choice->values.size()); ++i)
+        Check(choice->read(*read_back(toml::value<std::string>(choice->values[i]))) == i,
+              "a choice reads back as written");
+    }
+  }
+  for (const auto& page : Pages())
+    Check(page.title == kRootTitle
+              || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; }),
+          "every Mod Settings page has rows");
+  const Number scale{nullptr, nullptr, 0.2f, 2.0f, 0.05f, false, "x"};
+  Check(Snap(scale, 0.61) == 0.6 && FormatNumber(scale, 0.6) == "0.6x", "sliders snap to their step");
+  const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms"};
+  Check(Snap(timer, 512) == 500 && FormatNumber(timer, 500) == "500 ms", "whole numbers format without decimals");
+}
+
 int main()
 {
   ShipHints();
@@ -686,6 +738,7 @@ int main()
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();
+  ModSettingsCatalog();
   if (failures)
     return EXIT_FAILURE;
   std::cout << "mod logic tests passed\n";

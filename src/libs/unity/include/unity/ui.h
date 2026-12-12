@@ -40,6 +40,14 @@ struct CanvasScaler : Behaviour {
   { Set<"scaleFactor">(value); }
 };
 
+// UnityEngine.UI.Slider; handleRect is the knob the player drags, null on a slider without one.
+struct Slider : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Slider">;
+
+  RectTransform* handleRect()
+  { return Get<"handleRect", RectTransform*>(); }
+};
+
 // UnityEngine.UI.Image; color and raycastTarget come from Graphic.
 struct Image : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Image">;
@@ -65,6 +73,8 @@ struct Image : Behaviour {
   { Set<"preserveAspect">(value); }
   void SetPixelsPerUnitMultiplier(float value)
   { Set<"pixelsPerUnitMultiplier">(value); }
+  Color color()
+  { return Get<"color", Color>(); }
   void SetColor(Color value)
   { Set<"color">(value); }
   void SetRaycastTarget(bool value)
@@ -126,6 +136,7 @@ struct TMP_Text : Behaviour {
   enum class Alignment : int32_t {
     Left   = 0x201,
     Center = 0x202,
+    Right  = 0x204,
   };
   // TMPro.TextOverflowModes, the ones in use.
   enum class Overflow : int32_t {

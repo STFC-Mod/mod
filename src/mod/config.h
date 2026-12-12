@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -146,8 +147,15 @@ public:
   // Re-reads the settings file and makes it current, rebinding shortcuts. A file that does not parse keeps the
   // current settings. [patches] decides which hooks are installed, so its changes wait for a restart. Game thread.
   static bool Reload();
+  // In-game Mod Settings. SetSaveSettings always writes [control] save_settings. SetValue changes [section] key:
+  // with save_settings it is written to the settings file, and otherwise it lasts until the file's own value for
+  // that key changes. The settings are then read again; `apply` sets the value directly when the file cannot be read.
+  // Both fail, changing nothing, when the file cannot take the edit. Game thread.
   static bool SetSaveSettings(bool enabled);
-  static bool SetMirrorSpaceTimer(bool enabled);
+  static bool SetValue(std::string_view section, std::string_view key, const toml::node& value,
+                       const std::function<void(Config&)>& apply);
+  // SetValue for an on/off setting whose live value is `live`.
+  static bool SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled);
   // The frame tick's check: reloads once the settings file has changed and then stayed unchanged for a second.
   static void ReloadIfChanged();
 
@@ -219,9 +227,10 @@ public:
     bool hotkeys_enabled                 = true;
     bool hotkeys_extended                = true;
     bool use_scopely_hotkeys             = false;
+    bool show_modify_shortcuts           = false;
     bool macos_navigation_mouse          = false;
     // Milliseconds within which pressing a ship's number again flies the camera to it.
-    int  select_timer        = 500;
+    int select_timer = 500;
     // The repair shortcut also takes a repair's free speedup and spends speedups down to the free time.
     bool repair_speedups     = true;
     bool enable_experimental = false;
@@ -337,7 +346,7 @@ public:
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.
     bool new_cosmetics_first = false;
     // Restores the Below Deck Ability officer sort option.
-    bool officer_sort              = true;
+    bool officer_sort = true;
     // Shows each player ship's below decks seats under its bridge officers on the scan screen, battle reports and the
     // ship screen, and each side's forbidden and chaos tech on battle reports.
     bool lower_decks               = true;

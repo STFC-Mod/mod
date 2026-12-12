@@ -1,0 +1,493 @@
+// Owns the in-game Mod Settings catalog: the pages, every row's label, help and range, and how a row's change is
+// written to the settings. Labels and grouping follow Guffawaffle's Mod Settings page.
+
+#include "settings/catalog.h"
+
+#include "file.h"
+
+#include <toml++/toml.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
+#include <format>
+#include <type_traits>
+
+namespace mod_settings
+{
+namespace
+{
+  // --- Field access ---
+
+  template <auto Section, auto Member> bool& BoolField(Config& config)
+  { return (config.*Section).*Member; }
+
+  template <auto Section, auto Member> double ReadNumber(const Config& config)
+  { return static_cast<double>((config.*Section).*Member); }
+
+  template <auto Section, auto Member> void WriteNumber(Config& config, double value)
+  {
+    auto& field = (config.*Section).*Member;
+    if constexpr (std::is_integral_v<std::remove_reference_t<decltype(field)>>)
+      field = static_cast<std::remove_reference_t<decltype(field)>>(std::lround(value));
+    else
+      field = static_cast<std::remove_reference_t<decltype(field)>>(value);
+  }
+
+  template <auto Section, auto Member> constexpr bool IsWhole()
+  { return std::is_integral_v<std::remove_reference_t<decltype(std::declval<Config&>().*Section.*Member)>>; }
+
+  template <auto Section, auto Member> int ReadEnum(const Config& config)
+  { return static_cast<int>((config.*Section).*Member); }
+
+  template <auto Section, auto Member> void WriteEnum(Config& config, int value)
+  {
+    auto& field = (config.*Section).*Member;
+    field       = static_cast<std::remove_reference_t<decltype(field)>>(value);
+  }
+
+#define MOD_FIELD(section, key) &Config::section, &decltype(Config::section)::key
+
+#define TOGGLE(page, section, key, label, timing, help)                                                                \
+  Row                                                                                                                  \
+  {                                                                                                                    \
+    page, #section, #key, label, help, Timing::timing, Toggle                                                          \
+    { BoolField<MOD_FIELD(section, key)> }                                                                             \
+  }
+
+#define NUMBER(page, section, key, label, timing, unit, low, high, step, help)                                         \
+  Row                                                                                                                  \
+  {                                                                                                                    \
+    page, #section, #key, label, help, Timing::timing, Number                                                          \
+    {                                                                                                                  \
+      ReadNumber<MOD_FIELD(section, key)>, WriteNumber<MOD_FIELD(section, key)>, low, high, step,                      \
+          IsWhole<MOD_FIELD(section, key)>(), unit                                                                     \
+    }                                                                                                                  \
+  }
+
+#define CHOICE(page, section, key, label, timing, labels, values, help)                                                \
+  Row                                                                                                                  \
+  {                                                                                                                    \
+    page, #section, #key, label, help, Timing::timing, Choice                                                          \
+    { labels, values, ReadEnum<MOD_FIELD(section, key)>, WriteEnum<MOD_FIELD(section, key)> }                          \
+  }
+
+  // --- Pages ---
+
+  constexpr std::string_view kControls      = "Controls";
+  constexpr std::string_view kCamera        = "Camera";
+  constexpr std::string_view kInterface     = "Interface & Scale";
+  constexpr std::string_view kTravel        = "Map & Travel";
+  constexpr std::string_view kPreviews      = "Previews & Cargo";
+  constexpr std::string_view kClaims        = "Claims & Confirmations";
+  constexpr std::string_view kOfficers      = "Officers & Ships";
+  constexpr std::string_view kSearch        = "Search & Filters";
+  constexpr std::string_view kChat          = "Chat";
+  constexpr std::string_view kNotifications = "Notifications";
+  constexpr std::string_view kHud           = "HUD Buttons";
+  constexpr std::string_view kLabels        = "Fleet Labels";
+  constexpr std::string_view kLoading       = "Loading Screens";
+  constexpr std::string_view kAdvanced      = "Advanced & Configuration";
+
+  constexpr Page kPages[] = {
+      {kRootTitle, {}},      {kControls, kRootTitle}, {kCamera, kRootTitle},        {kInterface, kRootTitle},
+      {kTravel, kRootTitle}, {kPreviews, kRootTitle}, {kClaims, kRootTitle},        {kOfficers, kRootTitle},
+      {kSearch, kRootTitle}, {kChat, kRootTitle},     {kNotifications, kRootTitle}, {kHud, kRootTitle},
+      {kLabels, kRootTitle}, {kLoading, kRootTitle},  {kAdvanced, kRootTitle},
+  };
+
+  // --- Choices ---
+
+  const std::vector<std::string_view> kHudLabels{"Auto", "Always", "Never"};
+  const std::vector<std::string_view> kHudValues{"auto", "always", "never"};
+  const std::vector<std::string_view> kLabelDetailLabels{"Native", "Expanded", "Compact", "Threshold"};
+  const std::vector<std::string_view> kLabelDetailValues{"native", "expanded", "compact", "threshold"};
+  const std::vector<std::string_view> kSoundLabels{"Off",   "Default", "Info", "Success", "Warning",
+                                                   "Alarm", "Arrival", "Soft", "Ping",    "Repair"};
+  const std::vector<std::string_view> kSoundValues{"none",  "default", "info", "success", "warning",
+                                                   "alarm", "arrival", "soft", "ping",    "repair"};
+
+  std::string ConfigPath()
+  {
+    const auto path = File::Path(File::Config()).u8string();
+    return {reinterpret_cast<const char*>(path.data()), path.size()};
+  }
+
+  std::vector<Row> BuildRows()
+  {
+    std::vector<Row> rows{
+        TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
+               "Write the changes made here to the settings file. When off, changes last for this session."),
+
+        // Controls
+        TOGGLE(kControls, control, hotkeys_enabled, "Enable mod shortcuts", kLive,
+               "Use the mod's keyboard and mouse shortcuts. Off also turns off the game's own shortcuts."),
+        TOGGLE(kControls, control, hotkeys_extended, "Extended shortcut actions", kLive,
+               "Enable the extended set of mod shortcut actions."),
+        TOGGLE(kControls, control, use_scopely_hotkeys, "Use the game's own shortcuts", kLive,
+               "The game uses its own shortcuts instead of the mod's shortcut bindings."),
+        TOGGLE(kControls, control, show_modify_shortcuts, "Show Modify Shortcuts in Settings", kReopen,
+               "Show the game's own Modify Shortcuts entry in Settings even while the mod's shortcuts are in use."),
+        TOGGLE(kControls, control, queue_enabled, "Enable action queue", kLive,
+               "Turn on the Kir'Shara action queue by default."),
+        TOGGLE(kControls, control, kirshara_fixes, "Kir'Shara queue protections", kLive,
+               "Protect and recover Kir'Shara queues after target or address changes."),
+        TOGGLE(kControls, control, primary_requires_visible_target, "Require a visible primary target", kLive,
+               "Only allow the primary action when the selected target is visible in the current view."),
+        TOGGLE(kControls, control, repair_speedups, "Repair shortcut uses speedups", kLive,
+               "The repair shortcut also claims free repair speedups and spends speedups down to the free time."),
+        NUMBER(kControls, control, select_timer, "Ship selection double-tap", kLive, "ms", 100.0f, 1500.0f, 50.0f,
+               "Pressing a ship's number again within this time flies the camera to it."),
+#if __APPLE__
+        TOGGLE(kControls, control, macos_navigation_mouse, "Mouse back and forward buttons", kLive,
+               "Use the mouse's navigation buttons on macOS."),
+#endif
+        TOGGLE(kControls, ui, arrow_keys_to_select_ship, "Arrow keys select ships", kLive,
+               "Use Left and Right to select the previous or next ship in the fleet management dock."),
+        TOGGLE(kControls, ui, disable_move_keys, "Disable keyboard movement", kLive,
+               "Turn off map movement with the movement keys."),
+        TOGGLE(kControls, ui, disable_escape_exit, "Block Escape exit prompt", kLive,
+               "Stop Escape from opening the game's exit prompt, except for an enabled double-tap."),
+        NUMBER(kControls, ui, disable_escape_exit_timer, "Escape double-tap to exit", kLive, "ms", 0.0f, 1500.0f, 50.0f,
+               "Two Escape presses within this time open the exit prompt. Zero never opens it."),
+
+        // Camera
+        NUMBER(kCamera, graphics, zoom, "System zoom-out distance", kLive, "", 1000.0f, 10000.0f, 250.0f,
+               "The farthest system zoom. Higher values also show labels from farther away."),
+        NUMBER(kCamera, graphics, default_system_zoom, "Default system zoom", kLive, "", 0.0f, 6000.0f, 50.0f,
+               "The zoom used on entering a system. Zero keeps the game's."),
+        TOGGLE(kCamera, graphics, use_presets_as_default, "Use last preset as default zoom", kLive,
+               "A zoom preset you use becomes the default zoom."),
+        NUMBER(kCamera, graphics, system_zoom_preset_1, "Zoom preset 1", kLive, "", 0.0f, 6000.0f, 50.0f,
+               "Distance for zoom preset 1."),
+        NUMBER(kCamera, graphics, system_zoom_preset_2, "Zoom preset 2", kLive, "", 0.0f, 6000.0f, 50.0f,
+               "Distance for zoom preset 2."),
+        NUMBER(kCamera, graphics, system_zoom_preset_3, "Zoom preset 3", kLive, "", 0.0f, 6000.0f, 50.0f,
+               "Distance for zoom preset 3."),
+        NUMBER(kCamera, graphics, system_zoom_preset_4, "Zoom preset 4", kLive, "", 0.0f, 6000.0f, 50.0f,
+               "Distance for zoom preset 4."),
+        NUMBER(kCamera, graphics, system_zoom_preset_5, "Zoom preset 5", kLive, "", 0.0f, 10000.0f, 50.0f,
+               "Distance for zoom preset 5."),
+        NUMBER(kCamera, graphics, keyboard_zoom_speed, "Keyboard zoom speed", kLive, "", 25.0f, 1000.0f, 25.0f,
+               "How fast the zoom keys zoom in System View."),
+        NUMBER(kCamera, graphics, system_pan_speed, "System pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
+               "System View panning speed multiplier."),
+        NUMBER(kCamera, graphics, galaxy_pan_speed, "Galaxy pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
+               "Galaxy View panning speed multiplier."),
+        NUMBER(kCamera, graphics, system_pan_momentum_falloff, "Pan glide", kLive, "", 0.0f, 0.99f, 0.01f,
+               "How much panning speed is kept after letting go. Higher values glide longer."),
+        TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
+               "Keep the system camera free when selecting a target."),
+        NUMBER(kCamera, graphics, haven_zoom, "Haven zoom-out distance", kLive, "", 0.0f, 6000.0f, 250.0f,
+               "The farthest Haven zoom. Zero keeps the game's."),
+        NUMBER(kCamera, graphics, interior_zoom_scale, "Station interior zoom-out", kLive, "x", 1.0f, 4.0f, 0.1f,
+               "Multiplies the station interior's zoom-out limit. One keeps the game's."),
+
+        // Interface & Scale
+        NUMBER(kInterface, graphics, ui_scale, "Interface scale", kLive, "x", 0.2f, 2.0f, 0.05f,
+               "Scale of the game interface."),
+        NUMBER(kInterface, graphics, ui_scale_step, "Scale shortcut step", kLive, "x", 0.01f, 0.5f, 0.01f,
+               "How much the interface scale shortcuts change the scale."),
+        NUMBER(kInterface, graphics, ui_scale_ship, "Ship scale", kLive, "x", 0.25f, 3.0f, 0.05f,
+               "Scale of ship models in System View."),
+        NUMBER(kInterface, graphics, ui_scale_viewer, "Viewer scale", kReopen, "x", 0.25f, 3.0f, 0.05f,
+               "Scale of the ship and officer viewers."),
+        NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
+               "Scale of the system planet backdrop."),
+#if _WIN32
+        TOGGLE(kInterface, graphics, allow_cursor, "Allow cursor changes", kLive,
+               "Let the game replace the mouse cursor."),
+        TOGGLE(kInterface, graphics, free_resize, "Free window resizing", kRestart, "Allow any window size."),
+#endif
+        TOGGLE(kInterface, ui, only_show_first_popup, "Show only the first popup", kLive,
+               "Show the first popup advert and suppress the rest."),
+        TOGGLE(kInterface, ui, focus_search, "Search-focus shortcut", kLive,
+               "Allow the shortcut that focuses the search box on supported screens."),
+        TOGGLE(kInterface, ui, new_cosmetics_first, "New cosmetics first", kReopen,
+               "List new avatars, frames and player titles first on the avatar selection screen."),
+
+        // Map & Travel
+        TOGGLE(kTravel, graphics, galactic_anomaly_timer, "Galactic Anomaly timer", kLive,
+               "Show the remaining Galactic Anomaly time below Help All, Engage and Claim."),
+        TOGGLE(kTravel, graphics, mirror_space_timer, "Mirror Space timer", kLive,
+               "Show the remaining Mirror Space time."),
+        Row{kTravel, "ui", "auto_confirm_instant_warp", "Instant warp auto-confirm",
+            "Answer the instant-warp prompt automatically with regular warp or instant jump.", Timing::kLive,
+            Choice{{"Ask", "Warp", "Jump"},
+                   {"none", "warp", "jump"},
+                   ReadEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>,
+                   WriteEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>}},
+
+        // Previews & Cargo
+        TOGGLE(kPreviews, ui, disable_preview_locate, "Block Locate with an open preview", kLive,
+               "Stop the Locate shortcut while a ship or node preview is open."),
+        TOGGLE(kPreviews, ui, disable_preview_recall, "Block Recall with an open preview", kLive,
+               "Stop the Recall shortcut while a ship or node preview is open."),
+        TOGGLE(kPreviews, ui, show_cargo_default, "Automatically open cargo", kLive,
+               "Show the cargo of a selected target when its preview opens."),
+        TOGGLE(kPreviews, ui, show_player_cargo, "Player cargo", kLive, "Show cargo for player fleets."),
+        TOGGLE(kPreviews, ui, show_station_cargo, "Station cargo", kLive, "Show cargo for stations."),
+        TOGGLE(kPreviews, ui, show_hostile_cargo, "Hostile cargo", kLive, "Show cargo for hostiles."),
+        TOGGLE(kPreviews, ui, show_armada_cargo, "Armada cargo", kLive, "Show cargo for Armada targets."),
+        TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,
+               "Start inspecting another player's occupied mining node when player cargo opens."),
+        TOGGLE(kPreviews, ui, mining_preview_cargo_first, "Mining preview starts with cargo", kLive,
+               "Start with cargo, then ship strength, then the mining card. Off swaps the first two."),
+        TOGGLE(kPreviews, ui, highlight_opc_fleets, "Highlight over-capacity fleets", kLive,
+               "Highlight your deployed ships when their cargo exceeds the protected capacity."),
+        TOGGLE(kPreviews, ui, fleet_hud_opc_eta, "Protected cargo time", kLive,
+               "Show when a mining ship will exceed protected capacity or finish the node safely."),
+#if _WIN32
+        TOGGLE(kPreviews, ui, instant_cargo_counter, "Instant cargo counter", kRestart,
+               "Show cargo used and capacity at once instead of counting up."),
+#endif
+        TOGGLE(kPreviews, ui, format_cargo_values, "Format cargo values", kRestart,
+               "Use Cargo decimal places for abbreviated cargo values."),
+        NUMBER(kPreviews, ui, cargo_significant_decimals, "Cargo decimal places", kReopen, "", 0.0f, 6.0f, 1.0f,
+               "Decimal places in abbreviated cargo values such as 1.25M."),
+
+        // Claims & Confirmations
+        TOGGLE(kClaims, ui, auto_open_bulk_claim_flyout, "Automatically open bulk claims", kLive,
+               "Open the bulk gift claim drawer automatically."),
+        TOGGLE(kClaims, ui, daily_bulk_claim_toggle_default_on, "Daily bulk claims on by default", kLive,
+               "Turn the Daily Goals Claim All toggle on the first time the screen opens each session."),
+        TOGGLE(kClaims, ui, always_skip_reveal_sequence, "Skip reward reveal sequences", kLive,
+               "Skip the reveal animation and open the boxes."),
+        TOGGLE(kClaims, ui, auto_confirm_ft_upgrade, "Confirm Forbidden Tech upgrades", kLive,
+               "Confirm Forbidden Tech level and tier upgrades automatically."),
+        TOGGLE(kClaims, ui, auto_confirm_alliance_contribution, "Confirm max-level alliance contributions", kLive,
+               "Skip the max-level warning when contributing to an alliance."),
+        TOGGLE(kClaims, ui, auto_confirm_reveal_ability, "Confirm Excelsior reveal", kLive,
+               "Skip the Excelsior Decloaking Deflector confirmation."),
+        TOGGLE(kClaims, ui, disable_exchange_all, "Hide artifact Exchange All", kReopen,
+               "Hide Exchange All in the artifact shards popup. Single exchanges stay."),
+        NUMBER(kClaims, ui, extend_chest_purchase_max, "Maximum chest quantity", kRestart, "", 0.0f, 160.0f, 1.0f,
+               "Maximum for tagged chest-purchase sliders. Zero turns this off."),
+        TOGGLE(kClaims, ui, extend_donation_slider, "Extend donation slider", kReopen,
+               "Extend the donation slider up to Maximum donation quantity."),
+        NUMBER(kClaims, ui, extend_donation_max, "Maximum donation quantity", kReopen, "", 1.0f, 500.0f, 1.0f,
+               "The extended donation slider's maximum."),
+
+        // Officers & Ships
+        TOGGLE(kOfficers, ui, double_click_to_assign_ship, "Double-click to assign ship", kLive,
+               "Double-click a ship in the fleet management dock to assign it."),
+        TOGGLE(kOfficers, ui, dock_syncmanagement, "Keep dock selection in sync", kLive,
+               "Keep the dock selection in sync with Manage Ships."),
+        TOGGLE(kOfficers, ui, officer_sort, "Below Deck Ability sorting", kRestart,
+               "Restore the Below Deck Ability officer sort option."),
+        TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
+               "Show below-decks officers on scans, battle reports and the ship screen."),
+        TOGGLE(kOfficers, ui, forbidden_tech_ship_name, "Forbidden Tech ship name", kReopen,
+               "Show the equipped ship's name in Forbidden Tech details."),
+        TOGGLE(kOfficers, buffs, use_out_of_dock_power, "Use out-of-dock power", kRestart,
+               "Show out-of-dock power for docked ships."),
+        TOGGLE(kOfficers, ui, reverse_haven_history, "Newest Haven help first", kReopen,
+               "Show the newest Haven help-history entries first."),
+
+        // Search & Filters
+        TOGGLE(kSearch, ui, artifact_search, "Artifact Gallery search", kReopen,
+               "Add a search box and a Hide max filter to the Artifact Gallery."),
+        TOGGLE(kSearch, ui, exocomp_search, "Exocomp search", kReopen, "Add a search box for owned exocomps."),
+        TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
+        TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
+               "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
+               "Add a search box to Forbidden Tech and Chaos Tech."),
+
+        // Chat
+        TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
+        TOGGLE(kChat, ui, auto_open_chat, "Open alliance chat on login", kLive,
+               "Open the alliance side chat once per login."),
+        NUMBER(kChat, ui, default_chat_width, "Side chat width", kReopen, "", 0.0f, 1500.0f, 25.0f,
+               "The side chat's initial width. Zero keeps the game's."),
+        TOGGLE(kChat, ui, disable_galaxy_chat, "Disable galaxy chat", kRestart, "Remove Galaxy chat."),
+        TOGGLE(kChat, ui, disable_veil_chat, "Disable Veil chat", kRestart, "Remove Veil chat."),
+
+        // Notifications
+        CHOICE(kNotifications, audio, alert_victory, "Victory sound", kLive, kSoundLabels, kSoundValues,
+               "The sound played for a victory banner."),
+        CHOICE(kNotifications, audio, alert_defeat, "Defeat sound", kLive, kSoundLabels, kSoundValues,
+               "The sound played for a defeat banner."),
+        CHOICE(kNotifications, audio, alert_armada_created, "Armada created sound", kLive, kSoundLabels, kSoundValues,
+               "The sound played when an Armada is created."),
+        CHOICE(kNotifications, audio, alert_armada_battle_won, "Armada victory sound", kLive, kSoundLabels,
+               kSoundValues, "The sound played for an Armada victory."),
+        CHOICE(kNotifications, audio, alert_armada_battle_lost, "Armada defeat sound", kLive, kSoundLabels,
+               kSoundValues, "The sound played for an Armada defeat."),
+
+        // HUD Buttons
+        CHOICE(kHud, ui, hud_q_trials, "Q's Trials", kLive, kHudLabels, kHudValues,
+               "When the Q's Trials HUD button shows."),
+        CHOICE(kHud, ui, hud_field_training, "Field Training", kLive, kHudLabels, kHudValues,
+               "When the Field Training HUD button shows."),
+        CHOICE(kHud, ui, hud_outposts, "Outposts", kLive, kHudLabels, kHudValues,
+               "When the Outposts HUD button shows."),
+        CHOICE(kHud, ui, hud_missions, "Missions", kLive, kHudLabels, kHudValues,
+               "When the Missions HUD button shows."),
+
+        // Fleet Labels
+        Row{kLabels, "graphics", "zoom_label_player_detail", "Player label detail",
+            "The detail shown on player fleet labels in System View.", Timing::kLive,
+            Choice{kLabelDetailLabels, kLabelDetailValues,
+                   [](const Config& c) { return static_cast<int>(c.graphics.zoom_label_player.detail); },
+                   [](Config& c, int v) { c.graphics.zoom_label_player.detail = static_cast<FleetLabelDetail>(v); }}},
+        Row{kLabels, "graphics", "zoom_label_player_threshold", "Player label threshold",
+            "With Threshold detail, the zoom where player labels turn compact: 0 is always compact, 1 always "
+            "expanded.",
+            Timing::kLive,
+            Number{[](const Config& c) { return static_cast<double>(c.graphics.zoom_label_player.zoom_threshold); },
+                   [](Config& c, double v) { c.graphics.zoom_label_player.zoom_threshold = static_cast<float>(v); },
+                   0.0f, 1.0f, 0.01f, false, ""}},
+        Row{kLabels, "graphics", "zoom_label_non_player_detail", "Other label detail",
+            "The detail shown on other fleets' labels in System View.", Timing::kLive,
+            Choice{
+                kLabelDetailLabels, kLabelDetailValues,
+                [](const Config& c) { return static_cast<int>(c.graphics.zoom_label_non_player.detail); },
+                [](Config& c, int v) { c.graphics.zoom_label_non_player.detail = static_cast<FleetLabelDetail>(v); }}},
+        Row{kLabels, "graphics", "zoom_label_non_player_threshold", "Other label threshold",
+            "With Threshold detail, the zoom where other fleets' labels turn compact.", Timing::kLive,
+            Number{[](const Config& c) { return static_cast<double>(c.graphics.zoom_label_non_player.zoom_threshold); },
+                   [](Config& c, double v) { c.graphics.zoom_label_non_player.zoom_threshold = static_cast<float>(v); },
+                   0.0f, 1.0f, 0.01f, false, ""}},
+
+        // Loading Screens
+        TOGGLE(kLoading, graphics, loader_enabled, "Custom loading background", kRestart,
+               "Use the mod's loading image on the login screen."),
+        TOGGLE(kLoading, graphics, loader_transition, "Custom transition background", kRestart,
+               "Use the loading image on transition screens."),
+        TOGGLE(kLoading, graphics, loader_transition_black, "Black transition background", kRestart,
+               "Keep a black background on transition screens."),
+        TOGGLE(kLoading, graphics, loader_tip_enabled, "Loading tips", kRestart, "Show the custom loading-screen tip."),
+        NUMBER(kLoading, graphics, loader_logo_scale, "Loading logo scale", kRestart, "x", 0.25f, 3.0f, 0.05f,
+               "Size of the logo on the loading screen."),
+
+        // Advanced & Configuration
+        Row{kAdvanced, {}, {}, "Settings file", "Where the mod reads its settings.", Timing::kLive, Info{ConfigPath}},
+        Row{kAdvanced,
+            {},
+            {},
+            "Kept in the settings file",
+            "Settings that stay in the settings file.",
+            Timing::kLive,
+            Info{[] {
+              return std::string("Shortcuts, ship lists, banner lists, sync, [patches] and [config] are edited in the "
+                                 "settings file.");
+            }}},
+    };
+    return rows;
+  }
+
+#undef TOGGLE
+#undef NUMBER
+#undef CHOICE
+#undef MOD_FIELD
+
+  // The value as TOML stores it: a float setting keeps the shortest text that reads back as the same float.
+  double FloatPrecision(double value)
+  {
+    char       text[32];
+    const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
+    return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
+  }
+} // namespace
+
+std::span<const Page> Pages()
+{ return kPages; }
+
+std::span<const Row> Rows()
+{
+  static const std::vector<Row> rows = BuildRows();
+  return rows;
+}
+
+std::string Row::Id() const
+{ return section.empty() ? std::format("mod.info.{}", label) : std::format("mod.{}.{}", section, key); }
+
+std::string Row::DisplayLabel() const
+{ return timing == Timing::kRestart ? std::format("{} (restart)", label) : std::string(label); }
+
+const Row* FindRow(std::string_view id)
+{
+  for (const auto& row : Rows())
+    if (row.Id() == id)
+      return &row;
+  return nullptr;
+}
+
+bool ToggleValue(const Row& row)
+{
+  const auto* toggle = std::get_if<Toggle>(&row.control);
+  return toggle && toggle->field(Config::Get());
+}
+
+double NumberValue(const Row& row)
+{
+  const auto* number = std::get_if<Number>(&row.control);
+  return number ? number->read(Config::Get()) : 0.0;
+}
+
+int ChoiceValue(const Row& row)
+{
+  const auto* choice = std::get_if<Choice>(&row.control);
+  return choice ? choice->read(Config::Get()) : -1;
+}
+
+bool SetToggle(const Row& row, bool value)
+{
+  const auto* toggle = std::get_if<Toggle>(&row.control);
+  if (!toggle)
+    return false;
+  if (row.section == "control" && row.key == "save_settings")
+    return Config::SetSaveSettings(value);
+  return Config::SetBoolean(row.section, row.key, toggle->field(Config::Get()), value);
+}
+
+bool SetNumber(const Row& row, double value)
+{
+  const auto* number = std::get_if<Number>(&row.control);
+  if (!number || !std::isfinite(value))
+    return false;
+  value            = Snap(*number, value);
+  const auto write = number->write;
+  const auto apply = [write, value](Config& config) { write(config, value); };
+  if (number->whole)
+    return Config::SetValue(row.section, row.key, toml::value<int64_t>(std::llround(value)), apply);
+  return Config::SetValue(row.section, row.key, toml::value<double>(value), apply);
+}
+
+bool SetChoice(const Row& row, int index)
+{
+  const auto* choice = std::get_if<Choice>(&row.control);
+  if (!choice || index < 0 || static_cast<size_t>(index) >= choice->values.size())
+    return false;
+  const auto write = choice->write;
+  return Config::SetValue(row.section, row.key, toml::value<std::string>(choice->values[index]),
+                          [write, index](Config& config) { write(config, index); });
+}
+
+double Snap(const Number& number, double value)
+{
+  if (number.step > 0.0f)
+    value = number.slider_min + std::round((value - number.slider_min) / number.step) * number.step;
+  return number.whole ? std::round(value) : FloatPrecision(value);
+}
+
+std::string FormatNumber(const Number& number, double value)
+{
+  std::string text;
+  if (number.whole) {
+    text = std::format("{}", std::llround(value));
+  } else {
+    // Two decimals at most, without trailing zeros.
+    text = std::format("{:.2f}", value);
+    while (text.ends_with('0'))
+      text.pop_back();
+    if (text.ends_with('.'))
+      text.pop_back();
+  }
+  if (number.unit.empty())
+    return text;
+  return number.unit == "x" ? text + "x" : std::format("{} {}", text, number.unit);
+}
+} // namespace mod_settings

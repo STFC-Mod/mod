@@ -126,6 +126,9 @@ queue_enabled = true
 
 # If you prefer to use Scopely's hotkeys set this to true
 use_scopely_hotkeys = false
+# Show the game's Settings > Modify Shortcuts entry while the mod's shortcuts are in use.
+# It always shows when use_scopely_hotkeys is true or hotkeys_enabled is false.
+show_modify_shortcuts = false
 
 # Subgroup: Options
 # -----------------

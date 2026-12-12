@@ -139,7 +139,10 @@ int main()
     Check(Config::Sync::Get() == current && Shortcut::Describe(Action::kQuit) == "F2"
               && Config::Get().graphics.ui_scale == ui_scale,
           "a rejected reload changes neither settings, snapshots nor bindings");
-    const auto path        = directory / config_name;
+    const auto path     = directory / config_name;
+    const auto SetTimer = [](bool enabled) {
+      return Config::SetBoolean("graphics", "mirror_space_timer", Config::Get().graphics.mirror_space_timer, enabled);
+    };
     const auto write_bytes = [&](std::string_view value) {
       std::ofstream out(path, std::ios::binary);
       out.exceptions(std::ios::badbit | std::ios::failbit);
@@ -148,8 +151,7 @@ int main()
     const std::string initial = "# profile\n[graphics]\n";
     write_bytes(initial);
     Check(Config::Reload() && !Config::Get().control.save_settings, "in-game saving defaults off");
-    Check(Config::SetMirrorSpaceTimer(true) && Config::Get().graphics.mirror_space_timer
-              && ReadConfigText(path) == initial,
+    Check(SetTimer(true) && Config::Get().graphics.mirror_space_timer && ReadConfigText(path) == initial,
           "temporary timer leaves the primary file byte-for-byte intact");
     const std::string unrelated = initial + "ui_scale = 1.5\n";
     write_bytes(unrelated);
@@ -159,23 +161,23 @@ int main()
           "enabling saves only the preference");
     Check(Config::Reload() && Config::Get().control.save_settings && Config::Get().graphics.mirror_space_timer,
           "reloading the preference keeps a prior temporary change");
-    Check(Config::SetMirrorSpaceTimer(false) && Config::SetMirrorSpaceTimer(true), "future timer edits can be saved");
+    Check(SetTimer(false) && SetTimer(true), "future timer edits can be saved");
     const auto persisted = ReadConfigText(path);
     Check(persisted.contains("mirror_space_timer = true") && Config::SetSaveSettings(false),
           "future timer edits persist and the switch can be turned off");
     const auto disabled = ReadConfigText(path);
-    Check(disabled.contains("save_settings = false") && Config::SetMirrorSpaceTimer(false)
-              && ReadConfigText(path) == disabled && Config::Reload() && !Config::Get().graphics.mirror_space_timer,
+    Check(disabled.contains("save_settings = false") && SetTimer(false) && ReadConfigText(path) == disabled
+              && Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "turning saving off persists itself and subsequent timer edits stay in memory");
     write_bytes(initial + "mirror_space_timer = false\n");
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "manual timer edit replaces temporary intent");
-    Check(Config::SetMirrorSpaceTimer(true), "new temporary edit after a manual change");
+    Check(SetTimer(true), "new temporary edit after a manual change");
     write_bytes(initial);
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "removing the timer key restores its default");
     write_bytes("[broken");
-    Check(!Config::SetSaveSettings(true) && !Config::Get().control.save_settings && Config::SetMirrorSpaceTimer(true)
+    Check(!Config::SetSaveSettings(true) && !Config::Get().control.save_settings && SetTimer(true)
               && ReadConfigText(path) == "[broken",
           "a failed opt-in leaves temporary mode usable even with an invalid primary file");
     write_bytes(initial + "mirror_space_timer = false\n");
@@ -186,28 +188,27 @@ int main()
                                  "'mirror_space_timer' = false  # timer\r\n";
     write_bytes(comments);
     Check(Config::Reload() && Config::Get().control.save_settings, "manual opt-in activates persistence");
-    Check(Config::SetMirrorSpaceTimer(true) && Config::Get().graphics.mirror_space_timer, "timer applies immediately");
+    Check(SetTimer(true) && Config::Get().graphics.mirror_space_timer, "timer applies immediately");
     auto saved = comments;
     saved.replace(saved.find("false"), 5, "true");
     Check(ReadConfigText(path) == saved, "timer save preserves comments, quoted keys and CRLF");
     Check(Config::Reload() && Config::Get().graphics.mirror_space_timer, "saved timer is read on reload");
-    Check(Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == comments, "timer switches off again");
+    Check(SetTimer(false) && ReadConfigText(path) == comments, "timer switches off again");
 
     for (const auto* document :
          {"", "[ui]\n", "[graphics] # no newline", "graphics.zoom = 10\n", "graphics = { zoom = 12 }\n",
           "[graphics.other]\ncustom = nan\n", "[graphics.other]\nmirror_space_timer = false\n",
           "\xEF\xBB\xBFgraphics = { 'cafÃ©' = 1, mirror_space_timer = false }\r\n"}) {
       write_bytes(document);
-      Check(Config::SetSaveSettings(true) && Config::SetMirrorSpaceTimer(true) && Config::Reload()
+      Check(Config::SetSaveSettings(true) && SetTimer(true) && Config::Reload()
                 && Config::Get().graphics.mirror_space_timer,
             "set timer with missing key or nonstandard TOML layout");
     }
     write_bytes("graphics = 42\n");
-    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path) == "graphics = 42\n"
-              && Config::Get().graphics.mirror_space_timer,
+    Check(!SetTimer(false) && ReadConfigText(path) == "graphics = 42\n" && Config::Get().graphics.mirror_space_timer,
           "invalid section leaves file and runtime alone");
     write_bytes("[graphics]\nmirror_space_timer = 'manual'\n");
-    Check(!Config::SetMirrorSpaceTimer(false) && ReadConfigText(path).contains("'manual'"), "declines a non-boolean");
+    Check(!SetTimer(false) && ReadConfigText(path).contains("'manual'"), "declines a non-boolean");
     write_bytes("[graphics]\n# external edit\n");
     Check(!ReplaceConfigText(path, "[graphics]\nmirror_space_timer = true\n", "[graphics]\n")
               && ReadConfigText(path).contains("# external edit"),
@@ -235,9 +236,30 @@ int main()
           "the original TOML is restored byte for byte after a partial Windows replacement");
 #endif
 
+    // Numbers and named choices save as TOML literals and apply through the reader, like the switches.
+    const auto set_scale = [](double value) {
+      return Config::SetValue("graphics", "ui_scale", toml::value<double>(value),
+                              [value](Config& config) { config.graphics.ui_scale = static_cast<float>(value); });
+    };
+    const auto set_hud = [](std::string_view value) {
+      return Config::SetValue("ui", "hud_missions", toml::value<std::string>(value), [](Config&) {});
+    };
+    write_bytes("[graphics]\nui_scale = 1 # scale\n");
+    Check(Config::Reload() && Config::SetSaveSettings(false) && set_scale(0.75)
+              && Config::Get().graphics.ui_scale == 0.75f && ReadConfigText(path).contains("ui_scale = 1 #"),
+          "an unsaved number applies without touching the file");
+    Check(Config::Reload() && Config::Get().graphics.ui_scale == 0.75f, "an unsaved number survives a reload");
+    Check(Config::SetSaveSettings(true) && set_scale(0.6) && ReadConfigText(path).contains("ui_scale = 0.6 # scale")
+              && Config::Get().graphics.ui_scale == 0.6f,
+          "a saved number replaces only its literal");
+    Check(set_hud("never") && ReadConfigText(path).contains("hud_missions = \"never\"")
+              && Config::Get().ui.hud_missions == MissionHudVisibility::kNever,
+          "a choice saves its name");
+    write_bytes("[graphics]\nui_scale = \"big\"\n");
+    Check(!set_scale(1.0) && ReadConfigText(path).contains("\"big\""), "declines to overwrite another kind of value");
     const auto before_invalid = Config::Sync::Get();
     Write("[broken");
-    Check(!Config::SetMirrorSpaceTimer(false) && !Config::Reload() && Config::Sync::Get() == before_invalid,
+    Check(!SetTimer(false) && !Config::Reload() && Config::Sync::Get() == before_invalid,
           "invalid TOML preserves the current settings");
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

@@ -187,6 +187,7 @@ constexpr const Feature* kFeatures[] = {
     &kTechSearch,
     // settings.cc
     &kModSettings,
+    &kShortcutsEntry,
     // shop.cc
     &kGiftsAutoOpen,
     &kShopLimits,

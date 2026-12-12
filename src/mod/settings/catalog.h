@@ -1,0 +1,100 @@
+#pragma once
+
+// The in-game Mod Settings pages: every row, the setting it shows and how a change is applied and saved. Game-free,
+// so tests check it against the settings reader; features/settings.cc builds the native rows from it.
+
+#include "config.h"
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace mod_settings
+{
+// When a change takes effect.
+enum class Timing : uint8_t {
+  kLive,
+  // The affected screen shows it once reopened.
+  kReopen,
+  // After the next restart.
+  kRestart,
+};
+
+// An on/off setting.
+struct Toggle {
+  bool& (*field)(Config&);
+};
+
+// A number shown as a slider over a convenient range. Values outside the range stay until the slider is moved.
+struct Number {
+  double (*read)(const Config&);
+  void (*write)(Config&, double);
+  float slider_min, slider_max, step;
+  // Integer settings are written as TOML integers.
+  bool             whole;
+  std::string_view unit;
+};
+
+// One of a fixed set of values, written to TOML by name.
+struct Choice {
+  std::vector<std::string_view> labels;
+  // The TOML name of each choice, in the same order.
+  std::vector<std::string_view> values;
+  int (*read)(const Config&);
+  void (*write)(Config&, int);
+};
+
+// Read-only text, such as where the settings file is.
+struct Info {
+  std::string (*text)();
+};
+
+struct Page {
+  // Also the page's title; unique among pages.
+  std::string_view title;
+  // The page it opens from; empty for the Mod Settings page itself.
+  std::string_view parent;
+};
+
+struct Row {
+  std::string_view page;
+  // The TOML setting; empty for Info rows.
+  std::string_view                           section, key;
+  std::string_view                           label, help;
+  Timing                                     timing = Timing::kLive;
+  std::variant<Toggle, Number, Choice, Info> control;
+
+  // Unique among rows: "mod.graphics.zoom", or "mod.info.<label>" for Info rows.
+  std::string Id() const;
+  // The label as shown, marked when the change waits for a restart.
+  std::string DisplayLabel() const;
+};
+
+// The title of the Mod Settings page itself.
+inline constexpr std::string_view kRootTitle = "Mod Settings";
+
+// Pages in display order, each after its parent.
+std::span<const Page> Pages();
+// Rows in display order. The first is [control] save_settings, shown on the Mod Settings page itself.
+std::span<const Row> Rows();
+const Row*           FindRow(std::string_view id);
+
+// The value a row shows.
+bool   ToggleValue(const Row& row);
+double NumberValue(const Row& row);
+int    ChoiceValue(const Row& row);
+
+// Changes a row's setting as the player asked, saving it when [control] save_settings is on. False, with nothing
+// changed, when the settings file cannot take the value. Game thread.
+bool SetToggle(const Row& row, bool value);
+bool SetNumber(const Row& row, double value);
+bool SetChoice(const Row& row, int index);
+
+// A number snapped to its slider step and kept to float precision, as it is written to TOML.
+double Snap(const Number& number, double value);
+// The value as a slider label shows it: "0.6", "350", "1250 ms".
+std::string FormatNumber(const Number& number, double value);
+} // namespace mod_settings

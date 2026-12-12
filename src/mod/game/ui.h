@@ -132,6 +132,10 @@ struct LocaleTextContext : il2cpp::Object {
   // Fills the {N} slots of the localized text, e.g. "+{0}% Damage".
   void SetTextParameters(il2cpp::Array<Il2CppObject*>* parameters)
   { Set<"TextParameters">(parameters); }
+
+  // A context for `identifier`. Text with no entry in the game's locale shows as the identifier itself.
+  static LocaleTextContext* New(std::string_view identifier, std::string_view category = {})
+  { return il2cpp::New<LocaleTextContext>(il2cpp::NewString(identifier), il2cpp::NewString(category)); }
 };
 
 // Two ways into the game's localization, each used where the game itself uses it: LocaleUtilities for texts with
@@ -211,6 +215,14 @@ struct GenericButtonContext : il2cpp::Object {
   { return Get<"Interactable", bool>(); }
   void SetInteractable(bool value)
   { Set<"Interactable">(value); }
+  LocaleTextContext* MainText()
+  { return Get<"MainTextContext", LocaleTextContext*>(); }
+  // The button shows MainText only while OverrideLabelConfiguration is on; otherwise its prefab's own text.
+  void SetMainText(LocaleTextContext* value)
+  {
+    Set<"MainTextContext">(value);
+    Set<"OverrideLabelConfiguration">(true);
+  }
 };
 
 struct GenericButtonWidget : Widget<GenericButtonContext> {

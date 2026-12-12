@@ -1,81 +1,631 @@
-// [patches] nativesettingshooks adds Mod Settings for [control] save_settings and [graphics] mirror_space_timer.
+// [patches] nativesettingshooks adds the Mod Settings pages to the game's Settings screen, with a row for each setting
+// in settings/catalog.cc, and leaves out the game's Modify Shortcuts entry unless [control] show_modify_shortcuts, or
+// the game's own shortcuts being in use, calls for it. Every row that opens a drawer of choices, the game's own
+// included, also shows its current choice.
 #include "config.h"
 #include "features/features.h"
+#include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
+
+// Generated into the Zig build cache from assets/.
+#include "embedded_logo_image.h"
 
 #include "game/settings.h"
 
 #include <il2cpp/hook.h>
 #include <spdlog/spdlog.h>
+#include <unity/ui.h>
 
+#include <chrono>
+#include <format>
+#include <map>
+#include <optional>
+#include <string>
+#include <unordered_set>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace
 {
-constexpr std::string_view kModSettingsTitle = "Mod Settings";
-struct SettingsToggle {
-  std::string_view label;
-  bool (*read)();
-  bool (*write)(bool);
-  mod_settings::NativeCallback<bool> getter;
+using mod_settings::Row;
+
+// --- Rows ---
+
+struct ModRowRef {
+  const Row* row = nullptr;
 };
-SettingsToggle            save_settings{"Save changes to TOML",
-                                        [] { return Config::Get().control.save_settings; },
-                                        Config::SetSaveSettings,
-                                        {}};
-SettingsToggle            mirror_timer{"Mirror Space timer",
-                                       [] { return Config::Get().graphics.mirror_space_timer; },
-                                       Config::SetMirrorSpaceTimer,
-                                       {}};
-constexpr SettingsToggle* kToggles[] = {&save_settings, &mirror_timer};
 
-mod_settings::NativeCallback<void, bool> toggle_set;
-mod_settings::NativeCallback<int>        settings_query;
-
-template <SettingsToggle& Row> bool ToggleValue(Il2CppObject*, const MethodInfo*)
-{ return Row.read(); }
-void ToggleRenderCallback(Il2CppObject*, bool, const MethodInfo*) {}
-int  ModSettingsVisible(Il2CppObject*, const MethodInfo*)
-{ return 0; } // OptionState.Visible
-
-SettingsToggle* FindToggle(ToggleOptionContext* row)
+const std::map<std::string, const Row*, std::less<>>& ModRowsById()
 {
-  if (row && settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(row->Query())))
-    for (auto* toggle : kToggles)
-      if (row->HasLabel(toggle->label))
-        return toggle;
-  return nullptr;
+  static const auto rows = [] {
+    std::map<std::string, const Row*, std::less<>> map;
+    for (const auto& row : mod_settings::Rows())
+      map.emplace(row.Id(), &row);
+    return map;
+  }();
+  return rows;
 }
 
-thread_local ToggleOptionWidget* rendering_toggle = nullptr;
-void                             ToggleOptionWidget_SetWidgetData_Hook(auto original, ToggleOptionWidget* _this)
+ModRowRef ParseModRowId(std::string_view identifier)
 {
-  if (!FindToggle(_this->Context()))
+  ModRowRef  ref;
+  const auto found = ModRowsById().find(identifier);
+  ref.row          = found == ModRowsById().end() ? nullptr : found->second;
+  return ref;
+}
+
+// --- Native callbacks ---
+
+// The Settings screen calls these through delegates that carry no row, only while a row's widget renders; the
+// widget hooks below record which row that is. A choice's drawer calls its pair while it is open, for the row
+// that opened it.
+mod_settings::NativeCallback<bool>          toggle_get;
+mod_settings::NativeCallback<void, bool>    toggle_set;
+mod_settings::NativeCallback<float>         slider_get;
+mod_settings::NativeCallback<void, float>   slider_set;
+mod_settings::NativeCallback<int>           drawer_get;
+mod_settings::NativeCallback<void, int>     drawer_set;
+mod_settings::NativeCallback<Il2CppString*> text_get;
+mod_settings::NativeCallback<int>           settings_query;
+thread_local ModRowRef                      rendering_mod_row;
+thread_local il2cpp::Object*                rendering_widget = nullptr;
+// The Choice row whose drawer was opened last; only one drawer shows at a time.
+const Row* drawer_mod_row = nullptr;
+
+bool ToggleGet(Il2CppObject*, const MethodInfo*)
+{ return rendering_mod_row.row && mod_settings::ToggleValue(*rendering_mod_row.row); }
+float SliderGet(Il2CppObject*, const MethodInfo*)
+{ return rendering_mod_row.row ? static_cast<float>(mod_settings::NumberValue(*rendering_mod_row.row)) : 0.0f; }
+int DrawerGet(Il2CppObject*, const MethodInfo*)
+{ return drawer_mod_row ? mod_settings::ChoiceValue(*drawer_mod_row) : -1; }
+void DrawerSet(Il2CppObject*, int index, const MethodInfo*)
+{
+  if (!drawer_mod_row || index == mod_settings::ChoiceValue(*drawer_mod_row))
+    return;
+  if (!mod_settings::SetChoice(*drawer_mod_row, index))
+    spdlog::warn("[ModSettings] could not change {}.{}", drawer_mod_row->section, drawer_mod_row->key);
+}
+Il2CppString* TextGet(Il2CppObject*, const MethodInfo*)
+{
+  if (!rendering_mod_row.row)
+    return il2cpp::NewString("");
+  const auto* info = std::get_if<mod_settings::Info>(&rendering_mod_row.row->control);
+  return il2cpp::NewString(info ? info->text() : std::string());
+}
+// Changes arrive through the widget hooks, which know the row.
+void ToggleSet(Il2CppObject*, bool, const MethodInfo*) {}
+void SliderSet(Il2CppObject*, float, const MethodInfo*) {}
+int  RowVisible(Il2CppObject*, const MethodInfo*)
+{ return static_cast<int>(SettingsOptionState::Visible); }
+
+// The row of an option the mod added; empty for the game's own options.
+ModRowRef ModRowOf(SettingsOptionContext* option)
+{
+  if (!option || !settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(option->Query())))
+    return {};
+  auto* label = option->Label();
+  return label ? ParseModRowId(label->Identifier()) : ModRowRef{};
+}
+
+// The drawers of the mod's choice rows, each held for as long as the page, by the row it changes.
+std::map<il2cpp::Object*, std::pair<il2cpp::GcHandle, const Row*>> mod_drawers;
+
+// The Choice row of a drawer row the mod added; null for the game's own.
+const Row* ModDrawerRowOf(DropdownDrawerOptionContext* option)
+{
+  if (!option || !settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(option->Query())))
+    return nullptr;
+  const auto found = mod_drawers.find(option->Drawer());
+  return found == mod_drawers.end() ? nullptr : found->second.second;
+}
+
+std::string ModRowText(const ModRowRef& ref)
+{ return ref.row->DisplayLabel(); }
+
+// --- Rendering ---
+
+// Widgets whose label shows a mod row's text. The game pools widgets, so one that later shows a game row is put back.
+std::unordered_set<il2cpp::Object*> relabelled_mod_widgets;
+
+void RelabelModRow(TextLocalizer* label, il2cpp::Object* widget, std::optional<std::string> text)
+{
+  if (!label)
+    return;
+  if (text) {
+    label->OverrideLocalizedText(il2cpp::NewString(*text));
+    relabelled_mod_widgets.insert(widget);
+  } else if (relabelled_mod_widgets.erase(widget)) {
+    label->ClearTextOverride();
+  }
+}
+
+// Draws a widget's row with the getters answering for it, then shows the row's own text.
+template <typename WidgetT> void RenderModRow(auto original, WidgetT* widget, const ModRowRef& ref)
+{
+  struct Scope {
+    ModRowRef       previous_row;
+    il2cpp::Object* previous_widget;
+    ~Scope()
+    {
+      rendering_mod_row = previous_row;
+      rendering_widget  = previous_widget;
+    }
+  } scope{std::exchange(rendering_mod_row, ref), std::exchange(rendering_widget, widget)};
+  original(widget);
+  RelabelModRow(widget->label(), widget, ModRowText(ref));
+}
+
+template <typename WidgetT> void ModRow_SetWidgetData_Hook(auto original, WidgetT* _this)
+{
+  const auto ref = ModRowOf(_this->Context());
+  if (!ref.row) {
+    RelabelModRow(_this->label(), _this, std::nullopt);
     return original(_this);
-  struct RenderScope {
-    ToggleOptionWidget* previous;
-    ~RenderScope()
-    { rendering_toggle = previous; }
-  } scope{std::exchange(rendering_toggle, _this)};
-  original(_this);
+  }
+  RenderModRow(original, _this, ref);
 }
+
+void ToggleOptionWidget_SetWidgetData_Hook(auto original, ToggleOptionWidget* _this)
+{ ModRow_SetWidgetData_Hook(original, _this); }
+// The mod's sliders use the mod logo as their knob, as on the settings website: the knob's own images turn transparent
+// while the logo shows, and still take presses. The game pools slider widgets, so a widget that later shows one of the
+// game's sliders gets its knob back.
+struct ModSliderKnob {
+  il2cpp::GcHandle                                       logo;
+  std::vector<std::pair<il2cpp::GcHandle, unity::Color>> hidden;
+};
+unity::ImageAsset&                       mod_slider_logo = *new unity::ImageAsset;
+std::map<il2cpp::Object*, ModSliderKnob> mod_slider_knobs;
+
+unity::GameObject* NewModSliderLogo(unity::RectTransform* handle)
+{
+  if (!mod_slider_logo.Load(g_embeddedLogoImage, g_embeddedLogoImage_SIZE) || !mod_slider_logo.Sprite())
+    return nullptr;
+  auto* logo      = unity::GameObject::Create("ModSettingsSliderLogo");
+  auto* transform = logo ? logo->GetComponent<unity::Transform>() : nullptr;
+  if (!transform)
+    return nullptr;
+  transform->SetParent(handle, false);
+  // Adding a Graphic turns the plain Transform into a RectTransform. The logo overhangs the knob slightly, to the size
+  // of the game's knob ring, and stays clear of the value above it.
+  auto* image = logo->AddComponent<unity::Image>();
+  auto* rect  = image ? logo->GetComponent<unity::RectTransform>() : nullptr;
+  if (!rect)
+    return nullptr;
+  rect->Place({-0.1f, -0.1f}, {1.1f, 1.1f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
+  image->SetSprite(mod_slider_logo.Sprite());
+  image->SetPreserveAspect(true);
+  // A press on the logo goes up to the slider.
+  image->SetRaycastTarget(true);
+  return logo;
+}
+
+void ShowModSliderLogo(SliderOptionWidget* widget, bool show)
+{
+  std::erase_if(mod_slider_knobs, [](const auto& entry) { return !unity::Alive(entry.second.logo.Get()); });
+  auto  found = mod_slider_knobs.find(widget);
+  auto* knob  = found == mod_slider_knobs.end() ? nullptr : &found->second;
+  if (!show) {
+    if (!knob)
+      return;
+    knob->logo.Get<unity::GameObject>()->SetActive(false);
+    for (const auto& [image, color] : knob->hidden)
+      if (auto* shown = image.Get<unity::Image>(); unity::Alive(shown))
+        shown->SetColor(color);
+    knob->hidden.clear();
+    return;
+  }
+  auto* slider = widget->slider();
+  auto* handle = slider ? slider->handleRect() : nullptr;
+  if (!handle)
+    return;
+  if (!knob) {
+    auto* logo = NewModSliderLogo(handle);
+    if (!logo)
+      return;
+    knob       = &mod_slider_knobs[widget];
+    knob->logo = il2cpp::GcHandle::Weak(logo);
+  }
+  auto* logo = knob->logo.Get<unity::GameObject>();
+  logo->SetActive(true);
+  if (!knob->hidden.empty())
+    return;
+  auto* own = logo->GetComponent<unity::Image>();
+  for (auto* image : il2cpp::Items(handle->gameObject()->GetComponentsInChildren<unity::Image>(true)))
+    if (image && image != own) {
+      const auto color = image->color();
+      knob->hidden.emplace_back(il2cpp::GcHandle::Weak(image), color);
+      image->SetColor({color.r, color.g, color.b, 0.0f});
+    }
+}
+
+// TEMPORARY: logs how each slider's images are drawn once its row has settled, to find why some tracks look darker.
+// Remove before committing.
+struct SliderTrackProbe {
+  il2cpp::GcHandle                      widget;
+  std::chrono::steady_clock::time_point due;
+};
+std::vector<SliderTrackProbe> slider_track_probes;
+
+void LogSliderTracks()
+{
+  const auto now = std::chrono::steady_clock::now();
+  std::erase_if(slider_track_probes, [now](const SliderTrackProbe& probe) {
+    if (now < probe.due)
+      return false;
+    auto* widget = probe.widget.Get<SliderOptionWidget>();
+    auto* slider = unity::Alive(widget) ? widget->slider() : nullptr;
+    auto* object = slider ? slider->gameObject() : nullptr;
+    if (!object)
+      return true;
+    const auto ref  = ModRowOf(widget->Context());
+    const auto name = ref.row ? ref.row->Id() : std::string("(game)");
+    for (auto* image : il2cpp::Items(object->GetComponentsInChildren<unity::Image>(true))) {
+      auto* rect = image ? image->gameObject()->GetComponent<unity::RectTransform>() : nullptr;
+      if (!rect)
+        continue;
+      auto*      renderer = image->Get<"canvasRenderer", il2cpp::Object*>();
+      const auto tint     = renderer ? renderer->Call<"GetColor", unity::Color>() : unity::Color{};
+      const auto color    = image->color();
+      const auto area     = rect->rect();
+      const auto position = rect->TransformPoint({0.0f, area.y, 0.0f});
+      const auto top      = rect->TransformPoint({0.0f, area.y + area.height, 0.0f});
+      spdlog::info("[ModSettings] track probe {} '{}' on={} interactable={} color={:.2f},{:.2f},{:.2f},{:.2f} "
+                   "tint={:.2f},{:.2f},{:.2f},{:.2f} size={:.2f}x{:.2f} y={:.4f}..{:.4f}",
+                   name, il2cpp::ToUtf8(image->Get<"name", Il2CppString*>()), image->isActiveAndEnabled(),
+                   slider->Get<"interactable", bool>(), color.r, color.g, color.b, color.a, tint.r, tint.g, tint.b,
+                   tint.a, area.width, area.height, position.y, top.y);
+    }
+    return true;
+  });
+}
+
+void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _this)
+{
+  ModRow_SetWidgetData_Hook(original, _this);
+  ShowModSliderLogo(_this, ModRowOf(_this->Context()).row != nullptr);
+  slider_track_probes.push_back(
+      {il2cpp::GcHandle::Weak(_this), std::chrono::steady_clock::now() + std::chrono::seconds(1)});
+}
+void TextOptionWidget_SetWidgetData_Hook(auto original, TextOptionWidget* _this)
+{ ModRow_SetWidgetData_Hook(original, _this); }
+
+// --- Changes ---
 
 void ToggleOptionWidget_OnToggleValueChanged_Hook(auto original, ToggleOptionWidget* _this, bool desired)
 {
-  auto* row    = _this->Context();
-  auto* toggle = FindToggle(row);
-  if (!toggle)
+  auto*      option = _this->Context();
+  const auto ref    = ModRowOf(option);
+  if (!ref.row)
     return original(_this, desired);
-  // A native bind on a recycled widget can emit a toggle change. Only a player action changes a setting.
-  if (_this == rendering_toggle)
+  // Drawing a pooled widget can emit a toggle change. Only a player action changes a setting.
+  if (_this == rendering_widget)
     return;
-  if (desired != toggle->read()) {
-    if (!toggle->write(desired) && _this->Context() == row)
+  if (desired != mod_settings::ToggleValue(*ref.row) && !mod_settings::SetToggle(*ref.row, desired)) {
+    if (_this->Context() == option)
       _this->Call<"SetWidgetData">();
+    return;
   }
-  if (_this->Context() == row && desired == toggle->read())
+  if (_this->Context() == option)
     original(_this, desired);
 }
+
+// A slider applies as it moves and saves once it has rested; each save reads the settings again.
+struct PendingModNumber {
+  const Row*                            row = nullptr;
+  double                                value{};
+  std::chrono::steady_clock::time_point due;
+};
+std::optional<PendingModNumber> pending_number;
+
+void SaveModNumber()
+{
+  if (!pending_number)
+    return;
+  const auto pending = *std::exchange(pending_number, std::nullopt);
+  if (!mod_settings::SetNumber(*pending.row, pending.value))
+    spdlog::warn("[ModSettings] could not change {}.{}", pending.row->section, pending.row->key);
+}
+
+void SliderOptionWidget_OnSliderValueChanged_Hook(auto original, SliderOptionWidget* _this, float value)
+{
+  const auto ref = ModRowOf(_this->Context());
+  if (!ref.row || _this == rendering_widget)
+    return original(_this, value);
+  const auto& number  = std::get<mod_settings::Number>(ref.row->control);
+  const auto  snapped = mod_settings::Snap(number, value);
+  if (pending_number && pending_number->row != ref.row)
+    SaveModNumber();
+  number.write(Config::Get(), snapped);
+  pending_number =
+      PendingModNumber{ref.row, snapped, std::chrono::steady_clock::now() + std::chrono::milliseconds(300)};
+  original(_this, value);
+}
+
+void SliderOptionWidget_UpdateValueLabel_Hook(auto original, SliderOptionWidget* _this, float value)
+{
+  original(_this, value);
+  const auto ref = ModRowOf(_this->Context());
+  if (!ref.row) {
+    RelabelModRow(_this->valueLabel(), _this->valueLabel(), std::nullopt);
+    return;
+  }
+  const auto& number = std::get<mod_settings::Number>(ref.row->control);
+  RelabelModRow(_this->valueLabel(), _this->valueLabel(),
+                mod_settings::FormatNumber(number, mod_settings::Snap(number, value)));
+}
+
+// The drawer's buttons show their choice's text as it is; the game's locale has no entry for it. The game pools
+// buttons, so one that later shows the game's own text gets its text back.
+std::unordered_set<il2cpp::Object*> relabelled_mod_buttons;
+
+void GenericButtonWidget_SetWidgetData_Hook(auto original, GenericButtonWidget* _this)
+{
+  original(_this);
+  auto* context = _this->Context();
+  auto* text    = context ? context->MainText() : nullptr;
+  auto* label   = _this->mainText();
+  if (!label)
+    return;
+  if (text && text->Category() == DropdownDrawerDataContext::kLiteralCategory) {
+    label->OverrideLocalizedText(il2cpp::NewString(text->Identifier()));
+    relabelled_mod_buttons.insert(_this);
+  } else if (relabelled_mod_buttons.erase(_this)) {
+    label->ClearTextOverride();
+  }
+}
+
+// A choice row opens its drawer; the drawer's getter and setter then answer for that row.
+void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto original, DropdownDrawerOptionWidget* _this)
+{
+  drawer_mod_row = ModDrawerRowOf(_this->Context());
+  original(_this);
+}
+
+// --- Choice values ---
+
+// A choice row's current value, shown at its right before the arrow. The game's row has no label for it, so the mod
+// adds one to every such row, the game's own included. The label stays with its widget when the game pools it.
+struct ChoiceValueLabel {
+  il2cpp::GcHandle widget, text;
+  std::string      shown;
+  float            row_height = 0.0f;
+};
+std::vector<ChoiceValueLabel> choice_value_labels;
+
+// The current choice of a drawer row as its drawer names it; empty when the row has none.
+std::string ChoiceValueText(DropdownDrawerOptionContext* option)
+{
+  if (const auto* row = ModDrawerRowOf(option)) {
+    const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
+    const auto  index  = mod_settings::ChoiceValue(*row);
+    return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(labels[index]) : std::string();
+  }
+  auto* drawer = option ? option->Drawer() : nullptr;
+  auto* items  = drawer ? drawer->Items() : nullptr;
+  auto* getter = items ? drawer->SelectedIndexGetter() : nullptr;
+  if (!getter)
+    return {};
+  int32_t index = -1;
+  try {
+    index = il2cpp::InvokeBound<int32_t>(getter);
+  } catch (...) {
+    return {};
+  }
+  auto* button = il2cpp::At(items, index);
+  auto* text   = button ? button->MainText() : nullptr;
+  return text ? il2cpp::ToUtf8(Localizer::Localise(text)) : std::string();
+}
+
+unity::TMP_Text* NewChoiceValueText(DropdownDrawerOptionWidget* widget, unity::RectTransform* row)
+{
+  auto* label  = widget->label();
+  auto* target = label ? label->Target() : nullptr;
+  auto* source = target ? target->As<unity::TMP_Text>() : nullptr;
+  auto* font   = source ? source->font() : nullptr;
+  if (!font)
+    return nullptr;
+  il2cpp::GcHandle root;
+  auto*            rect   = unity::CreateUiObject("CommunityMod_ChoiceValue", row, root);
+  auto*            object = rect ? rect->gameObject() : nullptr;
+  auto*            text   = object ? object->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!text)
+    return nullptr;
+  text->SetFont(font);
+  text->SetFontSize(source->fontSize());
+  text->SetAlignment(unity::TMP_Text::Alignment::Right);
+  text->SetRaycastTarget(false);
+  text->SetEnableWordWrapping(false);
+  text->SetOverflowMode(unity::TMP_Text::Overflow::Ellipsis);
+  text->SetRichText(false);
+  if (auto* layout = object->AddComponent<unity::LayoutElement>())
+    layout->SetIgnoreLayout(true);
+  object->SetActive(true);
+  return text;
+}
+
+void RefreshChoiceValue(ChoiceValueLabel& entry)
+{
+  auto* widget = entry.widget.Get<DropdownDrawerOptionWidget>();
+  auto* text   = entry.text.Get<unity::TMP_Text>();
+  if (auto value = ChoiceValueText(widget->Context()); value != entry.shown) {
+    text->SetText(value);
+    entry.shown = std::move(value);
+  }
+  // The row has its size only once laid out. The value takes the right half of the row, less the arrow, whose size
+  // follows the row's height.
+  auto*       rect   = text->gameObject()->GetComponent<unity::RectTransform>();
+  auto*       row    = widget->As<unity::Component>()->gameObject()->GetComponent<unity::RectTransform>();
+  const float height = row ? row->rect().height : 0.0f;
+  if (!rect || height == entry.row_height)
+    return;
+  entry.row_height = height;
+  rect->SetAnchorMin({0.5f, 0.0f});
+  rect->SetAnchorMax({1.0f, 1.0f});
+  rect->SetOffsetMin({0.0f, 0.0f});
+  rect->SetOffsetMax({-0.65f * height, 0.0f});
+}
+
+void DropdownDrawerOptionWidget_OnDidBindContext_Hook(auto original, DropdownDrawerOptionWidget* _this)
+{
+  original(_this);
+  std::erase_if(choice_value_labels, [](const ChoiceValueLabel& entry) {
+    return !unity::Alive(entry.widget.Get()) || !unity::Alive(entry.text.Get());
+  });
+  for (auto& entry : choice_value_labels)
+    if (entry.widget.Get() == _this)
+      return RefreshChoiceValue(entry);
+  auto* component = _this->As<unity::Component>();
+  auto* object    = component ? component->gameObject() : nullptr;
+  auto* row       = object ? object->GetComponent<unity::RectTransform>() : nullptr;
+  auto* text      = row ? NewChoiceValueText(_this, row) : nullptr;
+  if (!text)
+    return;
+  choice_value_labels.push_back({il2cpp::GcHandle::Weak(_this), il2cpp::GcHandle::Weak(text)});
+  RefreshChoiceValue(choice_value_labels.back());
+}
+
+// The drawer changes a value without redrawing the row it came from, and the game can apply its own later.
+void ChoiceValuesFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  if (choice_value_labels.empty() || !throttle.Due())
+    return;
+  for (auto& entry : choice_value_labels) {
+    auto* widget = entry.widget.Get<DropdownDrawerOptionWidget>();
+    if (unity::Alive(widget) && unity::Alive(entry.text.Get()) && widget->isActiveAndEnabled())
+      RefreshChoiceValue(entry);
+  }
+}
+
+void ModSettingsFrame()
+{
+  ChoiceValuesFrame();
+  LogSliderTracks();
+  if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
+    SaveModNumber();
+}
+
+// --- Building the pages ---
+
+class ModPageBuilder
+{
+public:
+  ModPageBuilder(SettingsSectionDirector* director, SettingsContext* context)
+      : director_(director)
+      , context_(context)
+  {
+  }
+
+  // The Mod Settings page, built off-screen so the game sees a complete category when it is added. Null when any
+  // row could not be added.
+  SettingsCategoryContext* Build(SettingsContainerContext* staged)
+  {
+    // The game builds Settings afresh each time it opens; the previous page's drawers go with it.
+    mod_drawers.clear();
+    drawer_mod_row = nullptr;
+    query_         = Delegate<SettingsContext::AddCategory>("AddCategory", 3, settings_query.method());
+    if (!query_)
+      return nullptr;
+    std::map<std::string_view, SettingsContainerContext*> pages;
+    for (const auto& page : mod_settings::Pages()) {
+      auto* parent = page.parent.empty() ? staged : pages[page.parent];
+      auto* title  = il2cpp::NewString(page.title);
+      auto* added  = context_->Call<"AddCategory", SettingsContext::AddCategory>(parent, title, title,
+                                                                                 query_.Get<SettingsDelegate>());
+      if (!added || !added->HasLabel(page.title))
+        return nullptr;
+      pages[page.title] = added;
+    }
+    for (const auto& row : mod_settings::Rows())
+      if (!Add(pages[row.page], row))
+        return nullptr;
+    return static_cast<SettingsCategoryContext*>(pages[mod_settings::kRootTitle]);
+  }
+
+private:
+  template <typename F>
+  il2cpp::GcHandle Delegate(std::string_view factory, size_t parameter, const MethodInfo* callback)
+  { return SettingsContext::Delegate(SettingsContext::Class::Method<F>(factory), parameter, director_, callback); }
+
+  il2cpp::GcHandle DrawerDelegate(size_t parameter, const MethodInfo* callback)
+  { return SettingsContext::Delegate(DropdownDrawerDataContext::Constructor(), parameter, director_, callback); }
+
+  // The option just added to `parent`, labelled `identifier`, given the mod's query so it is known as the mod's.
+  bool Claim(SettingsContainerContext* parent, int32_t before, std::string_view identifier)
+  {
+    auto* added = parent->ChildCount() == before + 1 ? parent->LastChild() : nullptr;
+    if (!added || !added->HasLabel(identifier))
+      return false;
+    added->SetQuery(query_.Get<SettingsDelegate>());
+    return ModRowOf(added).row != nullptr;
+  }
+
+  bool AddText(SettingsContainerContext* parent, const std::string& identifier)
+  {
+    const auto before = parent->ChildCount();
+    if (!text_)
+      text_ = Delegate<SettingsContext::AddText>("AddText", 2, text_get.method());
+    context_->Call<"AddText", SettingsContext::AddText>(parent, il2cpp::NewString(identifier),
+                                                        text_.Get<SettingsDelegate>(), query_.Get<SettingsDelegate>());
+    return Claim(parent, before, identifier);
+  }
+
+  bool Add(SettingsContainerContext* parent, const Row& row)
+  {
+    if (!parent)
+      return false;
+    const auto id     = row.Id();
+    const auto before = parent->ChildCount();
+    if (std::holds_alternative<mod_settings::Toggle>(row.control)) {
+      if (!toggle_get_)
+        toggle_get_ = Delegate<SettingsContext::AddToggle>("AddToggle", 2, toggle_get.method());
+      if (!toggle_set_)
+        toggle_set_ = Delegate<SettingsContext::AddToggle>("AddToggle", 3, toggle_set.method());
+      context_->Call<"AddToggle", SettingsContext::AddToggle>(
+          parent, il2cpp::NewString(id), toggle_get_.Get<SettingsDelegate>(), toggle_set_.Get<SettingsDelegate>());
+      return Claim(parent, before, id);
+    }
+    if (const auto* number = std::get_if<mod_settings::Number>(&row.control)) {
+      if (!slider_get_)
+        slider_get_ = Delegate<SettingsContext::AddSlider>("AddSlider", 2, slider_get.method());
+      if (!slider_set_)
+        slider_set_ = Delegate<SettingsContext::AddSlider>("AddSlider", 3, slider_set.method());
+      context_->Call<"AddSlider", SettingsContext::AddSlider>(
+          parent, il2cpp::NewString(id), slider_get_.Get<SettingsDelegate>(), slider_set_.Get<SettingsDelegate>(),
+          query_.Get<SettingsDelegate>(), nullptr, number->whole, number->slider_min, number->slider_max);
+      return Claim(parent, before, id);
+    }
+    if (const auto* choice = std::get_if<mod_settings::Choice>(&row.control)) {
+      // Like Graphics Settings > Fullscreen: the row opens a drawer of buttons at the side, one per choice. The
+      // row shows its own name, so its identifier is the label; the drawer says which setting it changes.
+      if (!drawer_get_)
+        drawer_get_ = DrawerDelegate(2, drawer_get.method());
+      if (!drawer_set_)
+        drawer_set_ = DrawerDelegate(1, drawer_set.method());
+      std::vector<std::string_view> labels(choice->labels.begin(), choice->labels.end());
+      auto drawer = il2cpp::GcHandle::Strong(DropdownDrawerDataContext::New(labels, drawer_set_.Get<SettingsDelegate>(),
+                                                                            drawer_get_.Get<SettingsDelegate>()));
+      if (!drawer)
+        return false;
+      const auto label = row.DisplayLabel();
+      context_->Call<"AddDropdownDrawer", SettingsContext::AddDropdownDrawer>(
+          parent, il2cpp::NewString(label), drawer.Get<DropdownDrawerDataContext>(), query_.Get<SettingsDelegate>());
+      auto* added = parent->ChildCount() == before + 1 ? parent->LastChild() : nullptr;
+      if (!added || !added->HasLabel(label))
+        return false;
+      auto* key        = drawer.Get<il2cpp::Object>();
+      mod_drawers[key] = {std::move(drawer), &row};
+      return ModDrawerRowOf(added->As<DropdownDrawerOptionContext>()) == &row;
+    }
+    return AddText(parent, id);
+  }
+
+  SettingsSectionDirector* director_;
+  SettingsContext*         context_;
+  il2cpp::GcHandle         query_, text_, toggle_get_, toggle_set_, slider_get_, slider_set_, drawer_get_, drawer_set_;
+};
 
 void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSectionDirector* _this,
                                                      SettingsContext* context)
@@ -83,76 +633,104 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
   original(_this, context);
   if (!context)
     return;
-  auto* root     = context->Get<"RootOption", SettingsContainerContext*>();
-  auto* children = root ? root->Children() : nullptr;
-  if (!children)
+  auto* root = context->Root();
+  if (!root || !root->Children())
     return;
-  for (auto* child : *children)
-    if (!child || child->HasLabel(kModSettingsTitle))
+  for (auto* child : *root->Children())
+    if (!child || child->HasLabel(mod_settings::kRootTitle))
       return;
 
   // As in 2.x, build the page off-screen. The game sees a complete category on the final AddChild.
-  auto       staged       = il2cpp::GcHandle::Strong(il2cpp::New<SettingsContainerContext>());
-  const auto add_category = SettingsContext::Class::Method<SettingsContext::AddCategory>("AddCategory");
-  const auto add_toggle   = SettingsContext::Class::Method<SettingsContext::AddToggle>("AddToggle");
-  auto       query        = SettingsContext::Delegate(add_category, 3, _this, settings_query.method());
-  auto       setter       = SettingsContext::Delegate(add_toggle, 3, _this, toggle_set.method());
-  if (!staged || !query || !setter)
+  auto staged = il2cpp::GcHandle::Strong(il2cpp::New<SettingsContainerContext>());
+  if (!staged)
     return;
-  // The native localizer displays an unknown identifier as its text.
-  auto* title = il2cpp::NewString(kModSettingsTitle);
-  if (!title)
+  ModPageBuilder builder(_this, context);
+  auto*          page = builder.Build(staged.Get<SettingsContainerContext>());
+  if (!page) {
+    static bool reported = false;
+    if (!std::exchange(reported, true))
+      spdlog::warn("[ModSettings] the Mod Settings page could not be built");
     return;
-  auto  page     = il2cpp::GcHandle::Strong(context->Call<"AddCategory", SettingsContext::AddCategory>(
-      staged.Get<SettingsContainerContext>(), title, title, query.Get<SettingsDelegate>()));
-  auto* category = page.Get<SettingsCategoryContext>();
-  if (!category || !category->HasLabel(kModSettingsTitle))
-    return;
-  int32_t count = 0;
-  for (auto* setting : kToggles) {
-    auto  getter = SettingsContext::Delegate(add_toggle, 2, _this, setting->getter.method());
-    auto* label  = il2cpp::NewString(setting->label);
-    if (!getter || !label)
-      return;
-    context->Call<"AddToggle", SettingsContext::AddToggle>(category, label, getter.Get<SettingsDelegate>(),
-                                                           setter.Get<SettingsDelegate>());
-    auto* rows = category->Children();
-    ++count;
-    auto* item   = rows && rows->Count() == count ? (*rows)[count - 1] : nullptr;
-    auto* toggle = item ? item->As<ToggleOptionContext>() : nullptr;
-    if (!toggle || !toggle->HasLabel(setting->label))
-      return;
-    toggle->Set<"QueryOptionState">(query.Get<SettingsDelegate>());
-    if (FindToggle(toggle) != setting)
-      return;
   }
-  staged.Get<SettingsContainerContext>()->Call<"RemoveChild", void(SettingsOptionContext*)>(category);
-  auto* staged_rows = staged.Get<SettingsContainerContext>()->Children();
-  if (staged_rows && staged_rows->Count() == 0 && !category->Get<"Parent", SettingsContainerContext*>())
-    root->Call<"AddChild", void(SettingsOptionContext*)>(category);
+  staged.Get<SettingsContainerContext>()->RemoveChild(page);
+  if (staged.Get<SettingsContainerContext>()->ChildCount() == 0 && !page->Parent())
+    root->AddChild(page);
 }
 
 bool InstallModSettings()
 {
-  const auto get   = SettingsSectionDirector::Class::Method<bool()>("IsHardCurrencySpendConfirmationOn");
-  const auto set   = SettingsSectionDirector::Class::Method<void(bool)>("ToggleHardCurrencySpendConfirmation");
-  const auto query = SettingsSectionDirector::QueryMethod();
-  if (!save_settings.getter.Initialize(get.Info(), ToggleValue<save_settings>)
-      || !mirror_timer.getter.Initialize(get.Info(), ToggleValue<mirror_timer>)
-      || !toggle_set.Initialize(set.Info(), ToggleRenderCallback)
-      || !settings_query.Initialize(query.Info(), ModSettingsVisible)) {
+  using Director       = SettingsSectionDirector;
+  const auto bool_get  = Director::Donor(IL2CPP_TYPE_BOOLEAN, {});
+  const auto bool_set  = Director::Donor(IL2CPP_TYPE_VOID, {IL2CPP_TYPE_BOOLEAN});
+  const auto float_get = Director::Donor(IL2CPP_TYPE_R4, {});
+  const auto float_set = Director::Donor(IL2CPP_TYPE_VOID, {IL2CPP_TYPE_R4});
+  const auto int_get   = Director::Donor(IL2CPP_TYPE_I4, {});
+  const auto int_set   = Director::Donor(IL2CPP_TYPE_VOID, {IL2CPP_TYPE_I4});
+  const auto text      = Director::Donor(IL2CPP_TYPE_STRING, {});
+  const auto query     = Director::QueryMethod();
+  if (!toggle_get.Initialize(bool_get.Info(), ToggleGet) || !toggle_set.Initialize(bool_set.Info(), ToggleSet)
+      || !slider_get.Initialize(float_get.Info(), SliderGet) || !slider_set.Initialize(float_set.Info(), SliderSet)
+      || !drawer_get.Initialize(int_get.Info(), DrawerGet) || !drawer_set.Initialize(int_set.Info(), DrawerSet)
+      || !text_get.Initialize(text.Info(), TextGet) || !settings_query.Initialize(query.Info(), RowVisible)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;
   }
   il2cpp::HookSet hooks("ModSettings");
-  IL2CPP_STAGE(hooks, SettingsSectionDirector::Class::Method<void(SettingsContext*)>("AddGeneralSettings"),
+  IL2CPP_STAGE(hooks, Director::Class::Method<void(SettingsContext*)>("AddGeneralSettings"),
                SettingsSectionDirector_AddGeneralSettings_Hook);
   IL2CPP_STAGE(hooks, ToggleOptionWidget::Class::Method<void()>("SetWidgetData"),
                ToggleOptionWidget_SetWidgetData_Hook);
   IL2CPP_STAGE(hooks, ToggleOptionWidget::Class::Method<void(bool)>("OnToggleValueChanged"),
                ToggleOptionWidget_OnToggleValueChanged_Hook);
+  IL2CPP_STAGE(hooks, SliderOptionWidget::Class::Method<void()>("SetWidgetData"),
+               SliderOptionWidget_SetWidgetData_Hook);
+  IL2CPP_STAGE(hooks, SliderOptionWidget::Class::Method<void(float)>("OnSliderValueChanged"),
+               SliderOptionWidget_OnSliderValueChanged_Hook);
+  IL2CPP_STAGE(hooks, SliderOptionWidget::Class::Method<void(float)>("UpdateValueLabel"),
+               SliderOptionWidget_UpdateValueLabel_Hook);
+  IL2CPP_STAGE(hooks, DropdownDrawerOptionWidget::Class::Method<void()>("OnDidBindContext"),
+               DropdownDrawerOptionWidget_OnDidBindContext_Hook);
+  IL2CPP_STAGE(hooks, DropdownDrawerOptionWidget::Class::Method<void()>("OnDropdownDrawerOptionSelected"),
+               DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook);
+  IL2CPP_STAGE(hooks, TextOptionWidget::Class::Method<void()>("SetWidgetData"), TextOptionWidget_SetWidgetData_Hook);
+  IL2CPP_STAGE(hooks, GenericButtonWidget::Class::Method<void()>("SetWidgetData"),
+               GenericButtonWidget_SetWidgetData_Hook);
+  return hooks.Commit();
+}
+
+// --- Modify Shortcuts ---
+
+// The game's shortcut editor changes the game's own shortcuts, which only apply while the mod's are not in use.
+bool ShowShortcutsEntry()
+{
+  const auto& config = Config::Get();
+  return config.control.show_modify_shortcuts || config.control.use_scopely_hotkeys || !config.control.hotkeys_enabled
+         || !config.patches.hotkeyhooks;
+}
+
+// The Settings list draws every entry of its top level, whatever the entry's state, so the entry is taken out rather
+// than hidden. The game builds the list each time Settings opens, so a change shows the next time.
+void SettingsSectionDirector_AddKeybindingsSettings_Hook(auto original, SettingsSectionDirector* _this,
+                                                         SettingsContext* context)
+{
+  auto*      root   = context ? context->Root() : nullptr;
+  const auto before = root ? root->ChildCount() : 0;
+  original(_this, context);
+  if (!root || ShowShortcutsEntry())
+    return;
+  for (auto i = root->ChildCount(); i-- > before;)
+    if (auto* entry = il2cpp::At(root->Children(), i))
+      root->RemoveChild(entry);
+}
+
+bool InstallShortcutsEntry()
+{
+  il2cpp::HookSet hooks("ShortcutsEntry");
+  IL2CPP_STAGE(hooks, SettingsSectionDirector::Class::Method<void(SettingsContext*)>("AddKeybindingsSettings"),
+               SettingsSectionDirector_AddKeybindingsSettings_Hook);
   return hooks.Commit();
 }
 } // namespace
 
-const Feature kModSettings{"ModSettings", &Config::Patches::nativesettingshooks, InstallModSettings};
+const Feature kModSettings{"ModSettings", &Config::Patches::nativesettingshooks, InstallModSettings, ModSettingsFrame};
+const Feature kShortcutsEntry{"ShortcutsEntry", &Config::Patches::nativesettingshooks, InstallShortcutsEntry};

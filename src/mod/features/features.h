@@ -201,6 +201,7 @@ bool FocusModSearchBox();
 
 // settings.cc
 extern const Feature kModSettings;
+extern const Feature kShortcutsEntry;
 
 // shop.cc
 extern const Feature kGiftsAutoOpen;
