@@ -8,6 +8,7 @@
 #include "image_picker.h"
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
+#include "text.h"
 
 // Generated into the Zig build cache from assets/.
 #include "embedded_logo_image.h"
@@ -595,13 +596,17 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
   OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
 }
 
-// A choice row opens its drawer; the drawer's getter and setter then answer for that row. A text row opens the text box
-// instead.
+void OpenModSearch(DropdownDrawerOptionWidget* widget, const Row& row);
+
+// A choice row opens its drawer; the drawer's getter and setter then answer for that row. A text row and the search row
+// open the text box instead.
 void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   drawer_mod_row = ModDrawerRowOf(_this->Context());
   if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr)
     return OpenModText(_this, *std::exchange(drawer_mod_row, nullptr), *text);
+  if (drawer_mod_row && std::holds_alternative<mod_settings::Search>(drawer_mod_row->control))
+    return OpenModSearch(_this, *std::exchange(drawer_mod_row, nullptr));
   original(_this);
 }
 
@@ -627,9 +632,10 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
       // The row has no room for a whole path.
       return typed->image ? text.substr(text.find_last_of("/\\") + 1) : text;
     }
-    const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
+    const auto* choice = std::get_if<mod_settings::Choice>(&row->control);
     const auto  index  = mod_settings::ChoiceValue(*row);
-    return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(labels[index]) : std::string();
+    return choice && index >= 0 && std::cmp_less(index, choice->labels.size()) ? std::string(choice->labels[index])
+                                                                               : std::string();
   }
   auto* drawer = option ? option->Drawer() : nullptr;
   auto* items  = drawer ? drawer->Items() : nullptr;
@@ -699,7 +705,8 @@ void RefreshChoiceValue(ChoiceValueLabel& entry)
 void DropdownDrawerOptionWidget_OnDidBindContext_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   original(_this);
-  ShowModRowHelp(_this, ModDrawerRowOf(_this->Context()));
+  const auto* setting = ModDrawerRowOf(_this->Context());
+  ShowModRowHelp(_this, setting && !setting->section.empty() ? setting : nullptr);
   std::erase_if(choice_value_labels, [](const ChoiceValueLabel& entry) {
     return !unity::Alive(entry.widget.Get()) || !unity::Alive(entry.text.Get());
   });
@@ -756,26 +763,46 @@ public:
     // The game builds Settings afresh each time it opens; the previous page's drawers go with it.
     mod_drawers.clear();
     drawer_mod_row = nullptr;
-    query_         = Delegate<SettingsContext::AddCategory>("AddCategory", 3, settings_query.method());
-    if (!query_)
-      return nullptr;
     std::map<std::string_view, SettingsContainerContext*> pages;
+    const auto                                            rows = mod_settings::Rows();
     for (const auto& page : mod_settings::Pages()) {
-      auto* parent = page.parent.empty() ? staged : pages[page.parent];
-      auto* title  = il2cpp::NewString(page.title);
-      auto* added  = context_->Call<"AddCategory", SettingsContext::AddCategory>(parent, title, title,
-                                                                                 query_.Get<SettingsDelegate>());
-      if (!added || !added->HasLabel(page.title))
+      auto* added = AddPage(page.parent.empty() ? staged : pages[page.parent], page.title);
+      if (!added)
         return nullptr;
       pages[page.title] = added;
+      // The search row goes above the pages, and every other row below those of its page.
+      if (page.parent.empty() && !Add(added, rows.front()))
+        return nullptr;
     }
-    for (const auto& row : mod_settings::Rows())
+    for (const auto& row : rows.subspan(1))
       if (!Add(pages[row.page], row))
         return nullptr;
     return static_cast<SettingsCategoryContext*>(pages[mod_settings::kRootTitle]);
   }
 
+  // A page of the settings a search found, which can be changed there like on their own pages. Null when any row could
+  // not be added.
+  SettingsCategoryContext* BuildResults(SettingsContainerContext* staged, const std::vector<const Row*>& rows)
+  {
+    auto* page = AddPage(staged, "Search Results");
+    if (!page || !std::ranges::all_of(rows, [&](const Row* row) { return Add(page, *row); }))
+      return nullptr;
+    return page;
+  }
+
 private:
+  SettingsCategoryContext* AddPage(SettingsContainerContext* parent, std::string_view name)
+  {
+    if (!query_)
+      query_ = Delegate<SettingsContext::AddCategory>("AddCategory", 3, settings_query.method());
+    if (!query_ || !parent)
+      return nullptr;
+    auto* title = il2cpp::NewString(name);
+    auto* added = context_->Call<"AddCategory", SettingsContext::AddCategory>(parent, title, title,
+                                                                              query_.Get<SettingsDelegate>());
+    return added && added->HasLabel(name) ? added : nullptr;
+  }
+
   template <typename F>
   il2cpp::GcHandle Delegate(std::string_view factory, size_t parameter, const MethodInfo* callback)
   { return SettingsContext::Delegate(SettingsContext::Class::Method<F>(factory), parameter, director_, callback); }
@@ -830,10 +857,11 @@ private:
       return Claim(parent, before, id);
     }
     const auto* choice = std::get_if<mod_settings::Choice>(&row.control);
-    if (choice || std::holds_alternative<mod_settings::Text>(row.control)) {
+    if (choice || std::holds_alternative<mod_settings::Text>(row.control)
+        || std::holds_alternative<mod_settings::Search>(row.control)) {
       // Like Graphics Settings > Fullscreen: the row opens a drawer of buttons at the side, one per choice. The
-      // row shows its own name, so its identifier is the label; the drawer says which setting it changes. A text row
-      // looks the same and never opens its drawer.
+      // row shows its own name, so its identifier is the label; the drawer says which setting it changes. Text and
+      // search rows look the same and never open their drawer.
       if (!drawer_get_)
         drawer_get_ = DrawerDelegate(2, drawer_get.method());
       if (!drawer_set_)
@@ -861,6 +889,68 @@ private:
   il2cpp::GcHandle         query_, text_, toggle_get_, toggle_set_, slider_get_, slider_set_, drawer_get_, drawer_set_;
 };
 
+// --- Search ---
+
+// What the Settings screen that is open was built with, to build a page of results.
+struct ModSearch {
+  il2cpp::GcHandle director, context, page;
+  // The last search, which the text box starts with.
+  std::string query;
+};
+ModSearch& mod_search = *new ModSearch;
+
+// Shows the settings `query` finds as a page under Mod Settings. Each search builds a new page; the game lets go of the
+// last one.
+bool ShowModSearchResults(GameSettingsViewController* settings, const std::string& query)
+{
+  auto* director = mod_search.director.Get<SettingsSectionDirector>();
+  auto* context  = mod_search.context.Get<SettingsContext>();
+  auto* parent   = mod_search.page.Get<SettingsContainerContext>();
+  auto  staged   = il2cpp::GcHandle::Strong(il2cpp::New<SettingsContainerContext>());
+  if (!director || !context || !parent || !staged)
+    return false;
+  ModPageBuilder builder(director, context);
+  auto*          page = builder.BuildResults(staged.Get<SettingsContainerContext>(), mod_settings::SearchRows(query));
+  if (!page) {
+    spdlog::warn("[ModSettings] the search results could not be built");
+    return false;
+  }
+  const auto held = il2cpp::GcHandle::Strong(page);
+  staged.Get<SettingsContainerContext>()->RemoveChild(page);
+  // Back goes to Mod Settings, which does not list the results.
+  page->SetParent(parent);
+  settings->Open(page);
+  return true;
+}
+
+void OpenModSearch(DropdownDrawerOptionWidget* widget, const Row& row)
+{
+  auto* component = widget->As<unity::Component>();
+  auto* transform = component ? component->transform() : nullptr;
+  auto* settings  = transform ? transform->FindInParents<GameSettingsViewController>() : nullptr;
+  if (!settings)
+    return;
+  TextEntry entry;
+  entry.title       = row.label;
+  entry.value       = mod_search.query;
+  entry.apply_label = "Search";
+  entry.help        = "Press Enter to show the settings found.";
+  entry.failed      = "The settings found could not be shown.";
+  entry.refuse      = [](const std::string& query) -> std::string {
+    if (StripAsciiWhitespace(query).empty())
+      return "Type part of a setting's name, what it does, or its name in the settings file.";
+    return mod_settings::SearchRows(query).empty() ? "No setting matches." : "";
+  };
+  entry.save = [held = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(settings))](const std::string& query) {
+    auto* shown = held->Get<GameSettingsViewController>();
+    if (!unity::Alive(shown) || !ShowModSearchResults(shown, query))
+      return false;
+    mod_search.query = query;
+    return true;
+  };
+  OpenTextEntry(component, ModRowFont(widget), std::move(entry));
+}
+
 void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSectionDirector* _this,
                                                      SettingsContext* context)
 {
@@ -887,8 +977,13 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
     return;
   }
   staged.Get<SettingsContainerContext>()->RemoveChild(page);
-  if (staged.Get<SettingsContainerContext>()->ChildCount() == 0 && !page->Parent())
-    root->AddChild(page);
+  if (staged.Get<SettingsContainerContext>()->ChildCount() != 0 || page->Parent())
+    return;
+  root->AddChild(page);
+  // Weak: the Settings screen keeps all three for as long as it is open.
+  mod_search.director = il2cpp::GcHandle::Weak(_this);
+  mod_search.context  = il2cpp::GcHandle::Weak(context);
+  mod_search.page     = il2cpp::GcHandle::Weak(page);
 }
 
 bool InstallModSettings()

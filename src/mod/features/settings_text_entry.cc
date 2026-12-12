@@ -104,7 +104,7 @@ void ApplyTextEntry()
   if (save(text_entry.checked))
     CloseTextEntry();
   else
-    ShowTextEntryStatus("The settings file could not be changed. Check that it can be written, then try again.");
+    ShowTextEntryStatus(text_entry.entry->failed);
 }
 
 bool TextEntryAlive()

@@ -25,8 +25,9 @@ struct TextEntry {
   // then with false every frame, and the box takes any text it returns.
   std::string                                           fill_label;
   std::function<std::optional<std::string>(bool press)> fill;
-  // Saves the text. False when it could not be saved, which leaves the panel open.
+  // Saves the text. False when it could not be saved, which leaves the panel open and shows `failed`.
   std::function<bool(const std::string&)> save;
+  std::string failed = "The settings file could not be changed. Check that it can be written, then try again.";
 };
 
 // Looks up what the panel needs from the game. False when a callback cannot be made, so entries never open.

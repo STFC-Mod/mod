@@ -267,6 +267,7 @@ namespace
   std::vector<Row> BuildRows()
   {
     std::vector<Row> rows{
+        Row{kRootTitle, {}, {}, "Search Mod Settings", "Find settings on every page.", Timing::kLive, Search{}},
         TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
                "Write the changes made here to the settings file. When off, changes last for this session."),
 
@@ -608,6 +609,19 @@ const Row* FindRow(std::string_view id)
   return nullptr;
 }
 
+std::vector<const Row*> SearchRows(std::string_view query)
+{
+  if (StripAsciiWhitespace(SearchText(query)).empty())
+    return {};
+  std::vector<const Row*> found;
+  for (const auto& row : Rows())
+    if (!row.section.empty()
+        && SearchMatches(std::format("{} {} {}.{} {}", row.label, row.page, row.section, row.key, row.help), query))
+      found.push_back(&row);
+  std::ranges::stable_partition(found, [query](const Row* row) { return SearchMatches(row->label, query); });
+  return found;
+}
+
 bool ToggleValue(const Row& row)
 {
   if (const auto* item = std::get_if<ListItem>(&row.control))
@@ -734,7 +748,7 @@ bool IsDefault(const Row& row)
     return NumberValue(row) == number->read(config);
   if (const auto* choice = std::get_if<Choice>(&row.control))
     return ChoiceValue(row) == choice->read(config);
-  return std::holds_alternative<Info>(row.control) || TextValue(row) == DefaultSettingText(row);
+  return row.section.empty() || TextValue(row) == DefaultSettingText(row);
 }
 
 bool ResetRow(const Row& row)

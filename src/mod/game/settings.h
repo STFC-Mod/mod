@@ -40,15 +40,18 @@ il2cpp::Method InstanceMethodLike(Il2CppTypeEnum result, std::initializer_list<I
   return {};
 }
 
+struct SettingsContainerContext;
+
 // The whole Settings screen.
 struct GameSettingsViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "GameSettingsViewController">;
   // The BackButtonViewController, which also answers Escape while enabled.
   unity::Behaviour* backButton()
   { return Field<"_backButtonViewController", unity::Behaviour*>(); }
+  // Shows a page, as a press on its entry does. Back then goes to the page's parent.
+  void Open(SettingsContainerContext* page)
+  { Call<"OnCategorySelected", void(SettingsContainerContext*)>(page); }
 };
-
-struct SettingsContainerContext;
 
 struct SettingsOptionContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "OptionContext">;
@@ -70,6 +73,8 @@ struct SettingsOptionContext : il2cpp::Object {
   { Set<"QueryOptionState">(query); }
   SettingsContainerContext* Parent()
   { return Get<"Parent", SettingsContainerContext*>(); }
+  void SetParent(SettingsContainerContext* parent)
+  { Set<"Parent">(parent); }
 };
 
 struct SettingsContainerContext : SettingsOptionContext {
