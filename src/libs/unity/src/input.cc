@@ -14,6 +14,7 @@ namespace unity
 namespace
 {
   std::array<bool, 2> pending_navigation_mouse{};
+  bool                input_held = false;
   // On an idle frame anyKey is false and no key is asked about at all; otherwise each key is one internal call.
   // The optional members cache a read for the rest of the frame.
   struct Frame {
@@ -89,8 +90,16 @@ namespace Key
     return *frame.modified;
   }
 
+  bool AnyPressed()
+  { return frame.any_held; }
+
+  void HoldInput(bool held)
+  { input_held = held; }
+
   bool IsInputFocused()
   {
+    if (input_held)
+      return true;
     if (!frame.focused)
       frame.focused = InputFocused(EventSystem::current());
     return *frame.focused;

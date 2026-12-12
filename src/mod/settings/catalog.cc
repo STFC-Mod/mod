@@ -4,6 +4,7 @@
 #include "settings/catalog.h"
 
 #include "file.h"
+#include "text.h"
 
 #include <toml++/toml.h>
 
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <format>
+#include <limits>
 #include <type_traits>
 
 namespace mod_settings
@@ -47,6 +49,20 @@ namespace
     field       = static_cast<std::remove_reference_t<decltype(field)>>(value);
   }
 
+  // Typed values have no upper limit unless the row sets one; the lowest is zero where the slider reaches it.
+  constexpr double kAnyNumber = std::numeric_limits<double>::infinity();
+  constexpr double LowestNumber(double slider_min)
+  { return slider_min > 0.0 ? std::numeric_limits<double>::min() : slider_min; }
+
+  // The row with its typed values kept between `minimum` and `maximum`.
+  Row Limited(Row row, double minimum, double maximum = kAnyNumber)
+  {
+    auto& number   = std::get<Number>(row.control);
+    number.minimum = minimum;
+    number.maximum = maximum;
+    return row;
+  }
+
 #define MOD_FIELD(section, key) &Config::section, &decltype(Config::section)::key
 
 #define TOGGLE(page, section, key, label, timing, help)                                                                \
@@ -62,7 +78,7 @@ namespace
     page, #section, #key, label, help, Timing::timing, Number                                                          \
     {                                                                                                                  \
       ReadNumber<MOD_FIELD(section, key)>, WriteNumber<MOD_FIELD(section, key)>, low, high, step,                      \
-          IsWhole<MOD_FIELD(section, key)>(), unit                                                                     \
+          IsWhole<MOD_FIELD(section, key)>(), unit, LowestNumber(low), kAnyNumber                                      \
     }                                                                                                                  \
   }
 
@@ -171,22 +187,28 @@ namespace
                "Distance for zoom preset 5."),
         NUMBER(kCamera, graphics, keyboard_zoom_speed, "Keyboard zoom speed", kLive, "", 25.0f, 1000.0f, 25.0f,
                "How fast the zoom keys zoom in System View."),
-        NUMBER(kCamera, graphics, system_pan_speed, "System pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
-               "System View panning speed multiplier."),
-        NUMBER(kCamera, graphics, galaxy_pan_speed, "Galaxy pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
-               "Galaxy View panning speed multiplier."),
-        NUMBER(kCamera, graphics, system_pan_momentum_falloff, "Pan glide", kLive, "", 0.0f, 0.99f, 0.01f,
-               "How much panning speed is kept after letting go. Higher values glide longer."),
+        Limited(NUMBER(kCamera, graphics, system_pan_speed, "System pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
+                       "System View panning speed multiplier."),
+                0.1, 10.0),
+        Limited(NUMBER(kCamera, graphics, galaxy_pan_speed, "Galaxy pan speed", kLive, "x", 0.1f, 5.0f, 0.1f,
+                       "Galaxy View panning speed multiplier."),
+                0.1, 10.0),
+        Limited(NUMBER(kCamera, graphics, system_pan_momentum_falloff, "Pan glide", kLive, "", 0.0f, 0.99f, 0.01f,
+                       "How much panning speed is kept after letting go. Higher values glide longer."),
+                0.0, 0.99),
         TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
                "Keep the system camera free when selecting a target."),
         NUMBER(kCamera, graphics, haven_zoom, "Haven zoom-out distance", kLive, "", 0.0f, 6000.0f, 250.0f,
                "The farthest Haven zoom. Zero keeps the game's."),
-        NUMBER(kCamera, graphics, interior_zoom_scale, "Station interior zoom-out", kLive, "x", 1.0f, 4.0f, 0.1f,
-               "Multiplies the station interior's zoom-out limit. One keeps the game's."),
+        Limited(NUMBER(kCamera, graphics, interior_zoom_scale, "Station interior zoom-out", kLive, "x", 1.0f, 4.0f,
+                       0.1f, "Multiplies the station interior's zoom-out limit. One keeps the game's."),
+                1.0),
 
         // Interface & Scale
-        NUMBER(kInterface, graphics, ui_scale, "Interface scale", kLive, "x", 0.2f, 2.0f, 0.05f,
-               "Scale of the game interface."),
+        // A typed scale far off this range would leave Settings itself unusable.
+        Limited(NUMBER(kInterface, graphics, ui_scale, "Interface scale", kLive, "x", 0.2f, 2.0f, 0.05f,
+                       "Scale of the game interface."),
+                0.1, 5.0),
         NUMBER(kInterface, graphics, ui_scale_step, "Scale shortcut step", kLive, "x", 0.01f, 0.5f, 0.01f,
                "How much the interface scale shortcuts change the scale."),
         NUMBER(kInterface, graphics, ui_scale_ship, "Ship scale", kLive, "x", 0.25f, 3.0f, 0.05f,
@@ -244,8 +266,9 @@ namespace
 #endif
         TOGGLE(kPreviews, ui, format_cargo_values, "Format cargo values", kRestart,
                "Use Cargo decimal places for abbreviated cargo values."),
-        NUMBER(kPreviews, ui, cargo_significant_decimals, "Cargo decimal places", kReopen, "", 0.0f, 6.0f, 1.0f,
-               "Decimal places in abbreviated cargo values such as 1.25M."),
+        Limited(NUMBER(kPreviews, ui, cargo_significant_decimals, "Cargo decimal places", kReopen, "", 0.0f, 6.0f, 1.0f,
+                       "Decimal places in abbreviated cargo values such as 1.25M."),
+                0.0, 6.0),
 
         // Claims & Confirmations
         TOGGLE(kClaims, ui, auto_open_bulk_claim_flyout, "Automatically open bulk claims", kLive,
@@ -262,8 +285,9 @@ namespace
                "Skip the Excelsior Decloaking Deflector confirmation."),
         TOGGLE(kClaims, ui, disable_exchange_all, "Hide artifact Exchange All", kReopen,
                "Hide Exchange All in the artifact shards popup. Single exchanges stay."),
-        NUMBER(kClaims, ui, extend_chest_purchase_max, "Maximum chest quantity", kRestart, "", 0.0f, 160.0f, 1.0f,
-               "Maximum for tagged chest-purchase sliders. Zero turns this off."),
+        Limited(NUMBER(kClaims, ui, extend_chest_purchase_max, "Maximum chest quantity", kRestart, "", 0.0f, 160.0f,
+                       1.0f, "Maximum for tagged chest-purchase sliders. Zero turns this off."),
+                0.0, 160.0),
         TOGGLE(kClaims, ui, extend_donation_slider, "Extend donation slider", kReopen,
                "Extend the donation slider up to Maximum donation quantity."),
         NUMBER(kClaims, ui, extend_donation_max, "Maximum donation quantity", kReopen, "", 1.0f, 500.0f, 1.0f,
@@ -338,7 +362,7 @@ namespace
             Timing::kLive,
             Number{[](const Config& c) { return static_cast<double>(c.graphics.zoom_label_player.zoom_threshold); },
                    [](Config& c, double v) { c.graphics.zoom_label_player.zoom_threshold = static_cast<float>(v); },
-                   0.0f, 1.0f, 0.01f, false, ""}},
+                   0.0f, 1.0f, 0.01f, false, "", 0.0, 1.0}},
         Row{kLabels, "graphics", "zoom_label_non_player_detail", "Other label detail",
             "The detail shown on other fleets' labels in System View.", Timing::kLive,
             Choice{
@@ -349,7 +373,7 @@ namespace
             "With Threshold detail, the zoom where other fleets' labels turn compact.", Timing::kLive,
             Number{[](const Config& c) { return static_cast<double>(c.graphics.zoom_label_non_player.zoom_threshold); },
                    [](Config& c, double v) { c.graphics.zoom_label_non_player.zoom_threshold = static_cast<float>(v); },
-                   0.0f, 1.0f, 0.01f, false, ""}},
+                   0.0f, 1.0f, 0.01f, false, "", 0.0, 1.0}},
 
         // Loading Screens
         TOGGLE(kLoading, graphics, loader_enabled, "Custom loading background", kRestart,
@@ -446,9 +470,14 @@ bool SetToggle(const Row& row, bool value)
 bool SetNumber(const Row& row, double value)
 {
   const auto* number = std::get_if<Number>(&row.control);
+  return number && std::isfinite(value) && SetExactNumber(row, Snap(*number, value));
+}
+
+bool SetExactNumber(const Row& row, double value)
+{
+  const auto* number = std::get_if<Number>(&row.control);
   if (!number || !std::isfinite(value))
     return false;
-  value            = Snap(*number, value);
   const auto write = number->write;
   const auto apply = [write, value](Config& config) { write(config, value); };
   if (number->whole)
@@ -473,14 +502,58 @@ double Snap(const Number& number, double value)
   return number.whole ? std::round(value) : FloatPrecision(value);
 }
 
+ParsedNumber ParseNumber(const Number& number, std::string_view text)
+{
+  text = StripAsciiWhitespace(text);
+  if (!number.unit.empty() && text.ends_with(number.unit))
+    text = StripAsciiWhitespace(text.substr(0, text.size() - number.unit.size()));
+  // Plain decimal numbers only: strtod alone also takes hexadecimal, "inf" and "nan".
+  const std::string plain(text);
+  char*             end = nullptr;
+  ParsedNumber      parsed;
+  parsed.value = std::strtod(plain.c_str(), &end);
+  if (plain.empty() || plain.find_first_not_of("0123456789.+-eE") != plain.npos || *end != '\0'
+      || !std::isfinite(static_cast<float>(parsed.value)))
+    parsed.error = "Enter a number.";
+  else if (number.whole && parsed.value != std::round(parsed.value))
+    parsed.error = "Enter a whole number.";
+  else if (parsed.value < number.minimum || parsed.value > number.maximum
+           || (number.whole && parsed.value > std::numeric_limits<int32_t>::max()))
+    parsed.error = std::format("That number is out of range. {}", NumberLimits(number));
+  else if (!number.whole)
+    parsed.value = FloatPrecision(parsed.value);
+  // A float setting can round a tiny number to zero, which the range then excludes.
+  if (parsed.error.empty() && parsed.value < number.minimum)
+    parsed.error = std::format("That number is out of range. {}", NumberLimits(number));
+  return parsed;
+}
+
+std::string NumberText(const Number& number, double value)
+{
+  if (number.whole)
+    return std::format("{}", std::llround(value));
+  char       text[64];
+  const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value), std::chars_format::fixed);
+  return {text, result.ptr};
+}
+
+std::string NumberLimits(const Number& number)
+{
+  const bool above_zero = number.minimum > 0.0 && number.minimum < 1e-30;
+  const auto lowest     = NumberText(number, above_zero ? 0.0 : number.minimum);
+  if (std::isfinite(number.maximum))
+    return std::format("{} {} to {}.", above_zero ? "Above" : "From", lowest, NumberText(number, number.maximum));
+  return above_zero ? "Any number above 0." : std::format("{} or more.", lowest);
+}
+
 std::string FormatNumber(const Number& number, double value)
 {
   std::string text;
   if (number.whole) {
     text = std::format("{}", std::llround(value));
   } else {
-    // Two decimals at most, without trailing zeros.
-    text = std::format("{:.2f}", value);
+    // Four decimals at most, without trailing zeros.
+    text = std::format("{:.4f}", value);
     while (text.ends_with('0'))
       text.pop_back();
     if (text.ends_with('.'))

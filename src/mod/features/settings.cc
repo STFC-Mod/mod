@@ -4,6 +4,7 @@
 // included, also shows its current choice.
 #include "config.h"
 #include "features/features.h"
+#include "features/settings_text_entry.h"
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
 
@@ -19,6 +20,7 @@
 #include <chrono>
 #include <format>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -240,10 +242,53 @@ void ShowModSliderLogo(SliderOptionWidget* widget, bool show)
     }
 }
 
+// The value above a mod slider's knob is underlined and opens the text box when clicked, to type an exact value. The
+// game pools slider widgets, so one that later shows one of the game's sliders gets its plain value back.
+struct ModSliderValue {
+  il2cpp::GcHandle       button, text;
+  unity::TMP_Text::Style style{};
+  bool                   raycast = false;
+};
+std::map<il2cpp::Object*, ModSliderValue> mod_slider_values;
+mod_settings::NativeCallback<void>        slider_value_click;
+
+void ShowModSliderValueButton(SliderOptionWidget* widget, bool show)
+{
+  std::erase_if(mod_slider_values, [](const auto& entry) {
+    return !unity::Alive(entry.second.button.Get()) || !unity::Alive(entry.second.text.Get());
+  });
+  auto found = mod_slider_values.find(widget);
+  if (found == mod_slider_values.end()) {
+    auto*      label  = show ? widget->valueLabel() : nullptr;
+    auto*      target = label ? label->Target() : nullptr;
+    auto*      text   = target ? target->As<unity::TMP_Text>() : nullptr;
+    auto*      object = text ? text->gameObject() : nullptr;
+    const auto action =
+        il2cpp::GcHandle::Strong(unity::UnityAction::New(widget, il2cpp::Method(slider_value_click.method())));
+    auto* button = object && action ? object->AddComponent<unity::Button>() : nullptr;
+    if (!button)
+      return;
+    button->AddListener(action.Get<unity::UnityAction>());
+    found = mod_slider_values
+                .emplace(widget, ModSliderValue{il2cpp::GcHandle::Weak(button), il2cpp::GcHandle::Weak(text),
+                                                text->fontStyle(), text->raycastTarget()})
+                .first;
+  }
+  auto& value = found->second;
+  auto* text  = value.text.Get<unity::TMP_Text>();
+  value.button.Get<unity::Button>()->SetEnabled(show);
+  text->SetRaycastTarget(show || value.raycast);
+  text->SetFontStyle(show ? static_cast<unity::TMP_Text::Style>(std::to_underlying(value.style)
+                                                                | std::to_underlying(unity::TMP_Text::Style::Underline))
+                          : value.style);
+}
+
 void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _this)
 {
   ModRow_SetWidgetData_Hook(original, _this);
-  ShowModSliderLogo(_this, ModRowOf(_this->Context()).row != nullptr);
+  const bool mod_row = ModRowOf(_this->Context()).row != nullptr;
+  ShowModSliderLogo(_this, mod_row);
+  ShowModSliderValueButton(_this, mod_row);
 }
 void TextOptionWidget_SetWidgetData_Hook(auto original, TextOptionWidget* _this)
 { ModRow_SetWidgetData_Hook(original, _this); }
@@ -308,9 +353,45 @@ void SliderOptionWidget_UpdateValueLabel_Hook(auto original, SliderOptionWidget*
     RelabelModRow(_this->valueLabel(), _this->valueLabel(), std::nullopt);
     return;
   }
-  const auto& number = std::get<mod_settings::Number>(ref.row->control);
+  // The setting itself, which a moving slider has already changed: a typed value can be off the slider's steps or
+  // beyond its ends.
   RelabelModRow(_this->valueLabel(), _this->valueLabel(),
-                mod_settings::FormatNumber(number, mod_settings::Snap(number, value)));
+                mod_settings::FormatNumber(std::get<mod_settings::Number>(ref.row->control),
+                                           mod_settings::NumberValue(*ref.row)));
+}
+
+// The font of a row's label, for the text box.
+template <typename WidgetT> il2cpp::Object* ModRowFont(WidgetT* widget)
+{
+  auto* label  = widget->label();
+  auto* target = label ? label->Target() : nullptr;
+  auto* text   = target ? target->template As<unity::TMP_Text>() : nullptr;
+  return text ? text->font() : nullptr;
+}
+
+void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
+{
+  auto*       widget = static_cast<SliderOptionWidget*>(receiver);
+  const auto* row    = ModRowOf(widget->Context()).row;
+  if (!row)
+    return;
+  SaveModNumber();
+  const auto& number = std::get<mod_settings::Number>(row->control);
+  TextEntry   entry;
+  entry.title  = row->DisplayLabel();
+  entry.value  = mod_settings::NumberText(number, mod_settings::NumberValue(*row));
+  entry.help   = std::format("{}\n{}", row->help, mod_settings::NumberLimits(number));
+  entry.refuse = [&number](const std::string& text) { return mod_settings::ParseNumber(number, text).error; };
+  entry.save   = [row, &number,
+                  held = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(widget))](const std::string& text) {
+    const auto parsed = mod_settings::ParseNumber(number, text);
+    if (!parsed.error.empty() || !mod_settings::SetExactNumber(*row, parsed.value))
+      return false;
+    if (auto* shown = held->Get<SliderOptionWidget>(); unity::Alive(shown) && ModRowOf(shown->Context()).row == row)
+      shown->Call<"SetWidgetData">();
+    return true;
+  };
+  OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
 }
 
 // The drawer's buttons show their choice's text as it is; the game's locale has no entry for it. The game pools
@@ -458,6 +539,7 @@ void ChoiceValuesFrame()
 
 void ModSettingsFrame()
 {
+  TextEntryFrame();
   ChoiceValuesFrame();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
@@ -627,7 +709,10 @@ bool InstallModSettings()
   if (!toggle_get.Initialize(bool_get.Info(), ToggleGet) || !toggle_set.Initialize(bool_set.Info(), ToggleSet)
       || !slider_get.Initialize(float_get.Info(), SliderGet) || !slider_set.Initialize(float_set.Info(), SliderSet)
       || !drawer_get.Initialize(int_get.Info(), DrawerGet) || !drawer_set.Initialize(int_set.Info(), DrawerSet)
-      || !text_get.Initialize(text.Info(), TextGet) || !settings_query.Initialize(query.Info(), RowVisible)) {
+      || !text_get.Initialize(text.Info(), TextGet) || !settings_query.Initialize(query.Info(), RowVisible)
+      || !slider_value_click.Initialize(InstanceMethodLike<SliderOptionWidget>(IL2CPP_TYPE_VOID, {}).Info(),
+                                        SliderValueClick)
+      || !PrepareTextEntry()) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;
   }

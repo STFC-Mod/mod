@@ -257,6 +257,10 @@ void InputFocus()
   ++input_frame;
   Key::Poll();
   Require(!Key::IsInputFocused(), "no event system has no text focus");
+  Key::HoldInput(true);
+  Require(Key::IsInputFocused(), "a held keyboard counts as text focus");
+  Key::HoldInput(false);
+  Require(!Key::IsInputFocused(), "giving the keyboard back ends the hold");
   Key::ClearInputFocus();
 }
 

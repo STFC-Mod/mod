@@ -83,8 +83,30 @@ struct Image : Behaviour {
   { Call<"SetVerticesDirty">(); }
 };
 
+// UnityEngine.Events.UnityAction, a delegate without parameters.
+struct UnityAction : il2cpp::Object {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine.Events", "UnityAction">;
+
+  // An action calling the instance method `target` on `receiver`; null when their types do not fit.
+  static UnityAction* New(il2cpp::Object* receiver, il2cpp::Method target)
+  { return static_cast<UnityAction*>(il2cpp::NewClosedDelegate(Class::Raw(), receiver, target)); }
+};
+
 struct Button : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Button">;
+
+  // Declared on Selectable.
+  void SetInteractable(bool value)
+  { Set<"interactable">(value); }
+  // Declared on Selectable: the graphic tinted on hover and press.
+  void SetTargetGraphic(Image* value)
+  { Set<"targetGraphic">(value); }
+  // Calls `action` on each click; the button keeps it alive.
+  void AddListener(UnityAction* action)
+  {
+    if (auto* event = Get<"onClick", il2cpp::Object*>())
+      event->Call<"AddListener">(action);
+  }
 
   void Press()
   { Call<"Press">(); }
@@ -97,6 +119,12 @@ struct EventSystem : Behaviour {
   { return Get<"currentSelectedGameObject", GameObject*>(); }
   void SetSelectedGameObject(GameObject* object)
   { Call<"SetSelectedGameObject">(object); }
+
+  // Keyboard navigation: arrows move the selection, Enter presses it.
+  bool sendNavigationEvents()
+  { return Get<"sendNavigationEvents", bool>(); }
+  void SetSendNavigationEvents(bool value)
+  { Set<"sendNavigationEvents">(value); }
 
   static EventSystem* current()
   { return Class::Get<"current", EventSystem*>(); }
@@ -134,9 +162,14 @@ struct TMP_Text : Behaviour {
 
   // TMPro.TextAlignmentOptions, the ones in use.
   enum class Alignment : int32_t {
+    Top    = 0x102,
     Left   = 0x201,
     Center = 0x202,
     Right  = 0x204,
+  };
+  // TMPro.FontStyles, the flags in use.
+  enum class Style : int32_t {
+    Underline = 4,
   };
   // TMPro.TextOverflowModes, the ones in use.
   enum class Overflow : int32_t {
@@ -155,10 +188,16 @@ struct TMP_Text : Behaviour {
   { return Get<"preferredWidth", float>(); }
   void SetFontSize(float value)
   { Set<"fontSize">(value); }
+  Style fontStyle()
+  { return Get<"fontStyle", Style>(); }
+  void SetFontStyle(Style value)
+  { Set<"fontStyle">(value); }
   void SetAlignment(Alignment value)
   { Set<"alignment">(value); }
   void SetColor(Color value)
   { Set<"color">(value); }
+  bool raycastTarget()
+  { return Get<"raycastTarget", bool>(); }
   void SetRaycastTarget(bool value)
   { Set<"raycastTarget">(value); }
   void SetEnableWordWrapping(bool value)
@@ -202,6 +241,9 @@ struct TMP_InputField : Behaviour {
   { Set<"fontAsset">(value); }
   void SetPointSize(float value)
   { Set<"pointSize">(value); }
+  // Off shows typed tags as they are.
+  void SetRichText(bool value)
+  { Set<"richText">(value); }
   void SetCaretColor(Color value)
   {
     Set<"customCaretColor">(true);

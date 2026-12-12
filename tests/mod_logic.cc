@@ -670,6 +670,10 @@ void ModSettingsCatalog()
   using namespace mod_settings;
   toml::table defaults;
   Config::Parse({}, defaults, false);
+  const auto accepts = [](const Number& number, std::string_view text, double value) {
+    const auto parsed = ParseNumber(number, text);
+    return parsed.error.empty() && parsed.value == value;
+  };
   std::set<std::string> ids;
   for (const auto& row : Rows()) {
     Check(ids.insert(row.Id()).second, "Mod Settings rows are unique");
@@ -696,6 +700,16 @@ void ModSettingsCatalog()
         const auto config  = number->whole ? read_back(toml::value<int64_t>(std::llround(snapped)))
                                            : read_back(toml::value<double>(snapped));
         Check(std::abs(number->read(*config) - snapped) < 1e-4, "a number reads back as written");
+        const auto text = NumberText(*number, snapped);
+        Check(accepts(*number, text, snapped), "the text box accepts the value it starts with");
+      }
+      for (const auto text : {"0", "0.0001", "0.1", "1", "9.5", "10", "100", "160", "1000000"}) {
+        const auto parsed = ParseNumber(*number, text);
+        if (!parsed.error.empty())
+          continue;
+        const auto config = number->whole ? read_back(toml::value<int64_t>(std::llround(parsed.value)))
+                                          : read_back(toml::value<double>(parsed.value));
+        Check(std::abs(number->read(*config) - parsed.value) < 1e-4, "the reader keeps every typed value");
       }
     } else if (const auto* choice = std::get_if<Choice>(&row.control)) {
       Check(choice->labels.size() == choice->values.size(), "each choice has a label");
@@ -708,10 +722,24 @@ void ModSettingsCatalog()
     Check(page.title == kRootTitle
               || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; }),
           "every Mod Settings page has rows");
-  const Number scale{nullptr, nullptr, 0.2f, 2.0f, 0.05f, false, "x"};
+  const Number scale{nullptr, nullptr, 0.2f, 2.0f, 0.05f, false, "x", 1e-300, HUGE_VAL};
   Check(Snap(scale, 0.61) == 0.6 && FormatNumber(scale, 0.6) == "0.6x", "sliders snap to their step");
-  const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms"};
+  const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms", 0, 2000};
   Check(Snap(timer, 512) == 500 && FormatNumber(timer, 500) == "500 ms", "whole numbers format without decimals");
+
+  // A typed value keeps its exact digits and can lie outside the slider.
+  Check(accepts(scale, " 0.613 ", 0.613) && accepts(scale, "0.613x", 0.613) && accepts(scale, "12", 12),
+        "typed numbers are not snapped or held to the slider");
+  Check(accepts(timer, "512", 512) && accepts(timer, "512 ms", 512) && accepts(timer, "0", 0),
+        "typed whole numbers take their unit");
+  for (const auto text : {"", "x", "abc", "1.2.3", "0x10", "inf", "nan", "1e99", "-1", "0", "1e-60", "1,5"})
+    Check(!ParseNumber(scale, text).error.empty(), "unusable text is refused");
+  for (const auto text : {"1.5", "-1", "2001", "99999999999"})
+    Check(!ParseNumber(timer, text).error.empty(), "whole numbers refuse fractions and values out of range");
+  Check(NumberText(scale, 0.613f) == "0.613" && NumberText(scale, 1000000) == "1000000" && NumberText(timer, 5) == "5",
+        "the text box starts with the exact value");
+  Check(NumberLimits(scale) == "Any number above 0." && NumberLimits(timer) == "From 0 to 2000.",
+        "limits read as a sentence");
 }
 
 int main()

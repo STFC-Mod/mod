@@ -19,6 +19,35 @@ enum class SettingsOptionState : int32_t {
   Hidden          = 2,
 };
 
+// A plain instance method of T with this signature, whatever its name, to lend its reflection data to a mod callback of
+// the same shape, for delegates bound to a T.
+template <typename T>
+il2cpp::Method InstanceMethodLike(Il2CppTypeEnum result, std::initializer_list<Il2CppTypeEnum> params)
+{
+  auto* klass = T::Class::Raw();
+  void* iter  = nullptr;
+  while (const auto* method = klass ? il2cpp_class_get_methods(klass, &iter) : nullptr) {
+    if (method->is_generic || method->is_inflated || (method->flags & METHOD_ATTRIBUTE_STATIC)
+        || (method->flags & METHOD_ATTRIBUTE_VIRTUAL) || method->parameters_count != params.size()
+        || !method->return_type || method->return_type->byref || method->return_type->type != result)
+      continue;
+    bool same = true;
+    for (size_t i = 0; i < params.size(); ++i)
+      same &= !method->parameters[i]->byref && method->parameters[i]->type == params.begin()[i];
+    if (same)
+      return il2cpp::Method(method);
+  }
+  return {};
+}
+
+// The whole Settings screen.
+struct GameSettingsViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "GameSettingsViewController">;
+  // The BackButtonViewController, which also answers Escape while enabled.
+  unity::Behaviour* backButton()
+  { return Field<"_backButtonViewController", unity::Behaviour*>(); }
+};
+
 struct SettingsContainerContext;
 
 struct SettingsOptionContext : il2cpp::Object {
@@ -162,25 +191,9 @@ struct SettingsSectionDirector : il2cpp::Object {
     const auto* base   = klass && il2cpp_class_is_enum(klass) ? il2cpp_class_enum_basetype(klass) : nullptr;
     return base && base->type == IL2CPP_TYPE_I4 ? method : il2cpp::Method{};
   }
-  // A plain instance method of the director with this signature, whatever its name, to lend its reflection data to a
-  // mod callback of the same shape. The Settings screen calls such callbacks through delegates bound to the director.
+  // Lends a mod callback that the Settings screen calls through a delegate bound to the director.
   static il2cpp::Method Donor(Il2CppTypeEnum result, std::initializer_list<Il2CppTypeEnum> params)
-  {
-    auto* klass = Class::Raw();
-    void* iter  = nullptr;
-    while (const auto* method = klass ? il2cpp_class_get_methods(klass, &iter) : nullptr) {
-      if (method->is_generic || method->is_inflated || (method->flags & METHOD_ATTRIBUTE_STATIC)
-          || (method->flags & METHOD_ATTRIBUTE_VIRTUAL) || method->parameters_count != params.size()
-          || !method->return_type || method->return_type->byref || method->return_type->type != result)
-        continue;
-      bool same = true;
-      for (size_t i = 0; i < params.size(); ++i)
-        same &= !method->parameters[i]->byref && method->parameters[i]->type == params.begin()[i];
-      if (same)
-        return il2cpp::Method(method);
-    }
-    return {};
-  }
+  { return InstanceMethodLike<SettingsSectionDirector>(result, params); }
 };
 
 struct SettingsContext : il2cpp::Object {

@@ -36,6 +36,9 @@ struct Number {
   // Integer settings are written as TOML integers.
   bool             whole;
   std::string_view unit;
+  // The range a typed value must be in, which can be wider than the slider's. Zero is allowed only when the slider
+  // reaches it.
+  double minimum, maximum;
 };
 
 // One of a fixed set of values, written to TOML by name.
@@ -91,10 +94,22 @@ int    ChoiceValue(const Row& row);
 // changed, when the settings file cannot take the value. Game thread.
 bool SetToggle(const Row& row, bool value);
 bool SetNumber(const Row& row, double value);
+// As SetNumber, without snapping to the slider's step; `value` comes from ParseNumber.
+bool SetExactNumber(const Row& row, double value);
 bool SetChoice(const Row& row, int index);
 
 // A number snapped to its slider step and kept to float precision, as it is written to TOML.
 double Snap(const Number& number, double value);
+struct ParsedNumber {
+  double value = 0.0;
+  // Why the text is not a value for the setting; empty when it is.
+  std::string error;
+};
+// Reads a typed value, with or without its unit.
+ParsedNumber ParseNumber(const Number& number, std::string_view text);
+// The value exactly, as the text box starts with it, and the values it takes: "From 0 to 0.99.".
+std::string NumberText(const Number& number, double value);
+std::string NumberLimits(const Number& number);
 // The value as a slider label shows it: "0.6", "350", "1250 ms".
 std::string FormatNumber(const Number& number, double value);
 } // namespace mod_settings
