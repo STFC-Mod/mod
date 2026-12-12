@@ -113,13 +113,26 @@ bool TextEntryAlive()
          && unity::Alive(text_entry.input.Get());
 }
 
+// Puts what the third button has found into the box.
+void FillTextEntry(bool press)
+{
+  if (!text_entry.entry->fill)
+    return;
+  auto* input = text_entry.input.Get<unity::TMP_InputField>();
+  if (const auto text = text_entry.entry->fill(press))
+    input->SetText(*text);
+}
+
 // `button` is the text the pressed button was given.
 void TextEntryClick(Il2CppObject* button, const MethodInfo*)
 {
   if (!text_entry.entry || text_entry.opening)
     return;
-  if (TextEntryAlive() && static_cast<LocaleTextContext*>(button)->Identifier() == kTextEntryApply)
+  const auto pressed = static_cast<LocaleTextContext*>(button)->Identifier();
+  if (TextEntryAlive() && pressed == kTextEntryApply)
     ApplyTextEntry();
+  else if (TextEntryAlive() && pressed == text_entry.entry->fill_label)
+    FillTextEntry(true);
   else
     CloseTextEntry();
 }
@@ -230,8 +243,12 @@ bool BuildTextEntry(unity::RectTransform* canvas, il2cpp::Object* font)
   auto* input = AddTextEntryInput(body, font);
   auto* status =
       AddTextEntryText(body, "Status", font, 21.0f, {610.0f, 150.0f}, {0.0f, -48.0f}, unity::TMP_Text::Alignment::Top);
-  auto* cancel = AddTextEntryButton(body, kTextEntryCancel, font, -124.0f);
-  auto* apply  = AddTextEntryButton(body, kTextEntryApply, font, 124.0f);
+  const auto& fill   = text_entry.entry->fill_label;
+  const float spread = fill.empty() ? 124.0f : 210.0f;
+  auto*       cancel = AddTextEntryButton(body, kTextEntryCancel, font, -spread);
+  auto*       apply  = AddTextEntryButton(body, kTextEntryApply, font, spread);
+  if (!fill.empty() && !AddTextEntryButton(body, fill, font, 0.0f))
+    return false;
   if (!title || !input || !status || !cancel || !apply)
     return false;
   title->SetText(text_entry.entry->title);
@@ -298,6 +315,7 @@ void TextEntryFrame()
   }
   if (unity::Key::Down(unity::KeyCode::Escape))
     return CloseTextEntry();
+  FillTextEntry(false);
   if (text_entry.input.Get<unity::TMP_InputField>()->text() != text_entry.checked)
     CheckTextEntry();
   if (unity::Key::Down(unity::KeyCode::Return) || unity::Key::Down(unity::KeyCode::KeypadEnter))

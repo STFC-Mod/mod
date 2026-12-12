@@ -7,6 +7,7 @@
 #include <unity/ui.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 
 struct TextEntry {
@@ -15,6 +16,10 @@ struct TextEntry {
   std::string help;
   // Why the text cannot be used; empty when it can.
   std::function<std::string(const std::string&)> refuse;
+  // A third button, when it has a name, that fills the box: `fill` is called with true when the button is pressed and
+  // then with false every frame, and the box takes any text it returns.
+  std::string                                           fill_label;
+  std::function<std::optional<std::string>(bool press)> fill;
   // Saves the text. False when it could not be saved, which leaves the panel open.
   std::function<bool(const std::string&)> save;
 };

@@ -718,6 +718,14 @@ void ModSettingsCatalog()
               "a choice reads back as written");
     } else if (const auto* text = std::get_if<Text>(&row.control)) {
       Check(text->refuse("").empty(), "a text setting can be cleared");
+      if (text->image) {
+        auto copied = Config::Parse({}, defaults, false);
+        text->copy(*copied, *read_back(toml::value<std::string>("image.png")));
+        Check(copied->graphics.loader_image == "image.png", "the loading image copies its own setting");
+        Check(!text->refuse("/no/such/image.png").empty() && !text->refuse(STFC_EXAMPLE_SETTINGS).empty(),
+              "the loading image must be an image file");
+        continue;
+      }
       const auto config = read_back(toml::value<std::string>("U.S.S. Enterprise, Botany Bay"));
       auto       copied = Config::Parse({}, defaults, false);
       text->copy(*copied, *config);

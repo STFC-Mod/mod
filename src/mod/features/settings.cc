@@ -5,6 +5,7 @@
 #include "config.h"
 #include "features/features.h"
 #include "features/settings_text_entry.h"
+#include "image_picker.h"
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
 
@@ -19,6 +20,7 @@
 
 #include <chrono>
 #include <format>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -414,6 +416,22 @@ void GenericButtonWidget_SetWidgetData_Hook(auto original, GenericButtonWidget* 
   }
 }
 
+// Opens the file dialog on `press`, unless it is open, and returns the file once the player has chosen it.
+std::optional<std::string> PickModImage(std::future<std::string>& picked, bool press)
+{
+  try {
+    if (press && !picked.valid())
+      picked = PickImageFile();
+    if (!picked.valid() || picked.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+      return std::nullopt;
+    auto path = picked.get();
+    return path.empty() ? std::nullopt : std::optional(std::move(path));
+  } catch (const std::exception& error) {
+    spdlog::warn("[ModSettings] could not choose an image: {}", error.what());
+    return std::nullopt;
+  }
+}
+
 void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_settings::Text& text)
 {
   TextEntry entry;
@@ -422,6 +440,12 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
   entry.help   = row.help;
   entry.refuse = text.refuse;
   entry.save   = [&row](const std::string& typed) { return mod_settings::SetText(row, typed); };
+  if (text.image) {
+    entry.fill_label = "Choose file";
+    entry.fill       = [picked = std::make_shared<std::future<std::string>>()](bool press) {
+      return PickModImage(*picked, press);
+    };
+  }
   OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
 }
 
@@ -452,7 +476,10 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
   if (const auto* row = ModDrawerRowOf(option)) {
     if (const auto* typed = std::get_if<mod_settings::Text>(&row->control)) {
       auto text = mod_settings::TextValue(*row);
-      return text.empty() ? std::string(typed->blank) : text;
+      if (text.empty())
+        return std::string(typed->blank);
+      // The row has no room for a whole path.
+      return typed->image ? text.substr(text.find_last_of("/\\") + 1) : text;
     }
     const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
     const auto  index  = mod_settings::ChoiceValue(*row);

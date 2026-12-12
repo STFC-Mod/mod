@@ -58,6 +58,8 @@ struct Text {
   void (*copy)(Config& to, const Config& from);
   // What the row shows while the setting is blank.
   std::string_view blank;
+  // The text is the path of an image, which the text box can also pick with the system's file dialog.
+  bool image = false;
 };
 
 // One name of a setting that lists some of a fixed set of names, shown as its own on/off row.

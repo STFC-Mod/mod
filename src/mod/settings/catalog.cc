@@ -12,6 +12,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <limits>
 #include <type_traits>
@@ -123,6 +124,21 @@ namespace
             Text{all_allowed ? +[](std::string_view text) { return RefuseShips(text, true); }
                              : +[](std::string_view text) { return RefuseShips(text, false); },
                  CopyUi<Member>, "None"}};
+  }
+
+  std::string RefuseImage(std::string_view text)
+  {
+    text = StripAsciiWhitespace(text);
+    if (text.empty())
+      return {};
+    const auto      path = File::FromUtf8(std::string(text));
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error))
+      return "There is no file at that path.";
+    // path::string() throws on Windows for names outside the ANSI code page.
+    const auto extension = path.extension().u8string();
+    const auto type      = AsciiStrToLower(std::string(extension.begin(), extension.end()));
+    return type == ".png" || type == ".jpg" || type == ".jpeg" ? "" : "Choose a PNG or JPEG image.";
   }
 
   int BannerState(std::string_view name)
@@ -485,6 +501,12 @@ namespace
         // Loading Screens
         TOGGLE(kLoading, graphics, loader_enabled, "Custom loading background", kRestart,
                "Use the mod's loading image on the login screen."),
+        Row{kLoading, "graphics", "loader_image", "Loading image",
+            "The path of a PNG or JPEG image for the loading screens. Leave it blank for the mod's own image.",
+            Timing::kRestart,
+            Text{RefuseImage,
+                 [](Config& to, const Config& from) { to.graphics.loader_image = from.graphics.loader_image; },
+                 "The mod's image", true}},
         TOGGLE(kLoading, graphics, loader_transition, "Custom transition background", kRestart,
                "Use the loading image on transition screens."),
         TOGGLE(kLoading, graphics, loader_transition_black, "Black transition background", kRestart,
