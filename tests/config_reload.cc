@@ -69,6 +69,20 @@ int main()
   std::filesystem::create_directories(directory);
   int result = 0;
   try {
+    Config::Get();
+    auto       generated = toml::parse_file((directory / config_name).string());
+    const auto vars      = toml::parse_file((directory / vars_name).string());
+    Check(!generated["shortcuts"]["cycle_mining_preview"]
+              && vars["shortcuts"]["cycle_mining_preview"].value_or(std::string{}) == "V|MOUSE2",
+          "first-run settings leave the mining shortcut inherited");
+    generated["shortcuts"].as_table()->insert_or_assign("action_view", "F9");
+    {
+      std::ofstream file(directory / config_name);
+      file << generated;
+    }
+    Check(Config::Reload() && Shortcut::Describe(Action::kCycleMiningPreview) == "F9",
+          "a newly generated mining shortcut still follows Action View");
+
     Write(R"(
       [patches]
       uiscalehooks = false
@@ -81,7 +95,8 @@ int main()
       token = "original"
       resources = true
     )");
-    Check(!Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F1", "startup activation");
+    Check(Config::Reload() && !Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F1",
+          "configured settings activation");
     auto                              first   = Config::Sync::Get();
     std::weak_ptr<const Config::Sync> retired = first;
     std::latch                        captured(1);

@@ -137,6 +137,8 @@ inline std::string CardDisplay(const Status& status)
 {
   if (!status.mining || !status.cargo.known)
     return {};
+  if (status.safe_on_node)
+    return "OPC: Safe";
   return "OPC: "
          + (status.cargo.opc          ? std::string("Now")
             : status.eta_seconds >= 0 ? Duration(status.eta_seconds)

@@ -26,11 +26,8 @@ constexpr std::string_view kOpcLabel     = "CommunityOpcEtaLabel";
 constexpr std::string_view kOpcBacking   = "CommunityOpcEtaBackground";
 constexpr std::string_view kOpcCardLabel = "CommunityOpcCardEtaLabel";
 
-enum class OpcOwner : uint8_t { Local, State, Flag };
-
 struct OpcView {
   il2cpp::GcHandle source;
-  OpcOwner         owner      = OpcOwner::Local;
   uint64_t         generation = 0;
   int64_t          retry      = 0;
   uint8_t          failures   = 0;
@@ -61,7 +58,7 @@ struct OpcUi {
   bool                                                 touched        = false;
   uint64_t                                             generation     = 0;
   int64_t                                              next           = 0;
-  std::unordered_map<il2cpp::Object*, OpcView>         views;
+  std::unordered_map<FleetLocalViewController*, OpcView> views;
   std::unordered_map<unity::Transform*, OpcAppearance> appearances;
 };
 OpcUi& Opc()
@@ -317,30 +314,20 @@ bool OpcRenderCard(unity::Transform* timer, const std::string& display)
   return true;
 }
 
-void OpcRelease(il2cpp::Object* source)
+void OpcRelease(FleetLocalViewController* source)
 {
   auto& state = Opc();
   auto  found = state.views.find(source);
   if (found == state.views.end())
     return;
-  const auto owner = found->second.owner;
-  auto       root  = il2cpp::GcHandle::Strong(found->second.source.Get());
+  auto root = il2cpp::GcHandle::Strong(found->second.source.Get());
   state.views.erase(found);
-  if (!state.touched || !root || !unity::Alive(root.Get()))
+  auto* view = root.Get<FleetLocalViewController>();
+  if (!state.touched || !unity::Alive(view))
     return;
-  auto* body      = fleet_opc_binding::Body(root.Get<il2cpp::Object>());
-  auto  body_root = il2cpp::GcHandle::Strong(body);
-  // State and flag widgets share the tile body, but own different artwork.
-  // Clearing one pooled widget must not remove the other enabled indicator.
-  if (owner != OpcOwner::State)
-    OpcShow(body, kOpcHighlight, false);
-  if (owner != OpcOwner::Flag) {
-    OpcShow(body, kOpcLabel, false);
-    OpcShow(body, kOpcBacking, false);
-  }
-  if (owner == OpcOwner::Local)
-    OpcShow(fleet_opc_binding::TimerAnchor(root.Get<il2cpp::Object>()->As<FleetLocalViewController>()), kOpcCardLabel,
-            false);
+  auto body = il2cpp::GcHandle::Strong(fleet_opc_binding::Body(view));
+  OpcHideBody(body.Get<unity::Transform>());
+  OpcShow(fleet_opc_binding::TimerAnchor(view), kOpcCardLabel, false);
 }
 
 fleet_opc::Status OpcObserveMining(il2cpp::GcHandle& fleet_root, int32_t slot, int64_t id, int32_t fleet_state,
@@ -362,7 +349,7 @@ fleet_opc::Status OpcObserveMining(il2cpp::GcHandle& fleet_root, int32_t slot, i
   return status;
 }
 
-void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
+void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullptr)
 {
   auto&      state = Opc();
   const auto found = state.views.find(key);
@@ -374,7 +361,7 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
     return;
   }
   auto  source_root = il2cpp::GcHandle::Strong(observed_source);
-  auto* source      = source_root.Get<il2cpp::Object>();
+  auto* source      = source_root.Get<FleetLocalViewController>();
   if (!source)
     return;
   if (!unity::Alive(source)) {
@@ -382,7 +369,10 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
     return;
   }
   const auto generation        = found->second.generation;
-  const bool local             = found->second.owner == OpcOwner::Local;
+  const auto still_owned       = [&] {
+    const auto current = state.views.find(key);
+    return current != state.views.end() && current->second.generation == generation;
+  };
   const bool eta               = Config::Get().ui.fleet_hud_opc_eta;
   const bool highlight_enabled = Config::Get().ui.highlight_opc_fleets;
   if (!eta && !highlight_enabled && !state.touched)
@@ -390,13 +380,14 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
   state.touched   = state.touched || eta || highlight_enabled;
   auto* body      = fleet_opc_binding::Body(source);
   auto  body_root = il2cpp::GcHandle::Strong(body);
+  if (!still_owned())
+    return;
   if (!eta && !highlight_enabled) {
     OpcHideBody(body);
-    if (local)
-      OpcShow(fleet_opc_binding::TimerAnchor(source->As<FleetLocalViewController>()), kOpcCardLabel, false);
+    OpcShow(fleet_opc_binding::TimerAnchor(source), kOpcCardLabel, false);
     return;
   }
-  auto       fleet_root  = il2cpp::GcHandle::Strong(fleet_opc_binding::Fleet(source, local));
+  auto       fleet_root  = il2cpp::GcHandle::Strong(source->fleet());
   auto*      fleet       = fleet_root.Get<FleetPlayerData>();
   const auto slot        = fleet ? fleet->TryCall<"get_Index", int32_t>() : il2cpp::CallResult<int32_t>{};
   const auto id          = fleet ? fleet->TryCall<"get_Id", int64_t>() : il2cpp::CallResult<int64_t>{};
@@ -411,6 +402,8 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
       bar && slot ? bar->TryCall<"IsIndexSelected", bool(int32_t)>(slot.value) : il2cpp::CallResult<bool>{};
   const bool panel_component = panel == source;
   const bool selected_view   = panel_component || (selected && selected.value);
+  if (!still_owned())
+    return;
   if (!usable) {
     OpcHideBody(body);
     if (panel_component)
@@ -433,15 +426,19 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
       can_highlight
       && (can_observe_mining ? status.cargo.opc : fleet_opc::Read(fleet, slot.value, id.value, native_state).opc);
   const auto display    = fleet_opc::Display(status);
-  auto*      timer      = selected_view ? fleet_opc_binding::TimerAnchor(panel) : nullptr;
+  auto*      timer        = panel_component ? fleet_opc_binding::TimerAnchor(source) : nullptr;
   auto       timer_root = il2cpp::GcHandle::Strong(timer);
+  const auto card_display = timer ? fleet_opc::CardDisplay(status) : std::string{};
+  if (!still_owned())
+    return;
   if (!show)
     OpcShow(body, kOpcHighlight, false);
   if (display.empty()) {
     OpcShow(body, kOpcLabel, false);
     OpcShow(body, kOpcBacking, false);
-    OpcShow(timer, kOpcCardLabel, false);
   }
+  if (card_display.empty())
+    OpcShow(timer, kOpcCardLabel, false);
   const auto current = state.views.find(key);
   if (current == state.views.end() || current->second.generation != generation)
     return;
@@ -455,7 +452,7 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
     current->second.retry    = 0;
     current->second.failures = 0;
   }
-  if (!show && display.empty()) {
+  if (!show && display.empty() && card_display.empty()) {
     current->second.retry    = 0;
     current->second.failures = 0;
     return;
@@ -467,7 +464,7 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
       OpcShow(body, kOpcLabel, false);
       OpcShow(body, kOpcBacking, false);
     }
-    if (selected_view && !display.empty() && !OpcLabelMatches(timer, kOpcCardLabel, fleet_opc::CardDisplay(status)))
+    if (!card_display.empty() && !OpcLabelMatches(timer, kOpcCardLabel, card_display))
       OpcShow(timer, kOpcCardLabel, false);
     return;
   }
@@ -479,16 +476,21 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
     OpcSetActive(highlight, true);
     success = highlight != nullptr;
   }
-  if (eta && !display.empty()) {
+  if (!display.empty())
     success = OpcRenderEta(body, selected_view, status) && success;
-    if (timer)
-      success = OpcRenderCard(timer, fleet_opc::CardDisplay(status)) && success;
-  }
+  if (!card_display.empty())
+    success = OpcRenderCard(timer, card_display) && success;
   // Native calls may rebind/release a row. Do not publish bookkeeping through a
   // stale unordered_map iterator or apply the previous generation's backoff.
   const auto latest = state.views.find(key);
-  if (latest == state.views.end() || latest->second.generation != generation)
+  if (latest == state.views.end() || latest->second.generation != generation) {
+    // Rebinding during refresh defers the new generation's draw, so retire the old draw before the next frame.
+    if (unity::Alive(body_root.Get()))
+      OpcHideBody(body_root.Get<unity::Transform>());
+    if (unity::Alive(timer_root.Get()))
+      OpcShow(timer_root.Get<unity::Transform>(), kOpcCardLabel, false);
     return;
+  }
   if (success) {
     latest->second.retry    = 0;
     latest->second.failures = 0;
@@ -497,17 +499,16 @@ void OpcRefresh(il2cpp::Object* key, OpcMiningSamples* samples = nullptr)
     latest->second.retry    = OpcNow() + std::min<int64_t>(30000, int64_t{1000} << (latest->second.failures - 1));
   }
 }
-void OpcBind(il2cpp::Object* source, OpcOwner owner)
+void OpcBind(FleetLocalViewController* source)
 {
   auto& state = Opc();
   if (!state.installed)
     return;
   std::erase_if(state.views, [](const auto& entry) { return !entry.second.source.Get(); });
-  OpcRelease(source);
   auto weak = il2cpp::GcHandle::Weak(source);
   if (!weak)
     return;
-  state.views.insert_or_assign(source, OpcView{std::move(weak), owner, ++state.generation});
+  state.views.insert_or_assign(source, OpcView{std::move(weak), ++state.generation});
   if (!state.updating && (Config::Get().ui.highlight_opc_fleets || Config::Get().ui.fleet_hud_opc_eta)) {
     state.updating = true;
     OpcRefresh(source);
@@ -543,7 +544,7 @@ void OpcFrame()
   state.options_active = enabled;
   state.next           = now + 1000;
   std::erase_if(state.appearances, [](const auto& entry) { return !entry.second.label.Get(); });
-  std::vector<il2cpp::Object*> keys;
+  std::vector<FleetLocalViewController*> keys;
   keys.reserve(state.views.size());
   for (const auto& [key, view] : state.views)
     keys.push_back(key);
@@ -557,8 +558,9 @@ void OpcFrame()
 void FleetLocalViewController_BindDataContext_OpcHook(auto original, FleetLocalViewController* _this,
                                                       il2cpp::Object* provider, il2cpp::Object* context)
 {
+  OpcRelease(_this);
   original(_this, provider, context);
-  OpcBind(_this, OpcOwner::Local);
+  OpcBind(_this);
 }
 void FleetLocalViewController_OnCurrentCargoReactiveEvent_OpcHook(auto original, FleetLocalViewController* _this,
                                                                   int32_t dirty_flags)
@@ -576,52 +578,29 @@ void FleetLocalViewController_OnCurrentCargoReactiveEvent_OpcHook(auto original,
     Opc().updating = false;
   }
 }
-void FleetStateWidget_SetWidgetData_OpcHook(auto original, fleet_opc_binding::StateWidget* _this)
-{
-  original(_this);
-  OpcBind(_this, OpcOwner::State);
-}
-void FleetStateWidget_ClearWidgetData_OpcHook(auto original, fleet_opc_binding::StateWidget* _this)
-{
-  OpcRelease(_this);
-  original(_this);
-}
-void FleetbarFlagWidget_SetWidgetData_OpcHook(auto original, fleet_opc_binding::FlagWidget* _this)
-{
-  original(_this);
-  OpcBind(_this, OpcOwner::Flag);
-}
-void FleetbarFlagWidget_ClearWidgetData_OpcHook(auto original, fleet_opc_binding::FlagWidget* _this)
-{
-  OpcRelease(_this);
-  original(_this);
-}
 bool InstallOpcIndicators()
 {
-  const std::array entries{
-      il2cpp::DetourTarget(
-          FleetLocalViewController::Class::Method<void(il2cpp::Object*, il2cpp::Object*)>("BindDataContext")),
-      il2cpp::DetourTarget(FleetLocalViewController::Class::Method<void(int32_t)>("OnCurrentCargoReactiveEvent")),
-      il2cpp::DetourTarget(fleet_opc_binding::StateWidget::Class::Method<void()>("SetWidgetData")),
-      il2cpp::DetourTarget(fleet_opc_binding::StateWidget::Class::Method<void()>("ClearWidgetData")),
-      il2cpp::DetourTarget(fleet_opc_binding::FlagWidget::Class::Method<void()>("SetWidgetData")),
-      il2cpp::DetourTarget(fleet_opc_binding::FlagWidget::Class::Method<void()>("ClearWidgetData"))};
-  for (size_t index = 0; index < entries.size(); ++index)
-    for (size_t previous = 0; previous < index; ++previous)
-      if (entries[index] && entries[index] == entries[previous]) {
-        spdlog::warn("[OpcIndicators] incompatible callbacks share a native entry; indicators unavailable");
-        return false;
-      }
+  using View       = FleetLocalViewController::Class;
+  const auto bind  = View::Method<void(il2cpp::Object*, il2cpp::Object*)>("BindDataContext");
+  const auto cargo = View::Method<void(int32_t)>("OnCurrentCargoReactiveEvent");
+  // Only the concrete local view owns the tile and the selected panel. Reject inherited hooks and shared entries.
+  if (!bind || !cargo || bind.Info()->klass != View::Raw() || cargo.Info()->klass != View::Raw()) {
+    spdlog::warn("[OpcIndicators] local view callbacks are unavailable");
+    return false;
+  }
+  auto* bind_entry  = il2cpp::DetourTarget(bind);
+  auto* cargo_entry = il2cpp::DetourTarget(cargo);
+  if (bind_entry == cargo_entry) {
+    spdlog::warn("[OpcIndicators] incompatible callbacks share a native entry; indicators unavailable");
+    return false;
+  }
   il2cpp::HookSet hooks("OpcIndicators");
-  IL2CPP_STAGE_AT(hooks, entries[0], FleetLocalViewController_BindDataContext_OpcHook);
-  IL2CPP_STAGE_AT(hooks, entries[1], FleetLocalViewController_OnCurrentCargoReactiveEvent_OpcHook);
-  IL2CPP_STAGE_AT(hooks, entries[2], FleetStateWidget_SetWidgetData_OpcHook);
-  IL2CPP_STAGE_AT(hooks, entries[3], FleetStateWidget_ClearWidgetData_OpcHook);
-  IL2CPP_STAGE_AT(hooks, entries[4], FleetbarFlagWidget_SetWidgetData_OpcHook);
-  IL2CPP_STAGE_AT(hooks, entries[5], FleetbarFlagWidget_ClearWidgetData_OpcHook);
+  IL2CPP_STAGE_AT(hooks, bind_entry, FleetLocalViewController_BindDataContext_OpcHook);
+  IL2CPP_STAGE_AT(hooks, cargo_entry, FleetLocalViewController_OnCurrentCargoReactiveEvent_OpcHook);
   Opc().installed = hooks.Commit();
   return Opc().installed;
 }
+
 } // namespace
 
 const Feature kOpcIndicators{"OpcIndicators", &Config::Patches::opcindicatorhooks, InstallOpcIndicators, OpcFrame};

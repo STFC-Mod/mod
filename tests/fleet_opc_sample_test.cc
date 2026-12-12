@@ -32,6 +32,7 @@ int main()
 
   const Cargo protected_cargo{true, false, 99, 100};
   assert(Display(Evaluate(true, protected_cargo, true, 1, true, 0, 1)) == "SAFE");
+  assert(CardDisplay(Evaluate(true, protected_cargo, true, 1, true, 0, 1)) == "OPC: Safe");
   assert(Display(Evaluate(true, protected_cargo, true, 1, true, 0, 2)) == "<1m");
   assert(Display(Evaluate(true, {true, false, 100, 100}, true, 1, true, 0, 2)) == "<1m");
   assert(Display(Evaluate(true, {true, true, 101, 100}, true, 1, true, 0, 2)) == "OPC");

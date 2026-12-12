@@ -27,14 +27,16 @@ Cargo Read(FleetPlayerData* fleet, int32_t slot, int64_t fleet_id, int32_t state
     Cargo      result;
     auto       hold     = il2cpp::GcHandle::Strong(fleet->CargoHoldData());
     auto*      cargo    = hold.Get<CargoHoldData>();
-    const auto progress = cargo ? cargo->TryCall<"get_UnprotectedCargoProgress", fleet_opc_binding::Progress*>()
-                                : il2cpp::CallResult<fleet_opc_binding::Progress*>{};
+    const auto progress =
+        cargo ? cargo->TryCall<"get_UnprotectedCargoProgress", IProgressData*>() : il2cpp::CallResult<IProgressData*>{};
     auto       root     = il2cpp::GcHandle::Strong(progress ? progress.value : nullptr);
     if (!root)
       return result;
-    const auto current         = root.Get<fleet_opc_binding::Progress>()->Current();
-    const auto protected_limit = root.Get<fleet_opc_binding::Progress>()->Protected();
-    if (!current || !protected_limit || !std::isfinite(current.value) || !std::isfinite(protected_limit.value))
+    auto*      data            = root.Get<IProgressData>();
+    const auto current         = data->TryCall<"get_CurrentValue", double>();
+    const auto protected_limit = data->TryCall<"get_MinValue", double>();
+    if (!current || !protected_limit || !std::isfinite(current.value) || !std::isfinite(protected_limit.value)
+        || current.value < 0 || protected_limit.value < 0)
       return result;
     result.known           = true;
     result.current         = current.value;

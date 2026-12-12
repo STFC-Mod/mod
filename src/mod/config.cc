@@ -523,7 +523,11 @@ void SaveEffective(const toml::table& effective, bool create_settings)
 {
   if (create_settings) {
     spdlog::info("creating {} with the default settings", File::Config());
-    Save(effective, File::Config(), false);
+    auto defaults = effective;
+    // An omitted mining binding tracks Action View. Save its resolved chord only in the runtime vars.
+    if (auto* shortcuts = defaults["shortcuts"].as_table())
+      shortcuts->erase("cycle_mining_preview");
+    Save(defaults, File::Config(), false);
   }
   spdlog::info("writing the settings in effect to {}", File::Vars());
   Save(effective, File::Vars(), true);
