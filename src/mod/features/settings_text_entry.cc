@@ -145,7 +145,7 @@ bool OpenTextEntry(unity::Component* row, TextEntry entry)
 
 void TextEntryFrame()
 {
-  if (!TextEntryAlive() || !ModDialogReady())
+  if (!TextEntryAlive() || !unity::Application::isFocused() || !ModDialogReady())
     return;
   auto* input = text_entry.input.Get<unity::TMP_InputField>();
   if (!std::exchange(text_entry.focused, true)) {

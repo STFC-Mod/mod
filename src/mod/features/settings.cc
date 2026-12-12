@@ -269,9 +269,12 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
                     .action_enabled = !is_default};
   dialog.action = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {
+    auto*      shown = widget->Get<il2cpp::Object>();
+    const auto prior = mod_row_helps.find(shown);
+    if (!unity::Alive(shown) || prior == mod_row_helps.end() || prior->second.row != row)
+      return "This setting changed. Open its details and try again.";
     if (!mod_settings::ResetRow(*row))
       return "The settings file could not be changed. Check that it can be written, then try again.";
-    auto*      shown = widget->Get<il2cpp::Object>();
     const auto help  = mod_row_helps.find(shown);
     if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
       redraw(shown);
@@ -1363,9 +1366,9 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
 
 void ModSettingsFrame()
 {
+  ModDialogFrame();
   TextEntryFrame();
   ShortcutEditorFrame();
-  ModDialogFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
   ModSliderLayoutsFrame();
@@ -1397,8 +1400,7 @@ bool InstallModSettings()
                                         SliderValueClick)
       || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
       || !mod_version_get.Initialize(text.Info(), ModVersionGet)
-      || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)
-      || !PrepareModDialogs()) {
+      || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;
   }
@@ -1426,7 +1428,11 @@ bool InstallModSettings()
                GameSettingsViewController_OnCategorySelected_Hook);
   IL2CPP_STAGE(hooks, ShortcutsManager::Class::StaticMethod<bool()>("get_CanUseShortcuts"),
                ShortcutsManager_get_CanUseShortcuts_Hook);
-  return hooks.Commit();
+  if (!hooks.Commit())
+    return false;
+  if (!PrepareModDialogs())
+    spdlog::warn("[ModSettings] help and editor popups are unavailable");
+  return true;
 }
 
 // --- Modify Shortcuts ---
@@ -1473,5 +1479,6 @@ bool FocusModSettingsSearch()
   return true;
 }
 
-const Feature kModSettings{"ModSettings", &Config::Patches::nativesettingshooks, InstallModSettings, ModSettingsFrame};
+const Feature kModSettings{"ModSettings", &Config::Patches::nativesettingshooks, InstallModSettings, ModSettingsFrame,
+                           ResetModDialogs};
 const Feature kShortcutsEntry{"ShortcutsEntry", &Config::Patches::nativesettingshooks, InstallShortcutsEntry};

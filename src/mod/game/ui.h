@@ -469,6 +469,8 @@ struct MessageBoxViewController : unity::Behaviour {
 
   MessageBoxContext* Context()
   { return Get<"CanvasContext", MessageBoxContext*>(); }
+  auto TryContext()
+  { return TryCall<"get_CanvasContext", MessageBoxContext*>(); }
   // The button clicked, None until then. It stays until the box shows its next message.
   MessageBoxResult result()
   { return Field<"_result", MessageBoxResult>(); }
@@ -502,6 +504,14 @@ struct GameMessageBox : il2cpp::Object {
   // The box can take some frames to appear, while its prefab loads.
   static void Show(MessageBoxContext* context)
   { Class::Call<"Show">(context); }
+  static bool IsTopmost(MessageBoxViewController* view)
+  {
+    // Both MessageBox.Show paths use UIPriority.Error. The bool-only lookup uses the default priority.
+    constexpr int32_t kErrorPriority = 5;
+    auto*             canvas         = CanvasController::Of(view);
+    auto* top = ScreenManager::Class::Call<"GetTopCanvas", CanvasController*(int32_t, bool)>(kErrorPriority, true);
+    return canvas && top == canvas;
+  }
   // The box showing `context`, or null.
   static MessageBoxViewController* Showing(MessageBoxContext* context)
   {
