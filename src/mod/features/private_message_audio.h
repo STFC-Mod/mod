@@ -13,7 +13,7 @@
 namespace private_message_audio
 {
 struct Message {
-  std::string id, sender;
+  std::string id, sender, receiving_account;
   bool        muted = false;
 };
 
@@ -62,7 +62,7 @@ class Gate
 public:
   bool Observe(const Message& message, std::string_view local_user, bool enabled)
   {
-    if (local_user.empty() || message.id.empty() || message.sender.empty())
+    if (local_user.empty() || message.receiving_account != local_user || message.id.empty() || message.sender.empty())
       return false;
     if (local_user != local_user_) {
       local_user_ = local_user;

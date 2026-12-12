@@ -38,8 +38,10 @@ void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, C
 {
   const auto epoch = private_message_inbox.Epoch();
   auto       owner = il2cpp::GcHandle::Strong(message);
+  // Snapshot the receiving service's account before native dispatch can change its session.
+  auto account = il2cpp::GcHandle::Strong(reinterpret_cast<Il2CppObject*>(_this->CachedLocalUserId()));
   original(_this, message);
-  if (!owner)
+  if (!owner || !account)
     return;
   // Native receive processing fills in the sender profile used by IsMuted.
   auto*      received   = owner.Get<ChatMessage>();
@@ -54,7 +56,8 @@ void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, C
   if (!muted || !sender_owner || !id_owner)
     return;
   private_message_inbox.Push(epoch, {il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(id_owner.Get())),
-                                     il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(sender_owner.Get())), muted.value});
+                                     il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(sender_owner.Get())),
+                                     il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(account.Get())), muted.value});
 }
 
 void PrivateMessageAudioFrame()

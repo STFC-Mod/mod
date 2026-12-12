@@ -93,6 +93,9 @@ struct ChatMessage : il2cpp::Object {
 
 struct ChatService : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Services", "ChatService">;
+
+  Il2CppString* CachedLocalUserId()
+  { return Field<"_cacheLocalUserID", Il2CppString*>(); }
 };
 
 struct FullScreenChatViewController : il2cpp::Object {

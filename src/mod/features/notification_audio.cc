@@ -113,7 +113,7 @@ std::span<const uint8_t> NotificationSoundBytes(NotificationSound sound)
   const auto index = std::to_underlying(sound);
   if (index == 0)
     return {};
-  // Only the cues in use are generated. The toast hooks are the only callers, all on the game thread.
+  // Only the cues in use are generated. Callers use the game thread.
   static std::array<std::vector<uint8_t>, std::size(kPatterns)> buffers;
   if (buffers[index].empty())
     buffers[index] = BuildWav(kPatterns[index]);
