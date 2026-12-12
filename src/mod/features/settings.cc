@@ -271,21 +271,20 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
-  ModDialog dialog{.title = row->DisplayLabel(), .text = mod_settings::RowDetails(*row)};
-  if (!mod_settings::IsDefault(*row)) {
-    dialog.action_label = "USE DEFAULT";
-    dialog.action = [row,
-                     widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
-                     redraw = found->second.redraw]() -> std::string {
-      if (!mod_settings::ResetRow(*row))
-        return "The settings file could not be changed. Check that it can be written, then try again.";
-      auto*      shown = widget->Get<il2cpp::Object>();
-      const auto help  = mod_row_helps.find(shown);
-      if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
-        redraw(shown);
-      return {};
-    };
-  }
+  ModDialog dialog{.title          = row->DisplayLabel(),
+                   .text           = mod_settings::RowDetails(*row),
+                   .action_label   = "USE DEFAULT",
+                   .action_enabled = !mod_settings::IsDefault(*row)};
+  dialog.action = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
+                   redraw = found->second.redraw]() -> std::string {
+    if (!mod_settings::ResetRow(*row))
+      return "The settings file could not be changed. Check that it can be written, then try again.";
+    auto*      shown = widget->Get<il2cpp::Object>();
+    const auto help  = mod_row_helps.find(shown);
+    if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
+      redraw(shown);
+    return {};
+  };
   OpenModDialog(found->second.label.Get<unity::Component>(), std::move(dialog));
 }
 

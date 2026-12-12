@@ -12,6 +12,7 @@ struct ModDialog {
   // A second button beside Close, when it has a name. What `action` returns is a problem to tell the player about, in
   // a dialog of its own; empty when all went well.
   std::string                  action_label;
+  bool                         action_enabled = true;
   std::function<std::string()> action;
 };
 

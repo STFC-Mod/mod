@@ -243,6 +243,10 @@ struct GenericButtonWidget : Widget<GenericButtonContext> {
   bool Interactable()
   { return Get<"Interactable", bool>(); }
 
+  // Over what its context says, until the widget shows another.
+  void OverrideInteractable(bool value)
+  { Call<"OverrideInteractable">(value); }
+
   // The Unity button behind the widget, or null.
   unity::Button* UnityButton()
   {

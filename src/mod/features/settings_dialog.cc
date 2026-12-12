@@ -94,8 +94,12 @@ void FillModDialog(MessageBoxViewController* view)
   ShowModDialogText(view->text(), shown_mod_dialog.dialog->text);
   if (auto* button = view->leftButton(); unity::Alive(button))
     ShowModDialogText(button->mainText(), kCloseModDialog);
-  if (auto* button = view->rightButton(); unity::Alive(button) && !shown_mod_dialog.dialog->action_label.empty())
+  if (auto* button = view->rightButton(); unity::Alive(button) && !shown_mod_dialog.dialog->action_label.empty()) {
     ShowModDialogText(button->mainText(), shown_mod_dialog.dialog->action_label);
+    // The box makes new buttons for every message, so this one stays disabled only for this.
+    if (!shown_mod_dialog.dialog->action_enabled)
+      button->OverrideInteractable(false);
+  }
 
   // The box is the part directly on the dialog's canvas that the text is in.
   auto* viewport = view->viewport();
@@ -162,7 +166,7 @@ void AnswerModDialog(MessageBoxResult result)
 {
   if (result == MessageBoxResult::None || std::exchange(shown_mod_dialog.answered, true))
     return;
-  if (result != MessageBoxResult::Right || !shown_mod_dialog.dialog->action)
+  if (result != MessageBoxResult::Right || !shown_mod_dialog.dialog->action_enabled || !shown_mod_dialog.dialog->action)
     return;
   if (auto problem = shown_mod_dialog.dialog->action(); !problem.empty()) {
     next_mod_dialog          = ModDialog{.title = shown_mod_dialog.dialog->title, .text = std::move(problem)};
