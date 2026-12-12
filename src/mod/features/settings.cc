@@ -5,6 +5,7 @@
 #include "config.h"
 #include "features/features.h"
 #include "features/search_box.h"
+#include "features/settings_panel.h"
 #include "features/settings_text_entry.h"
 #include "image_picker.h"
 #include "settings/catalog.h"
@@ -1145,6 +1146,7 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
 void ModSettingsFrame()
 {
   TextEntryFrame();
+  ModPanelsFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
   ModRowHelpsFrame();
@@ -1170,7 +1172,7 @@ bool InstallModSettings()
       || !slider_value_click.Initialize(InstanceMethodLike<SliderOptionWidget>(IL2CPP_TYPE_VOID, {}).Info(),
                                         SliderValueClick)
       || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
-      || !PrepareTextEntry()) {
+      || !PrepareModPanels()) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;
   }

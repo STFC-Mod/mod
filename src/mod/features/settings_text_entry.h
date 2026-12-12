@@ -1,7 +1,6 @@
 #pragma once
 
-// The Mod Settings pages' text box: a panel over the Settings screen where the player types a value. Built by the mod,
-// because the game's own input popup belongs to screens that may not be loaded while Settings is open.
+// The Mod Settings pages' text box: a panel over the Settings screen where the player types a value.
 
 #include <il2cpp/il2cpp.h>
 #include <unity/ui.h>
@@ -29,8 +28,6 @@ struct TextEntry {
   std::function<bool(const std::string&)> save;
 };
 
-// Looks up what the panel needs from the game. False when a callback cannot be made, so entries never open.
-bool PrepareTextEntry();
 // Opens the panel over the Settings screen that `row`, a component of one of its rows, is on, in `font`. False when
 // one is open already or it cannot be built.
 bool OpenTextEntry(unity::Component* row, il2cpp::Object* font, TextEntry entry);
