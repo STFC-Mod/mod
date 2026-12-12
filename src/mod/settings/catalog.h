@@ -76,9 +76,6 @@ struct Info {
   std::string (*text)();
 };
 
-// Opens the text box to look for settings on every page.
-struct Search {};
-
 struct Page {
   // Also the page's title; unique among pages.
   std::string_view title;
@@ -88,14 +85,14 @@ struct Page {
 
 struct Row {
   std::string_view page;
-  // The TOML setting; empty for Info and Search rows.
-  std::string_view                                                   section, key;
-  std::string_view                                                   label, help;
-  Timing                                                             timing = Timing::kLive;
-  std::variant<Toggle, Number, Choice, Text, ListItem, Info, Search> control;
+  // The TOML setting; empty for Info rows.
+  std::string_view                                           section, key;
+  std::string_view                                           label, help;
+  Timing                                                     timing = Timing::kLive;
+  std::variant<Toggle, Number, Choice, Text, ListItem, Info> control;
 
   // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
-  // "mod.info.<label>" for Info and Search rows.
+  // "mod.info.<label>" for Info rows.
   std::string Id() const;
   // The label as shown, marked when the change waits for a restart.
   std::string DisplayLabel() const;
@@ -106,11 +103,11 @@ inline constexpr std::string_view kRootTitle = "Mod Settings";
 
 // Pages in display order, each after its parent.
 std::span<const Page> Pages();
-// Rows in display order. The first is the Search row, shown on the Mod Settings page itself above the other pages.
+// Rows in display order. The first is [control] save_settings, shown on the Mod Settings page itself.
 std::span<const Row> Rows();
 const Row*           FindRow(std::string_view id);
-// The settings with every word of `query` in their name, help, page or TOML name, those with it in their name first.
-// None for a query without words.
+// The settings with every word of `query` in their name, help, page or TOML name, in display order. None for a query
+// without words.
 std::vector<const Row*> SearchRows(std::string_view query);
 
 // The value a row shows. ToggleValue also answers for a ListItem.
@@ -128,8 +125,7 @@ bool SetExactNumber(const Row& row, double value);
 bool SetChoice(const Row& row, int index);
 bool SetText(const Row& row, std::string_view text);
 
-// Whether the row has the mod's default, and puts it back as a change the player asked for. Info and Search rows
-// have none.
+// Whether the row has the mod's default, and puts it back as a change the player asked for. Info rows have none.
 bool IsDefault(const Row& row);
 bool ResetRow(const Row& row);
 // What the row's help shows: what the setting does, its default, when a change takes effect and its TOML name.

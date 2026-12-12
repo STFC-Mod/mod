@@ -267,7 +267,6 @@ namespace
   std::vector<Row> BuildRows()
   {
     std::vector<Row> rows{
-        Row{kRootTitle, {}, {}, "Search Mod Settings", "Find settings on every page.", Timing::kLive, Search{}},
         TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
                "Write the changes made here to the settings file. When off, changes last for this session."),
 
@@ -618,7 +617,6 @@ std::vector<const Row*> SearchRows(std::string_view query)
     if (!row.section.empty()
         && SearchMatches(std::format("{} {} {}.{} {}", row.label, row.page, row.section, row.key, row.help), query))
       found.push_back(&row);
-  std::ranges::stable_partition(found, [query](const Row* row) { return SearchMatches(row->label, query); });
   return found;
 }
 

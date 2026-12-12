@@ -200,6 +200,8 @@ void StoreSearchRegenerated(ShopListScrollerViewController* store);
 bool FocusModSearchBox();
 
 // settings.cc
+// Focuses the Mod Settings page's filter box, when it is on screen. True when it did.
+bool                 FocusModSettingsSearch();
 extern const Feature kModSettings;
 extern const Feature kShortcutsEntry;
 

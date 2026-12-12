@@ -679,8 +679,8 @@ void ModSettingsCatalog()
     Check(ids.insert(row.Id()).second, "Mod Settings rows are unique");
     Check(std::ranges::any_of(Pages(), [&](const Page& page) { return page.title == row.page; }),
           "every Mod Settings row is on a page");
-    if (std::holds_alternative<Info>(row.control) || std::holds_alternative<Search>(row.control)) {
-      Check(row.section.empty(), "Info and Search rows name no setting");
+    if (std::holds_alternative<Info>(row.control)) {
+      Check(row.section.empty(), "Info rows name no setting");
       continue;
     }
     Check(defaults[row.section][row.key].node() != nullptr, "every Mod Settings row is a setting the reader knows");
@@ -752,8 +752,6 @@ void ModSettingsCatalog()
       }
     }
   }
-  Check(std::holds_alternative<Search>(Rows().front().control) && Rows().front().page == kRootTitle,
-        "the Mod Settings page starts with the search");
   const auto finds = [](std::string_view query, std::string_view key) {
     return std::ranges::any_of(SearchRows(query), [key](const Row* row) { return row->key == key; });
   };
@@ -764,9 +762,7 @@ void ModSettingsCatalog()
         "search takes any case and the full TOML name");
   Check(SearchRows("  ").empty() && SearchRows("-").empty() && SearchRows("zoom zzz").empty(),
         "a search needs words, and all of them");
-  const auto titled = SearchRows("zoom");
-  Check(SearchMatches(titled.front()->label, "zoom") && !SearchMatches(titled.back()->label, "zoom"),
-        "settings with the words in their name come first");
+  Check(std::ranges::is_sorted(SearchRows("zoom")), "found settings stay in display order");
 
   // Every row starts at its default and its help names the setting.
   for (const auto& row : Rows()) {

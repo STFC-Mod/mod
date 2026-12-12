@@ -48,6 +48,9 @@ struct GameSettingsViewController : unity::Behaviour {
   // The BackButtonViewController, which also answers Escape while enabled.
   unity::Behaviour* backButton()
   { return Field<"_backButtonViewController", unity::Behaviour*>(); }
+  // The list of the page's rows, below the title.
+  unity::Behaviour* optionPanel()
+  { return Field<"_optionTabPanel", unity::Behaviour*>(); }
   // Shows a page, as a press on its entry does. Back then goes to the page's parent.
   void Open(SettingsContainerContext* page)
   { Call<"OnCategorySelected", void(SettingsContainerContext*)>(page); }
