@@ -122,6 +122,12 @@ bool SetExactNumber(const Row& row, double value);
 bool SetChoice(const Row& row, int index);
 bool SetText(const Row& row, std::string_view text);
 
+// Whether the row has the mod's default, and puts it back as a change the player asked for. Info rows have none.
+bool IsDefault(const Row& row);
+bool ResetRow(const Row& row);
+// What the row's help shows: what the setting does, its default, when a change takes effect and its TOML name.
+std::string RowDetails(const Row& row);
+
 // A number snapped to its slider step and kept to float precision, as it is written to TOML.
 double Snap(const Number& number, double value);
 struct ParsedNumber {

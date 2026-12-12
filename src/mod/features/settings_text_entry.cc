@@ -16,9 +16,6 @@
 
 namespace
 {
-constexpr std::string_view kTextEntryApply  = "Apply";
-constexpr std::string_view kTextEntryCancel = "Cancel";
-
 struct TextEntryPanel {
   std::optional<TextEntry> entry;
   il2cpp::GcHandle         root, settings, input, status, apply;
@@ -86,12 +83,16 @@ void ShowTextEntryStatus(const std::string& error)
 // Checks the typed text and says what is wrong with it. True when it can be saved.
 bool CheckTextEntry()
 {
-  text_entry.checked = text_entry.input.Get<unity::TMP_InputField>()->text();
-  const auto error   = text_entry.entry->refuse(text_entry.checked);
+  std::string error;
+  if (text_entry.entry->has_box) {
+    text_entry.checked = text_entry.input.Get<unity::TMP_InputField>()->text();
+    error              = text_entry.entry->refuse(text_entry.checked);
+  }
+  const bool usable = error.empty() && text_entry.entry->can_apply;
   ShowTextEntryStatus(error);
   if (auto* apply = text_entry.apply.Get<unity::Button>(); unity::Alive(apply))
-    apply->SetInteractable(error.empty());
-  return error.empty();
+    apply->SetInteractable(usable);
+  return usable;
 }
 
 void ApplyTextEntry()
@@ -110,7 +111,7 @@ bool TextEntryAlive()
 {
   auto* settings = text_entry.settings.Get<unity::GameObject>();
   return unity::Alive(settings) && settings->activeInHierarchy() && unity::Alive(text_entry.root.Get())
-         && unity::Alive(text_entry.input.Get());
+         && (!text_entry.entry->has_box || unity::Alive(text_entry.input.Get()));
 }
 
 // Puts what the third button has found into the box.
@@ -129,7 +130,7 @@ void TextEntryClick(Il2CppObject* button, const MethodInfo*)
   if (!text_entry.entry || text_entry.opening)
     return;
   const auto pressed = static_cast<LocaleTextContext*>(button)->Identifier();
-  if (TextEntryAlive() && pressed == kTextEntryApply)
+  if (TextEntryAlive() && pressed == text_entry.entry->apply_label)
     ApplyTextEntry();
   else if (TextEntryAlive() && pressed == text_entry.entry->fill_label)
     FillTextEntry(true);
@@ -179,10 +180,10 @@ unity::TMP_Text* AddTextEntryText(unity::Transform* parent, std::string_view nam
 
 unity::Button* AddTextEntryButton(unity::Transform* parent, std::string_view title, il2cpp::Object* font, float x)
 {
-  auto*      object = AddTextEntryPart(parent, title, {190.0f, 52.0f}, {x, -166.0f});
+  auto*      object = AddTextEntryPart(parent, title, {200.0f, 52.0f}, {x, -166.0f});
   auto*      image  = AddTextEntryImage(object, {0.18f, 0.34f, 0.43f, 1.0f});
   auto*      button = image ? object->AddComponent<unity::Button>() : nullptr;
-  auto*      label = button ? AddTextEntryText(object->transform(), "Label", font, 24.0f, {178.0f, 46.0f}, {0.0f, 0.0f},
+  auto*      label = button ? AddTextEntryText(object->transform(), "Label", font, 24.0f, {192.0f, 46.0f}, {0.0f, 0.0f},
                                                unity::TMP_Text::Alignment::Center)
                             : nullptr;
   const auto name  = il2cpp::GcHandle::Strong(LocaleTextContext::New(title));
@@ -240,21 +241,24 @@ bool BuildTextEntry(unity::RectTransform* canvas, il2cpp::Object* font)
 
   auto* title =
       AddTextEntryText(body, "Title", font, 28.0f, {620.0f, 60.0f}, {0.0f, 162.0f}, unity::TMP_Text::Alignment::Center);
-  auto* input = AddTextEntryInput(body, font);
-  auto* status =
-      AddTextEntryText(body, "Status", font, 21.0f, {610.0f, 150.0f}, {0.0f, -48.0f}, unity::TMP_Text::Alignment::Top);
-  const auto& fill   = text_entry.entry->fill_label;
-  const float spread = fill.empty() ? 124.0f : 210.0f;
-  auto*       cancel = AddTextEntryButton(body, kTextEntryCancel, font, -spread);
-  auto*       apply  = AddTextEntryButton(body, kTextEntryApply, font, spread);
+  const bool  has_box = text_entry.entry->has_box;
+  auto*       input   = has_box ? AddTextEntryInput(body, font) : nullptr;
+  auto*       status  = AddTextEntryText(body, "Status", font, 21.0f, {610.0f, has_box ? 150.0f : 250.0f},
+                                         {0.0f, has_box ? -48.0f : 2.0f}, unity::TMP_Text::Alignment::Top);
+  const auto& fill    = text_entry.entry->fill_label;
+  const float spread  = fill.empty() ? 124.0f : 210.0f;
+  auto*       cancel  = AddTextEntryButton(body, text_entry.entry->cancel_label, font, -spread);
+  auto*       apply   = AddTextEntryButton(body, text_entry.entry->apply_label, font, spread);
   if (!fill.empty() && !AddTextEntryButton(body, fill, font, 0.0f))
     return false;
-  if (!title || !input || !status || !cancel || !apply)
+  if (!title || (has_box && !input) || !status || !cancel || !apply)
     return false;
   title->SetText(text_entry.entry->title);
   status->SetOverflowMode(unity::TMP_Text::Overflow::Ellipsis);
-  input->SetText(text_entry.entry->value);
-  text_entry.input  = il2cpp::GcHandle::Weak(input);
+  if (input) {
+    input->SetText(text_entry.entry->value);
+    text_entry.input = il2cpp::GcHandle::Weak(input);
+  }
   text_entry.status = il2cpp::GcHandle::Weak(status);
   text_entry.apply  = il2cpp::GcHandle::Weak(apply);
   return true;
@@ -288,11 +292,13 @@ bool OpenTextEntry(unity::Component* row, il2cpp::Object* font, TextEntry entry)
   HoldTextEntryKeys(settings);
   text_entry.opening = true;
   auto* root         = text_entry.root.Get<unity::GameObject>();
-  auto* input        = text_entry.input.Get<unity::TMP_InputField>();
   root->SetActive(true);
   // The hierarchy owns the panel from here; the Settings screen can go away with it.
   text_entry.root = il2cpp::GcHandle::Weak(root);
   CheckTextEntry();
+  if (!text_entry.entry->has_box)
+    return true;
+  auto* input = text_entry.input.Get<unity::TMP_InputField>();
   if (auto* events = unity::EventSystem::current())
     events->SetSelectedGameObject(input->gameObject());
   input->ActivateInputField();
@@ -315,6 +321,8 @@ void TextEntryFrame()
   }
   if (unity::Key::Down(unity::KeyCode::Escape))
     return CloseTextEntry();
+  if (!text_entry.entry->has_box)
+    return;
   FillTextEntry(false);
   if (text_entry.input.Get<unity::TMP_InputField>()->text() != text_entry.checked)
     CheckTextEntry();

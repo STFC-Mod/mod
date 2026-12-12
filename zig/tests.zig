@@ -142,6 +142,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/config.cc",
                 "src/mod/config_save.cc",
                 "src/mod/features/notification_audio.cc",
+                "src/mod/settings/catalog.cc",
             },
             .flags = mod_flags,
         });

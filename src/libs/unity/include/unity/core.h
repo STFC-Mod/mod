@@ -41,6 +41,10 @@ struct Rect {
   float x, y, width, height;
 };
 
+struct Bounds {
+  Vector3 center, extents;
+};
+
 // System.TimeSpan: 100 ns ticks.
 struct TimeSpan {
   int64_t ticks;

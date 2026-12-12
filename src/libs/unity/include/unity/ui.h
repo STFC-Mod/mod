@@ -186,6 +186,9 @@ struct TMP_Text : Behaviour {
   // The width the text needs on one line, in its own units.
   float preferredWidth()
   { return Get<"preferredWidth", float>(); }
+  // The box around the drawn characters, in local space; empty until the text is first drawn.
+  Bounds textBounds()
+  { return Get<"textBounds", Bounds>(); }
   void SetFontSize(float value)
   { Set<"fontSize">(value); }
   Style fontStyle()

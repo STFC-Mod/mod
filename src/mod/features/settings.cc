@@ -127,6 +127,153 @@ const Row* ModDrawerRowOf(DropdownDrawerOptionContext* option)
 std::string ModRowText(const ModRowRef& ref)
 { return ref.row->DisplayLabel(); }
 
+// The font of a row's label, for the text box.
+template <typename WidgetT> il2cpp::Object* ModRowFont(WidgetT* widget)
+{
+  auto* label  = widget->label();
+  auto* target = label ? label->Target() : nullptr;
+  auto* text   = target ? target->template As<unity::TMP_Text>() : nullptr;
+  return text ? text->font() : nullptr;
+}
+
+// --- Help and defaults ---
+
+// Every mod setting has a "?" after its name, which shows what it does and can put its default back. The button stays
+// with its widget when the game pools it, and is hidden while the widget shows a game row.
+struct ModRowHelp {
+  il2cpp::GcHandle widget, label, button;
+  const Row*       row = nullptr;
+  // Draws the row again after its setting changed; null for rows that follow their setting by themselves.
+  void (*redraw)(il2cpp::Object*) = nullptr;
+  // The "?" moves once the new name has been drawn.
+  bool  moved = false;
+  float end   = 0.0f;
+};
+std::map<il2cpp::Object*, ModRowHelp> mod_row_helps;
+mod_settings::NativeCallback<void>    row_help_click;
+
+// Puts the "?" just after the last character of the row's name.
+void PlaceModRowHelp(ModRowHelp& help)
+{
+  auto*       label  = help.label.Get<unity::TMP_Text>();
+  auto*       rect   = label->gameObject()->GetComponent<unity::RectTransform>();
+  auto*       button = help.button.Get<unity::GameObject>()->GetComponent<unity::RectTransform>();
+  const auto  text   = label->textBounds();
+  const float end    = text.center.x + text.extents.x;
+  if (!rect || !button || text.extents.x <= 0.0f || (end == help.end && !help.moved))
+    return;
+  const auto area = rect->rect();
+  help.end        = end;
+  help.moved      = false;
+  button->SetAnchoredPosition(
+      {end - (area.x + area.width * 0.5f) + label->fontSize() * 0.4f, text.center.y - (area.y + area.height * 0.5f)});
+}
+
+unity::GameObject* NewModRowHelp(il2cpp::Object* widget, unity::TMP_Text* label)
+{
+  const auto action =
+      il2cpp::GcHandle::Strong(unity::UnityAction::New(widget, il2cpp::Method(row_help_click.method())));
+  il2cpp::GcHandle part, mark;
+  auto*            font = label->font();
+  auto* rect = font && action ? unity::CreateUiObject("CommunityMod_RowHelp", label->transform(), part) : nullptr;
+  if (!rect)
+    return nullptr;
+  auto*       object = part.Get<unity::GameObject>();
+  const float size   = label->fontSize();
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.0f, 0.5f}, {size * 1.2f, size * 1.2f}, {0.0f, 0.0f});
+  auto* image    = object->AddComponent<unity::Image>();
+  auto* button   = image ? object->AddComponent<unity::Button>() : nullptr;
+  auto* textRect = button ? unity::CreateUiObject("Mark", rect, mark) : nullptr;
+  auto* text     = textRect ? mark.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!text) {
+    unity::Destroy(object);
+    return nullptr;
+  }
+  image->SetColor({0.18f, 0.34f, 0.43f, 1.0f});
+  textRect->Place({0.0f, 0.0f}, {1.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
+  text->SetFont(font);
+  text->SetFontSize(size * 0.8f);
+  text->SetAlignment(unity::TMP_Text::Alignment::Center);
+  text->SetColor({0.9f, 0.95f, 0.97f, 1.0f});
+  text->SetRaycastTarget(false);
+  text->SetText("?");
+  if (auto* layout = object->AddComponent<unity::LayoutElement>())
+    layout->SetIgnoreLayout(true);
+  button->SetTargetGraphic(image);
+  button->AddListener(action.Get<unity::UnityAction>());
+  mark.Get<unity::GameObject>()->SetActive(true);
+  return object;
+}
+
+// Shows the "?" for `row`, or hides it when the widget shows a row without one.
+template <typename WidgetT>
+void ShowModRowHelp(WidgetT* widget, const Row* row, void (*redraw)(il2cpp::Object*) = nullptr)
+{
+  std::erase_if(mod_row_helps, [](const auto& entry) {
+    return !unity::Alive(entry.second.button.Get()) || !unity::Alive(entry.second.label.Get());
+  });
+  auto found = mod_row_helps.find(widget);
+  if (found == mod_row_helps.end()) {
+    auto* label  = row ? widget->label() : nullptr;
+    auto* target = label ? label->Target() : nullptr;
+    auto* text   = target ? target->template As<unity::TMP_Text>() : nullptr;
+    auto* button = text ? NewModRowHelp(widget, text) : nullptr;
+    if (!button)
+      return;
+    found = mod_row_helps
+                .emplace(widget, ModRowHelp{il2cpp::GcHandle::Weak(widget), il2cpp::GcHandle::Weak(text),
+                                            il2cpp::GcHandle::Weak(button)})
+                .first;
+  }
+  auto& help  = found->second;
+  help.moved  = help.moved || help.row != row;
+  help.row    = row;
+  help.redraw = redraw;
+  help.button.Get<unity::GameObject>()->SetActive(row != nullptr);
+}
+
+void ModRowHelpsFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  if (mod_row_helps.empty())
+    return;
+  const bool due = throttle.Due();
+  for (auto& [widget, help] : mod_row_helps)
+    if (help.row && (due || help.moved) && unity::Alive(help.label.Get()) && unity::Alive(help.button.Get())
+        && help.label.Get<unity::TMP_Text>()->isActiveAndEnabled())
+      PlaceModRowHelp(help);
+}
+
+void SaveModNumber();
+
+void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
+{
+  const auto found = mod_row_helps.find(static_cast<il2cpp::Object*>(receiver));
+  if (found == mod_row_helps.end() || !found->second.row)
+    return;
+  const auto* row = found->second.row;
+  SaveModNumber();
+  TextEntry entry;
+  entry.title        = row->DisplayLabel();
+  entry.has_box      = false;
+  entry.cancel_label = "Close";
+  entry.apply_label  = "Use default";
+  entry.can_apply    = !mod_settings::IsDefault(*row);
+  entry.help         = mod_settings::RowDetails(*row);
+  entry.save = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
+                redraw = found->second.redraw](const std::string&) {
+    if (!mod_settings::ResetRow(*row))
+      return false;
+    auto*      shown = widget->Get<il2cpp::Object>();
+    const auto help  = mod_row_helps.find(shown);
+    if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
+      redraw(shown);
+    return true;
+  };
+  auto* label = found->second.label.Get<unity::TMP_Text>();
+  OpenTextEntry(label, label->font(), std::move(entry));
+}
+
 // --- Rendering ---
 
 // Widgets whose label shows a mod row's text. The game pools widgets, so one that later shows a game row is put back.
@@ -170,8 +317,15 @@ template <typename WidgetT> void ModRow_SetWidgetData_Hook(auto original, Widget
   RenderModRow(original, _this, ref);
 }
 
+template <typename WidgetT> void RedrawModRow(il2cpp::Object* widget)
+{ static_cast<WidgetT*>(widget)->template Call<"SetWidgetData">(); }
+
 void ToggleOptionWidget_SetWidgetData_Hook(auto original, ToggleOptionWidget* _this)
-{ ModRow_SetWidgetData_Hook(original, _this); }
+{
+  ModRow_SetWidgetData_Hook(original, _this);
+  ShowModRowHelp(_this, ModRowOf(_this->Context()).row, RedrawModRow<ToggleOptionWidget>);
+}
+
 // The mod's sliders use the mod logo as their knob, as on the settings website: the knob's own images turn transparent
 // while the logo shows, and still take presses. The game pools slider widgets, so a widget that later shows one of the
 // game's sliders gets its knob back.
@@ -288,9 +442,10 @@ void ShowModSliderValueButton(SliderOptionWidget* widget, bool show)
 void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _this)
 {
   ModRow_SetWidgetData_Hook(original, _this);
-  const bool mod_row = ModRowOf(_this->Context()).row != nullptr;
-  ShowModSliderLogo(_this, mod_row);
-  ShowModSliderValueButton(_this, mod_row);
+  const auto* row = ModRowOf(_this->Context()).row;
+  ShowModSliderLogo(_this, row != nullptr);
+  ShowModSliderValueButton(_this, row != nullptr);
+  ShowModRowHelp(_this, row, RedrawModRow<SliderOptionWidget>);
 }
 void TextOptionWidget_SetWidgetData_Hook(auto original, TextOptionWidget* _this)
 { ModRow_SetWidgetData_Hook(original, _this); }
@@ -360,15 +515,6 @@ void SliderOptionWidget_UpdateValueLabel_Hook(auto original, SliderOptionWidget*
   RelabelModRow(_this->valueLabel(), _this->valueLabel(),
                 mod_settings::FormatNumber(std::get<mod_settings::Number>(ref.row->control),
                                            mod_settings::NumberValue(*ref.row)));
-}
-
-// The font of a row's label, for the text box.
-template <typename WidgetT> il2cpp::Object* ModRowFont(WidgetT* widget)
-{
-  auto* label  = widget->label();
-  auto* target = label ? label->Target() : nullptr;
-  auto* text   = target ? target->template As<unity::TMP_Text>() : nullptr;
-  return text ? text->font() : nullptr;
 }
 
 void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
@@ -553,6 +699,7 @@ void RefreshChoiceValue(ChoiceValueLabel& entry)
 void DropdownDrawerOptionWidget_OnDidBindContext_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   original(_this);
+  ShowModRowHelp(_this, ModDrawerRowOf(_this->Context()));
   std::erase_if(choice_value_labels, [](const ChoiceValueLabel& entry) {
     return !unity::Alive(entry.widget.Get()) || !unity::Alive(entry.text.Get());
   });
@@ -586,6 +733,7 @@ void ModSettingsFrame()
 {
   TextEntryFrame();
   ChoiceValuesFrame();
+  ModRowHelpsFrame();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
 }
@@ -760,6 +908,7 @@ bool InstallModSettings()
       || !text_get.Initialize(text.Info(), TextGet) || !settings_query.Initialize(query.Info(), RowVisible)
       || !slider_value_click.Initialize(InstanceMethodLike<SliderOptionWidget>(IL2CPP_TYPE_VOID, {}).Info(),
                                         SliderValueClick)
+      || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
       || !PrepareTextEntry()) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;

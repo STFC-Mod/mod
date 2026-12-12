@@ -752,6 +752,13 @@ void ModSettingsCatalog()
       }
     }
   }
+  // Every row starts at its default and its help names the setting.
+  for (const auto& row : Rows()) {
+    Check(IsDefault(row), "a row without a setting in the file has its default");
+    const auto details = RowDetails(row);
+    Check(details.starts_with(row.help) && (row.section.empty() || details.contains("Default: ")),
+          "help says what a setting does and its default");
+  }
   for (const auto& page : Pages())
     Check(page.title == kRootTitle
               || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; }),

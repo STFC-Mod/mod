@@ -2,6 +2,7 @@
 #include "config.h"
 #include "config_save.h"
 #include "file.h"
+#include "settings/catalog.h"
 
 #include <spdlog/spdlog.h>
 #include <toml++/toml.h>
@@ -51,7 +52,9 @@ std::filesystem::path Path(std::string_view name, bool)
     throw std::runtime_error("runtime vars directory is unavailable");
   return directory / name;
 }
-void MigrateLegacyFiles() {}
+void                  MigrateLegacyFiles() {}
+std::filesystem::path FromUtf8(std::string_view text)
+{ return std::filesystem::path(text); }
 } // namespace File
 
 namespace unity::Key
@@ -266,6 +269,28 @@ int main()
               && Config::SettingText("ui", "pinned_ships") == "Centurion" && !ReadConfigText(path).contains("Centurion")
               && Config::SetSaveSettings(true),
           "an unsaved text is shown too");
+    // Every row of the in-game pages can be changed and put back.
+    write_bytes("[control]\nsave_settings = true\n");
+    Check(Config::Reload(), "the settings are read again");
+    for (const auto& row : mod_settings::Rows()) {
+      if (row.section.empty() || row.key == "save_settings")
+        continue;
+      Check(mod_settings::IsDefault(row), "a setting missing from the file has its default");
+      bool changed = false;
+      if (const auto* number = std::get_if<mod_settings::Number>(&row.control))
+        changed = mod_settings::SetNumber(
+            row, mod_settings::NumberValue(row) == number->slider_min ? number->slider_max : number->slider_min);
+      else if (std::holds_alternative<mod_settings::Choice>(row.control))
+        changed = mod_settings::SetChoice(row, mod_settings::ChoiceValue(row) == 0 ? 1 : 0);
+      else if (const auto* text = std::get_if<mod_settings::Text>(&row.control))
+        // An image must exist, so its row can only be cleared here.
+        changed = text->image || mod_settings::SetText(row, "Botany Bay");
+      else
+        changed = mod_settings::SetToggle(row, !mod_settings::ToggleValue(row));
+      const auto* text = std::get_if<mod_settings::Text>(&row.control);
+      Check(changed && (mod_settings::IsDefault(row) == (text && text->image)), "a changed row is not its default");
+      Check(mod_settings::ResetRow(row) && mod_settings::IsDefault(row), "a row goes back to its default");
+    }
     write_bytes("[graphics]\nui_scale = \"big\"\n");
     Check(!set_scale(1.0) && ReadConfigText(path).contains("\"big\""), "declines to overwrite another kind of value");
     const auto before_invalid = Config::Sync::Get();

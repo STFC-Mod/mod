@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <format>
 #include <limits>
+#include <memory>
 #include <type_traits>
 
 namespace mod_settings
@@ -688,6 +689,79 @@ bool SetChoice(const Row& row, int index)
   const auto write = choice->write;
   return Config::SetValue(row.section, row.key, toml::value<std::string>(choice->values[index]),
                           [write, index](Config& config) { write(config, index); });
+}
+
+namespace
+{
+  // The settings an empty file gives, and their TOML form.
+  struct ModDefaults {
+    toml::table             table;
+    std::unique_ptr<Config> config = Config::Parse({}, table, false);
+  };
+  const ModDefaults& Defaults()
+  {
+    static const ModDefaults defaults;
+    return defaults;
+  }
+
+  std::string DefaultSettingText(const Row& row)
+  { return Defaults().table[row.section][row.key].value_or(std::string()); }
+
+  std::string DefaultLabel(const Row& row)
+  {
+    auto& config = *Defaults().config;
+    if (const auto* toggle = std::get_if<Toggle>(&row.control))
+      return toggle->field(config) ? "On" : "Off";
+    if (const auto* item = std::get_if<ListItem>(&row.control))
+      return item->has(config, item->name) ? "On" : "Off";
+    if (const auto* number = std::get_if<Number>(&row.control))
+      return FormatNumber(*number, number->read(config));
+    if (const auto* choice = std::get_if<Choice>(&row.control))
+      return std::string(choice->labels.at(choice->read(config)));
+    const auto text = DefaultSettingText(row);
+    return text.empty() ? std::string(std::get<Text>(row.control).blank) : text;
+  }
+} // namespace
+
+bool IsDefault(const Row& row)
+{
+  auto& config = *Defaults().config;
+  if (const auto* toggle = std::get_if<Toggle>(&row.control))
+    return ToggleValue(row) == toggle->field(config);
+  if (const auto* item = std::get_if<ListItem>(&row.control))
+    return ToggleValue(row) == item->has(config, item->name);
+  if (const auto* number = std::get_if<Number>(&row.control))
+    return NumberValue(row) == number->read(config);
+  if (const auto* choice = std::get_if<Choice>(&row.control))
+    return ChoiceValue(row) == choice->read(config);
+  return std::holds_alternative<Info>(row.control) || TextValue(row) == DefaultSettingText(row);
+}
+
+bool ResetRow(const Row& row)
+{
+  auto& config = *Defaults().config;
+  if (const auto* toggle = std::get_if<Toggle>(&row.control))
+    return SetToggle(row, toggle->field(config));
+  if (const auto* item = std::get_if<ListItem>(&row.control))
+    return SetToggle(row, item->has(config, item->name));
+  if (const auto* number = std::get_if<Number>(&row.control))
+    return SetExactNumber(row, number->whole ? number->read(config) : FloatPrecision(number->read(config)));
+  if (const auto* choice = std::get_if<Choice>(&row.control))
+    return SetChoice(row, choice->read(config));
+  return SetText(row, DefaultSettingText(row));
+}
+
+std::string RowDetails(const Row& row)
+{
+  if (row.section.empty())
+    return std::string(row.help);
+  std::string_view timing = "Takes effect at once.";
+  if (row.timing == Timing::kReopen)
+    timing = "Takes effect when the screen it changes is next opened.";
+  else if (row.timing == Timing::kRestart)
+    timing = "Takes effect after a restart of the game.";
+  return std::format("{}\n\nDefault: {}\n{}\nOn the {} page. In the settings file: [{}] {}", row.help,
+                     DefaultLabel(row), timing, row.page, row.section, row.key);
 }
 
 double Snap(const Number& number, double value)
