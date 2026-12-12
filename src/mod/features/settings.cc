@@ -240,53 +240,10 @@ void ShowModSliderLogo(SliderOptionWidget* widget, bool show)
     }
 }
 
-// TEMPORARY: logs how each slider's images are drawn once its row has settled, to find why some tracks look darker.
-// Remove before committing.
-struct SliderTrackProbe {
-  il2cpp::GcHandle                      widget;
-  std::chrono::steady_clock::time_point due;
-};
-std::vector<SliderTrackProbe> slider_track_probes;
-
-void LogSliderTracks()
-{
-  const auto now = std::chrono::steady_clock::now();
-  std::erase_if(slider_track_probes, [now](const SliderTrackProbe& probe) {
-    if (now < probe.due)
-      return false;
-    auto* widget = probe.widget.Get<SliderOptionWidget>();
-    auto* slider = unity::Alive(widget) ? widget->slider() : nullptr;
-    auto* object = slider ? slider->gameObject() : nullptr;
-    if (!object)
-      return true;
-    const auto ref  = ModRowOf(widget->Context());
-    const auto name = ref.row ? ref.row->Id() : std::string("(game)");
-    for (auto* image : il2cpp::Items(object->GetComponentsInChildren<unity::Image>(true))) {
-      auto* rect = image ? image->gameObject()->GetComponent<unity::RectTransform>() : nullptr;
-      if (!rect)
-        continue;
-      auto*      renderer = image->Get<"canvasRenderer", il2cpp::Object*>();
-      const auto tint     = renderer ? renderer->Call<"GetColor", unity::Color>() : unity::Color{};
-      const auto color    = image->color();
-      const auto area     = rect->rect();
-      const auto position = rect->TransformPoint({0.0f, area.y, 0.0f});
-      const auto top      = rect->TransformPoint({0.0f, area.y + area.height, 0.0f});
-      spdlog::info("[ModSettings] track probe {} '{}' on={} interactable={} color={:.2f},{:.2f},{:.2f},{:.2f} "
-                   "tint={:.2f},{:.2f},{:.2f},{:.2f} size={:.2f}x{:.2f} y={:.4f}..{:.4f}",
-                   name, il2cpp::ToUtf8(image->Get<"name", Il2CppString*>()), image->isActiveAndEnabled(),
-                   slider->Get<"interactable", bool>(), color.r, color.g, color.b, color.a, tint.r, tint.g, tint.b,
-                   tint.a, area.width, area.height, position.y, top.y);
-    }
-    return true;
-  });
-}
-
 void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _this)
 {
   ModRow_SetWidgetData_Hook(original, _this);
   ShowModSliderLogo(_this, ModRowOf(_this->Context()).row != nullptr);
-  slider_track_probes.push_back(
-      {il2cpp::GcHandle::Weak(_this), std::chrono::steady_clock::now() + std::chrono::seconds(1)});
 }
 void TextOptionWidget_SetWidgetData_Hook(auto original, TextOptionWidget* _this)
 { ModRow_SetWidgetData_Hook(original, _this); }
@@ -502,7 +459,6 @@ void ChoiceValuesFrame()
 void ModSettingsFrame()
 {
   ChoiceValuesFrame();
-  LogSliderTracks();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
 }
