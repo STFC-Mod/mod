@@ -95,15 +95,14 @@ inline Status Evaluate(bool mining, Cargo cargo, bool rate_observed, double rate
     result.eta_seconds = 0;
     return result;
   }
+  // A known remainder that fits in protected cargo is safe regardless of the current mining rate.
+  result.safe_on_node = result.node_known && result.node_remaining <= cargo.protected_limit - cargo.current;
   if (!result.rate_known)
     return result;
   const auto seconds = std::ceil(std::max(0.0, cargo.protected_limit - cargo.current) / rate);
   // 2^63 cannot be converted to int64_t; avoid a rounded double max boundary.
   if (std::isfinite(seconds) && seconds >= 0 && seconds < 0x1p63)
     result.eta_seconds = static_cast<int64_t>(seconds);
-  const auto node_seconds = result.node_known ? std::ceil(result.node_remaining / rate) : -1;
-  if (std::isfinite(node_seconds) && node_seconds >= 0 && node_seconds < 0x1p63)
-    result.safe_on_node = result.node_remaining <= cargo.protected_limit - cargo.current;
   return result;
 }
 
@@ -128,9 +127,11 @@ inline std::string Display(const Status& status)
     return {};
   if (status.cargo.opc)
     return "OPC";
+  if (status.safe_on_node)
+    return "SAFE";
   if (!status.rate_known || status.eta_seconds < 0)
     return {};
-  return status.safe_on_node ? "SAFE" : Duration(status.eta_seconds);
+  return Duration(status.eta_seconds);
 }
 
 inline std::string CardDisplay(const Status& status)

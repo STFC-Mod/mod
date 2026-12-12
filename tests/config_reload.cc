@@ -4,6 +4,7 @@
 #include "file.h"
 
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 
 #include <chrono>
 #include <condition_variable>
@@ -69,11 +70,11 @@ int main()
   std::filesystem::create_directories(directory);
   int result = 0;
   try {
-    Config::Get();
+    Check(Config::Get().patches.uiscalehooks, "generated settings activate default hooks");
     auto       generated = toml::parse_file((directory / config_name).string());
     const auto vars      = toml::parse_file((directory / vars_name).string());
     Check(!generated["shortcuts"]["cycle_mining_preview"]
-              && vars["shortcuts"]["cycle_mining_preview"].value_or(std::string{}) == "V|MOUSE2",
+              && vars["shortcuts"]["cycle_mining_preview"].value_or(std::string{}) == "V | MOUSE2",
           "first-run settings leave the mining shortcut inherited");
     generated["shortcuts"].as_table()->insert_or_assign("action_view", "F9");
     {
@@ -95,7 +96,7 @@ int main()
       token = "original"
       resources = true
     )");
-    Check(Config::Reload() && !Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F1",
+    Check(Config::Reload() && Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F1",
           "configured settings activation");
     auto                              first   = Config::Sync::Get();
     std::weak_ptr<const Config::Sync> retired = first;
@@ -115,7 +116,7 @@ int main()
     bool reloads_ok = true;
     for (int i = 0; i < 20; ++i) {
       std::weak_ptr<const Config::Sync> previous = Config::Sync::Get();
-      Write(std::format("[patches]\nuiscalehooks = true\n[shortcuts]\nquit = \"F2\"\n[sync]\nresolver_cache_ttl = {}",
+      Write(std::format("[patches]\nuiscalehooks = false\n[shortcuts]\nquit = \"F2\"\n[sync]\nresolver_cache_ttl = {}",
                         200 + i));
       reloads_ok &= Config::Reload();
       reloads_ok &= Config::Sync::Get()->resolver_cache_ttl == 200 + i;
@@ -127,7 +128,7 @@ int main()
     reader.join();
     Check(reloads_ok, "reloads replace snapshots and reclaim unreferenced settings");
     Check(reader_retained && reader_ok && retired.expired(), "an old snapshot lives exactly as long as its reader");
-    Check(!Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F2",
+    Check(Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F2",
           "reload activates bindings but preserves startup hook groups");
     const auto current  = Config::Sync::Get();
     const auto ui_scale = Config::Get().graphics.ui_scale;
