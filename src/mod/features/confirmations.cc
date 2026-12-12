@@ -93,8 +93,8 @@ void MessageUtility_ShowFreeAbilityConfirmationPopup_Hook(auto original, int64_t
 bool InstallForbiddenTechConfirm()
 {
   il2cpp::HookSet hooks("ForbiddenTechConfirm");
-  IL2CPP_STAGE(hooks, GameMessageBox::Method("Show", 1), GameMessageBox_Show_Hook);
-  IL2CPP_STAGE(hooks, GameMessageBox::Method("Show", 2), GameMessageBox_ShowWithCallback_Hook);
+  IL2CPP_STAGE(hooks, GameMessageBox::Class::Method("Show", 1), GameMessageBox_Show_Hook);
+  IL2CPP_STAGE(hooks, GameMessageBox::Class::Method("Show", 2), GameMessageBox_ShowWithCallback_Hook);
   return hooks.Commit();
 }
 

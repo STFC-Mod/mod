@@ -11,14 +11,9 @@
 
 struct TextEntry {
   std::string title, value;
-  // Without the box, the panel only shows `help` and its buttons; Enter then does nothing.
-  bool has_box = true;
-  // The names of the two buttons, and whether the one that saves can be pressed at all.
-  std::string cancel_label = "Cancel", apply_label = "Apply";
-  bool        can_apply = true;
   // Shown under the box until the text is refused.
   std::string help;
-  // Why the text cannot be used; empty when it can. Not asked without a box.
+  // Why the text cannot be used; empty when it can.
   std::function<std::string(const std::string&)> refuse;
   // A third button, when it has a name, that fills the box: `fill` is called with true when the button is pressed and
   // then with false every frame, and the box takes any text it returns.

@@ -104,6 +104,14 @@ template <typename T> il2cpp::Array<T*>* FindObjectsOfTypeAll()
   return type ? Resources::Call<"FindObjectsOfTypeAll", il2cpp::Array<T*>*>(type) : nullptr;
 }
 
+// A new ScriptableObject of class T. Null when the class is missing.
+template <typename T> T* CreateScriptableObject()
+{
+  using ScriptableObject = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "ScriptableObject">;
+  auto* type             = T::Class::TypeObject();
+  return type ? static_cast<T*>(ScriptableObject::Call<"CreateInstance", il2cpp::Object*>(type)) : nullptr;
+}
+
 // Behaviour.isActiveAndEnabled for any MonoBehaviour. The getter resolves once on Behaviour itself, so bindings
 // resolved on their runtime class, such as Widget`1, can share it. It goes through the managed getter rather than an
 // internal call: Unity 6 registers only get_isActiveAndEnabled_Injected, which takes the native object pointer. False
@@ -267,6 +275,8 @@ struct RectTransform : Transform {
   { return Get<"pivot", Vector2>(); }
   Vector2 sizeDelta()
   { return Get<"sizeDelta", Vector2>(); }
+  void SetSizeDelta(Vector2 value)
+  { Set<"sizeDelta">(value); }
 
   void Place(Vector2 anchor_min, Vector2 anchor_max, Vector2 pivot, Vector2 size, Vector2 position)
   {

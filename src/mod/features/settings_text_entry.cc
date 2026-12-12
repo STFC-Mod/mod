@@ -12,6 +12,8 @@
 
 namespace
 {
+constexpr std::string_view kTextEntryApply = "Apply";
+
 struct TextEntryPanel {
   std::optional<TextEntry> entry;
   ModPanel                 panel;
@@ -38,16 +40,12 @@ void ShowTextEntryStatus(const std::string& error)
 // Checks the typed text and says what is wrong with it. True when it can be saved.
 bool CheckTextEntry()
 {
-  std::string error;
-  if (text_entry.entry->has_box) {
-    text_entry.checked = text_entry.input.Get<unity::TMP_InputField>()->text();
-    error              = text_entry.entry->refuse(text_entry.checked);
-  }
-  const bool usable = error.empty() && text_entry.entry->can_apply;
+  text_entry.checked      = text_entry.input.Get<unity::TMP_InputField>()->text();
+  const std::string error = text_entry.entry->refuse(text_entry.checked);
   ShowTextEntryStatus(error);
   if (auto* apply = text_entry.apply.Get<unity::Button>(); unity::Alive(apply))
-    apply->SetInteractable(usable);
-  return usable;
+    apply->SetInteractable(error.empty());
+  return error.empty();
 }
 
 void ApplyTextEntry()
@@ -63,7 +61,7 @@ void ApplyTextEntry()
 }
 
 bool TextEntryAlive()
-{ return text_entry.panel.Alive() && (!text_entry.entry->has_box || unity::Alive(text_entry.input.Get())); }
+{ return text_entry.panel.Alive() && unity::Alive(text_entry.input.Get()); }
 
 // Puts what the third button has found into the box.
 void FillTextEntry(bool press)
@@ -80,7 +78,7 @@ void TextEntryClick(std::string_view pressed)
 {
   if (!text_entry.entry)
     return;
-  if (TextEntryAlive() && pressed == text_entry.entry->apply_label)
+  if (TextEntryAlive() && pressed == kTextEntryApply)
     ApplyTextEntry();
   else if (TextEntryAlive() && pressed == text_entry.entry->fill_label)
     FillTextEntry(true);
@@ -124,24 +122,21 @@ bool BuildTextEntry(unity::Component* row, il2cpp::Object* font)
     return false;
   auto* title =
       AddPanelText(body, "Title", font, 28.0f, {620.0f, 60.0f}, {0.0f, 162.0f}, unity::TMP_Text::Alignment::Center);
-  const bool  has_box = text_entry.entry->has_box;
-  auto*       input   = has_box ? AddTextEntryInput(body, font) : nullptr;
-  auto*       status  = AddPanelText(body, "Status", font, 21.0f, {610.0f, has_box ? 150.0f : 250.0f},
-                                     {0.0f, has_box ? -48.0f : 2.0f}, unity::TMP_Text::Alignment::Top);
-  const auto& fill    = text_entry.entry->fill_label;
-  const float spread  = fill.empty() ? 124.0f : 210.0f;
-  auto*       cancel  = AddTextEntryButton(body, text_entry.entry->cancel_label, font, -spread);
-  auto*       apply   = AddTextEntryButton(body, text_entry.entry->apply_label, font, spread);
+  auto* input = AddTextEntryInput(body, font);
+  auto* status =
+      AddPanelText(body, "Status", font, 21.0f, {610.0f, 150.0f}, {0.0f, -48.0f}, unity::TMP_Text::Alignment::Top);
+  const auto& fill   = text_entry.entry->fill_label;
+  const float spread = fill.empty() ? 124.0f : 210.0f;
+  auto*       cancel = AddTextEntryButton(body, "Cancel", font, -spread);
+  auto*       apply  = AddTextEntryButton(body, kTextEntryApply, font, spread);
   if (!fill.empty() && !AddTextEntryButton(body, fill, font, 0.0f))
     return false;
-  if (!title || (has_box && !input) || !status || !cancel || !apply)
+  if (!title || !input || !status || !cancel || !apply)
     return false;
   title->SetText(text_entry.entry->title);
   status->SetOverflowMode(unity::TMP_Text::Overflow::Ellipsis);
-  if (input) {
-    input->SetText(text_entry.entry->value);
-    text_entry.input = il2cpp::GcHandle::Weak(input);
-  }
+  input->SetText(text_entry.entry->value);
+  text_entry.input  = il2cpp::GcHandle::Weak(input);
   text_entry.status = il2cpp::GcHandle::Weak(status);
   text_entry.apply  = il2cpp::GcHandle::Weak(apply);
   return true;
@@ -162,8 +157,6 @@ bool OpenTextEntry(unity::Component* row, il2cpp::Object* font, TextEntry entry)
   }
   text_entry.panel.Show();
   CheckTextEntry();
-  if (!text_entry.entry->has_box)
-    return true;
   auto* input = text_entry.input.Get<unity::TMP_InputField>();
   if (auto* events = unity::EventSystem::current())
     events->SetSelectedGameObject(input->gameObject());
@@ -181,8 +174,6 @@ void TextEntryFrame()
     return;
   if (unity::Key::Down(unity::KeyCode::Escape))
     return CloseTextEntry();
-  if (!text_entry.entry->has_box)
-    return;
   FillTextEntry(false);
   if (text_entry.input.Get<unity::TMP_InputField>()->text() != text_entry.checked)
     CheckTextEntry();

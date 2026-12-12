@@ -223,6 +223,14 @@ struct GenericButtonContext : il2cpp::Object {
     Set<"MainTextContext">(value);
     Set<"OverrideLabelConfiguration">(true);
   }
+
+  // ButtonAppearanceType, the ones in use.
+  enum class Appearance : int32_t {
+    Primary   = 0,
+    Secondary = 1,
+  };
+  void SetAppearance(Appearance value)
+  { Set<"AppearanceType">(value); }
 };
 
 struct GenericButtonWidget : Widget<GenericButtonContext> {
@@ -406,21 +414,89 @@ struct ShortcutKeybindHint : il2cpp::Object {
   { Call<"UpdateText">(); }
 };
 
-// Digit.Client.UI.MessageBox. Only hooked.
-using GameMessageBox = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "MessageBox">;
-
 // MessageBox.ButtonResult
 enum class MessageBoxResult : int32_t {
+  None    = 0,
   Confirm = 1,
   Yes     = 3,
+  Left    = 5,
+  Right   = 6,
 };
 
+// What a message box shows. A ScriptableObject, so it is made by Unity rather than with il2cpp::New.
 struct MessageBoxContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "MessageBoxContext">;
+
+  static MessageBoxContext* New()
+  { return unity::CreateScriptableObject<MessageBoxContext>(); }
 
   // Action<MessageBox.ButtonResult>
   Il2CppDelegate* OnSelection()
   { return Field<"OnSelection", Il2CppDelegate*>(); }
+
+  void SetTitle(LocaleTextContext* value)
+  { SetField<"TitleContext">(value); }
+  void SetDescription(LocaleTextContext* value)
+  { SetField<"DescriptionContext">(value); }
+  // The close button in the title bar.
+  void SetShowExitButton(bool value)
+  { SetField<"ShowExitButton">(value); }
+  // Two buttons of the caller's own; a null one is left out. They report Left and Right.
+  void SetCustomButtons(GenericButtonContext* left, GenericButtonContext* right)
+  {
+    SetField<"ButtonMode">(ButtonLayoutMode::Custom);
+    SetField<"CustomButtonLeftKey">(left);
+    SetField<"CustomButtonRightKey">(right);
+  }
+
+private:
+  enum class ButtonLayoutMode : int32_t {
+    Custom = 3,
+  };
+};
+
+// The message box on screen. The game keeps it, hidden, for the next message.
+struct MessageBoxViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "MessageBoxViewController">;
+
+  MessageBoxContext* Context()
+  { return Get<"CanvasContext", MessageBoxContext*>(); }
+  // The button clicked, None until then. It stays until the box shows its next message.
+  MessageBoxResult result()
+  { return Field<"_result", MessageBoxResult>(); }
+  TextLocalizer* title()
+  { return Field<"_title", TextLocalizer*>(); }
+  TextLocalizer* text()
+  { return Field<"_text", TextLocalizer*>(); }
+  // The part of the box that the text scrolls in.
+  unity::RectTransform* viewport()
+  { return Field<"_viewport", unity::RectTransform*>(); }
+  GenericButtonWidget* exitButton()
+  { return Field<"_exitButton", GenericButtonWidget*>(); }
+  GenericButtonWidget* leftButton()
+  { return Field<"_button1", GenericButtonWidget*>(); }
+  GenericButtonWidget* rightButton()
+  { return Field<"_button2", GenericButtonWidget*>(); }
+};
+
+// Digit.Client.UI.MessageBox: the game's dialog with a title, a text and one or two buttons.
+struct GameMessageBox : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "MessageBox">;
+
+  // The box can take some frames to appear, while its prefab loads.
+  static void Show(MessageBoxContext* context)
+  { Class::Call<"Show">(context); }
+  // The box showing `context`, or null.
+  static MessageBoxViewController* Showing(MessageBoxContext* context)
+  {
+    auto* views = Class::Field<"_messageBoxViewControllers", il2cpp::List<MessageBoxViewController*>*>();
+    if (!views)
+      return nullptr;
+    for (auto* view : *views)
+      if (unity::Alive(view) && view->Context() == context)
+        return view;
+    return nullptr;
+  }
 };
 
 // Digit.Prime.HUD.ToastState: what a toast banner reports.

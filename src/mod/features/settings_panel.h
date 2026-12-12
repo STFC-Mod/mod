@@ -1,13 +1,15 @@
 #pragma once
 
 // The panels the Mod Settings pages open over the Settings screen: the text box and the shortcut editor. Built by the
-// mod, because the game's own popups belong to screens that may not be loaded while Settings is open. One panel shows
-// at a time, and the keyboard belongs to it until it has closed and every key is released.
+// mod, because the game has no popup of its own that they fit in. One panel shows at a time, and the keyboard belongs
+// to it until it has closed and every key is released.
 
 #include <il2cpp/il2cpp.h>
 #include <unity/ui.h>
 
 #include <string_view>
+
+struct GameSettingsViewController;
 
 // Called with the identifier of the panel's button that was clicked.
 using ModPanelClick = void (*)(std::string_view button);
@@ -31,6 +33,12 @@ public:
 private:
   il2cpp::GcHandle root_, settings_;
 };
+
+// What ModPanel does with the keyboard, for a popup of the game's own over `settings`: take it, unless a panel or popup
+// has it; ask once a frame whether keys are for the popup yet; and give it up, which ModPanelsFrame completes.
+bool TakeModPanelKeys(GameSettingsViewController* settings);
+bool ModPanelKeysReady();
+void DropModPanelKeys();
 
 // Looks up what the buttons need from the game. False when a callback cannot be made, so panels never open.
 bool PrepareModPanels();

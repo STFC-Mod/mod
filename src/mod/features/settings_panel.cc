@@ -1,6 +1,6 @@
 // The panels of the Mod Settings pages, filled by features/settings_text_entry.cc and
-// features/settings_shortcut_editor.cc. While one is open, and until the keys that closed it are released, no shortcut
-// runs and Escape does not leave Settings.
+// features/settings_shortcut_editor.cc; features/settings_dialog.cc shares their hold on the keyboard. While one is
+// open, and until the keys that closed it are released, no shortcut runs and Escape does not leave Settings.
 #include "features/settings_panel.h"
 
 #include "settings/native_boolean_callback.h"
@@ -13,7 +13,7 @@
 
 namespace
 {
-// The panel shown, and what it switched off, put back once it has closed.
+// The panel or popup shown, and what it switched off, put back once it has closed.
 struct ModPanelHold {
   bool             open = false, opening = false, held = false;
   ModPanelClick    click = nullptr;
@@ -71,6 +71,26 @@ void ModPanelsFrame()
     ReleaseModPanelKeys();
 }
 
+bool TakeModPanelKeys(GameSettingsViewController* settings)
+{
+  if (mod_panel_hold.open || mod_panel_hold.held)
+    return false;
+  HoldModPanelKeys(settings);
+  mod_panel_hold.open    = true;
+  mod_panel_hold.opening = true;
+  return true;
+}
+
+bool ModPanelKeysReady()
+{
+  if (mod_panel_hold.opening && !unity::Key::AnyPressed())
+    mod_panel_hold.opening = false;
+  return !mod_panel_hold.opening;
+}
+
+void DropModPanelKeys()
+{ mod_panel_hold.open = false; }
+
 unity::Transform* ModPanel::Build(unity::Component* row, std::string_view name, unity::Vector2 size,
                                   ModPanelClick click)
 {
@@ -101,10 +121,8 @@ unity::Transform* ModPanel::Build(unity::Component* row, std::string_view name, 
 
 void ModPanel::Show()
 {
-  HoldModPanelKeys(settings_.Get<GameSettingsViewController>());
-  mod_panel_hold.open    = true;
-  mod_panel_hold.opening = true;
-  auto* root             = root_.Get<unity::GameObject>();
+  TakeModPanelKeys(settings_.Get<GameSettingsViewController>());
+  auto* root = root_.Get<unity::GameObject>();
   root->SetActive(true);
   // The hierarchy owns the panel from here; the Settings screen can go away with it.
   root_ = il2cpp::GcHandle::Weak(root);
@@ -118,7 +136,7 @@ void ModPanel::Close()
   }
   root_.Reset();
   settings_.Reset();
-  mod_panel_hold.open = false;
+  DropModPanelKeys();
 }
 
 bool ModPanel::Alive() const
@@ -128,11 +146,7 @@ bool ModPanel::Alive() const
 }
 
 bool ModPanel::Ready()
-{
-  if (mod_panel_hold.opening && !unity::Key::AnyPressed())
-    mod_panel_hold.opening = false;
-  return !mod_panel_hold.opening;
-}
+{ return ModPanelKeysReady(); }
 
 // --- Parts ---
 
