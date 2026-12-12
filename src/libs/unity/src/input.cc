@@ -18,9 +18,10 @@ namespace
   // On an idle frame anyKey is false and no key is asked about at all; otherwise each key is one internal call.
   // The optional members cache a read for the rest of the frame.
   struct Frame {
-    int32_t             number   = -1;
-    bool                any_held = false;
-    bool                any_down = false;
+    int32_t             number         = -1;
+    bool                any_held       = false;
+    bool                any_down       = false;
+    bool                text_submitted = false;
     std::optional<bool> focused;
     std::optional<bool> modified;
     std::array<bool, 2> navigation_mouse{};
@@ -106,6 +107,36 @@ namespace Key
     if (!frame.focused)
       frame.focused = InputFocused(EventSystem::current());
     return *frame.focused;
+  }
+
+  void TextSubmitted()
+  {
+    // The native input action can run before the legacy keyboard snapshot sees Enter.
+    frame.text_submitted = true;
+  }
+
+  bool CanConfirm()
+  {
+    if (frame.number < 0 || input_held || frame.text_submitted || frame.focused.value_or(false))
+      return false;
+
+    // A field may have gained focus since the shortcut poll. A failed read must not approve a purchase.
+    auto* event_system = EventSystem::current();
+    if (!event_system)
+      return false;
+    const auto selected = event_system->TryCall<"get_currentSelectedGameObject", GameObject*>();
+    if (!selected || !selected.value)
+      return selected.succeeded;
+    auto* type = TMP_InputField::Class::TypeObject();
+    if (!type)
+      return false;
+    const auto field = selected.value->TryCall<"GetComponent", TMP_InputField*>(type);
+    if (!field || !field.value)
+      return field.succeeded;
+    const auto focused = field.value->TryCall<"get_isFocused", bool>();
+    if (focused && focused.value)
+      frame.focused = true;
+    return focused && !focused.value;
   }
 
   void ClearInputFocus()

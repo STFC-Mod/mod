@@ -163,6 +163,7 @@ constexpr const Feature* kFeatures[] = {
     &kHavenHistory,
     // hotkeys.cc
     &kHotkeys,
+    &kKeyboardConfirm,
     // instant_warp.cc
     &kInstantWarp,
     // loading_screens.cc

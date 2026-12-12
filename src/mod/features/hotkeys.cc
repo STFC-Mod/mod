@@ -7,6 +7,7 @@
 #include "shortcuts.h"
 
 #include "game/app.h"
+#include "game/chat.h"
 #include "game/ui.h"
 
 #include <il2cpp/hook.h>
@@ -181,6 +182,36 @@ bool SwallowEscape()
   return false;
 }
 
+// --- Popup confirmation ---
+
+// Popup confirmation has its own input action, independent of the game's configurable shortcuts.
+void KeyboardConfirmHandler_OnConfirmPerformed_Hook(auto original, KeyboardConfirmHandler* _this,
+                                                    unity::InputActionCallbackContext context)
+{
+  unity::Key::Poll();
+  if (unity::Key::CanConfirm())
+    original(_this, context);
+}
+
+void ChatMessageListLocalViewController_OnSubmit_Hook(auto original, ChatMessageListLocalViewController* _this,
+                                                      Il2CppString* text)
+{
+  unity::Key::Poll();
+  unity::Key::TextSubmitted();
+  original(_this, text);
+}
+
+bool InstallKeyboardConfirm()
+{
+  il2cpp::HookSet hooks("KeyboardConfirm");
+  IL2CPP_STAGE(hooks,
+               KeyboardConfirmHandler::Class::Method<void(unity::InputActionCallbackContext)>("OnConfirmPerformed"),
+               KeyboardConfirmHandler_OnConfirmPerformed_Hook);
+  IL2CPP_STAGE(hooks, ChatMessageListLocalViewController::Class::Method<void(Il2CppString*)>("OnSubmit"),
+               ChatMessageListLocalViewController_OnSubmit_Hook);
+  return hooks.Commit();
+}
+
 // --- Scopely hotkeys ---
 
 // With Scopely hotkeys off, the game never registers its own input actions, so its shortcuts cannot fire.
@@ -310,3 +341,4 @@ bool HandleShortcuts()
 
 const Feature kHotkeys{"Hotkeys", &Config::Patches::hotkeyhooks, InstallHotkeys, SettingsTutorialInputFrame,
                        ResetHotkeys};
+const Feature kKeyboardConfirm{"KeyboardConfirm", &Config::Patches::hotkeyhooks, InstallKeyboardConfirm};

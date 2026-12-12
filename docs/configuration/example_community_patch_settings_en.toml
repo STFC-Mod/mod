@@ -356,6 +356,8 @@ havenhistoryhooks = true
 
 # Enable Haven zoom hooks.
 havenzoomhooks = true
+
+# Enable shortcut hooks and prevent keyboard confirmation of popups while typing.
 hotkeyhooks = true
 
 # Show cargo totals immediately instead of counting up
