@@ -48,6 +48,9 @@ struct GameSettingsViewController : unity::Behaviour {
   // The BackButtonViewController, which also answers Escape while enabled.
   unity::Behaviour* backButton()
   { return Field<"_backButtonViewController", unity::Behaviour*>(); }
+  // The name of the page shown, in the title bar that every page shares.
+  TextLocalizer* title()
+  { return Field<"_title", TextLocalizer*>(); }
   // The list of the page's rows, below the title.
   unity::Behaviour* optionPanel()
   { return Field<"_optionTabPanel", unity::Behaviour*>(); }

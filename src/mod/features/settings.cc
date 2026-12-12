@@ -20,6 +20,7 @@
 #include <spdlog/spdlog.h>
 #include <unity/ui.h>
 
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <future>
@@ -892,17 +893,16 @@ private:
 
 // --- Filter box ---
 
-// The box above the Mod Settings page's list. While it has text, the page lists the settings that match, from every
-// page, as rows that can be changed there.
+// The box in the title bar of the Mod Settings page, hidden on every other page. While it has text, the page lists the
+// settings that match, from every page, as rows that can be changed there.
 struct ModSearch {
   // What the open Settings screen was built with, to build a page of matches. Weak: the screen keeps all three.
   il2cpp::GcHandle director, context, page;
   // The screen, the page it shows and the page of matches.
   il2cpp::GcHandle settings, shown, matches;
-  // The box, and the list it makes room above.
-  il2cpp::GcHandle box, panel;
-  unity::Vector2   panel_offset{};
+  il2cpp::GcHandle box;
   bool             visible = false, failed = false;
+  float            height = 0.0f;
   // The text last typed, when, and the text the page is filtered by.
   std::string                           typed, query;
   std::chrono::steady_clock::time_point typed_at;
@@ -913,10 +913,13 @@ struct ModSearch {
 };
 ModSearch& mod_search = *new ModSearch;
 
-// In the Settings list's units.
-constexpr float kModSearchHeight   = 56.0f;
-constexpr float kModSearchStrip    = 70.0f;
-constexpr float kModSearchFontSize = 26.0f;
+// In the title bar's units.
+constexpr float kModSearchMinHeight = 32.0f;
+constexpr float kModSearchMaxHeight = 56.0f;
+constexpr float kModSearchWidth     = 360.0f;
+constexpr float kModSearchGap       = 12.0f;
+// The text's size as a share of the box's height.
+constexpr float kModSearchFontShare = 0.46f;
 
 unity::TMP_InputField* ModSearchBox()
 {
@@ -937,30 +940,11 @@ bool OnModSearchPage()
   return shown && (shown == mod_search.page.Get() || shown == mod_search.matches.Get());
 }
 
-// Shows the box in a strip above the list, or gives the strip back.
 void ShowModSearchBox(bool show)
 {
-  auto* box   = ModSearchBox();
-  auto* panel = mod_search.panel.Get<unity::RectTransform>();
-  if (!box || !unity::Alive(panel) || show == mod_search.visible)
-    return;
-  mod_search.visible = show;
-  if (show) {
-    mod_search.panel_offset = panel->offsetMax();
-    const auto offset_min   = panel->offsetMin();
-    const auto offset_max   = mod_search.panel_offset;
-    const auto anchor_min = panel->anchorMin(), anchor_max = panel->anchorMax();
-    if (auto* rect = SearchRectOf(box)) {
-      rect->SetAnchorMin({anchor_min.x, anchor_max.y});
-      rect->SetAnchorMax({anchor_max.x, anchor_max.y});
-      rect->SetOffsetMin({offset_min.x, offset_max.y - kModSearchHeight});
-      rect->SetOffsetMax({offset_max.x, offset_max.y});
-    }
-    panel->SetOffsetMax({offset_max.x, offset_max.y - kModSearchStrip});
-  } else {
-    panel->SetOffsetMax(mod_search.panel_offset);
-  }
-  box->gameObject()->SetActive(show);
+  auto* box = ModSearchBox();
+  if (box && show != std::exchange(mod_search.visible, show))
+    box->gameObject()->SetActive(show);
 }
 
 void GameSettingsViewController_OnCategorySelected_Hook(auto original, GameSettingsViewController* _this,
@@ -971,12 +955,14 @@ void GameSettingsViewController_OnCategorySelected_Hook(auto original, GameSetti
     // Another screen gets its own box.
     ShowModSearchBox(false);
     mod_search.box.Reset();
-    mod_search.panel.Reset();
     mod_search.visible  = false;
     mod_search.settings = il2cpp::GcHandle::Weak(_this);
     mod_search.failed   = false;
   }
   mod_search.shown = page ? il2cpp::GcHandle::Weak(page) : il2cpp::GcHandle();
+  // The game's own pages use the same title bar.
+  if (!OnModSearchPage())
+    ShowModSearchBox(false);
   // Each visit to the page starts with every setting.
   if (!mod_search.opening) {
     mod_search.query.clear();
@@ -986,14 +972,23 @@ void GameSettingsViewController_OnCategorySelected_Hook(auto original, GameSetti
   }
 }
 
+// The text of the title bar, where the box goes.
+unity::TMP_Text* ModSearchTitle(GameSettingsViewController* settings)
+{
+  auto* title  = settings->title();
+  auto* target = title ? title->Target() : nullptr;
+  auto* text   = target ? target->As<unity::TMP_Text>() : nullptr;
+  return unity::Alive(text) ? text : nullptr;
+}
+
 void CreateModSearchBox(GameSettingsViewController* settings)
 {
-  auto*       panel   = settings->optionPanel();
-  auto*       rect    = unity::Alive(panel) ? SearchRectOf(panel) : nullptr;
+  auto*       title   = ModSearchTitle(settings);
+  auto*       rect    = title ? SearchRectOf(title) : nullptr;
   auto*       parent  = rect ? rect->parent() : nullptr;
-  auto*       area    = parent ? parent->As<unity::RectTransform>() : nullptr;
-  const char* failure = "the Settings screen has no list to place it above";
-  auto*       box     = area ? CreateSearchBox(area, failure) : nullptr;
+  auto*       bar     = parent ? parent->As<unity::RectTransform>() : nullptr;
+  const char* failure = "the Settings screen has no title to place it by";
+  auto*       box     = bar ? CreateSearchBox(bar, failure) : nullptr;
   if (!box) {
     mod_search.failed    = true;
     static bool reported = false;
@@ -1001,10 +996,48 @@ void CreateModSearchBox(GameSettingsViewController* settings)
       spdlog::warn("[ModSettings] no filter box: {}", failure);
     return;
   }
-  box->SetPointSize(kModSearchFontSize);
   mod_search.box     = il2cpp::GcHandle::Weak(box);
-  mod_search.panel   = il2cpp::GcHandle::Weak(rect);
-  mod_search.visible = false;
+  mod_search.height  = 0.0f;
+  mod_search.visible = true;
+  // Until it has a place.
+  ShowModSearchBox(false);
+}
+
+// Puts the box in the title bar, level with the title and ending where the list does, clear of the title's text.
+// Measured where they are drawn, each frame: the layout settles after the screen opens. False until the title has been
+// drawn.
+bool PlaceModSearchBox(GameSettingsViewController* settings, unity::TMP_InputField* box)
+{
+  auto* title      = ModSearchTitle(settings);
+  auto* panel      = settings->optionPanel();
+  auto* title_rect = title ? SearchRectOf(title) : nullptr;
+  auto* panel_rect = unity::Alive(panel) ? SearchRectOf(panel) : nullptr;
+  auto* box_rect   = SearchRectOf(box);
+  auto* parent     = box_rect ? box_rect->parent() : nullptr;
+  auto* bar        = parent ? parent->As<unity::RectTransform>() : nullptr;
+  if (!title_rect || !panel_rect || !bar)
+    return false;
+  const auto text = title->textBounds();
+  if (text.extents.x <= 0.0f)
+    return false;
+  const auto list = panel_rect->rect();
+  const auto area = bar->rect();
+  const auto title_end =
+      bar->InverseTransformPoint(title_rect->TransformPoint({text.center.x + text.extents.x, text.center.y, 0.0f}));
+  const auto list_corner =
+      bar->InverseTransformPoint(panel_rect->TransformPoint({list.x + list.width, list.y + list.height, 0.0f}));
+  // The title is in the middle of the bar, and the list starts below the bar.
+  const float bar_height = 2.0f * (title_end.y - list_corner.y);
+  const float height     = std::clamp(0.8f * bar_height, kModSearchMinHeight, kModSearchMaxHeight);
+  const float right      = list_corner.x - kModSearchGap;
+  const float room       = right - (title_end.x + 2.0f * kModSearchGap);
+  const float width      = std::clamp(room, 2.0f * height, kModSearchWidth);
+  // Anchored at the bar's centre.
+  box_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
+                  {right - (area.x + area.width / 2.0f), title_end.y - (area.y + area.height / 2.0f)});
+  if (height != std::exchange(mod_search.height, height))
+    box->SetPointSize(kModSearchFontShare * height);
+  return true;
 }
 
 // Shows the settings that match `query` in place of the Mod Settings page, or the page itself for a blank one. Each
@@ -1050,10 +1083,11 @@ void ModSearchFrame()
     return ShowModSearchBox(false);
   if (!ModSearchBox() && !mod_search.failed)
     CreateModSearchBox(settings);
-  ShowModSearchBox(true);
   auto* box = ModSearchBox();
   if (!box)
     return;
+  if (PlaceModSearchBox(settings, box))
+    ShowModSearchBox(true);
   const auto now = std::chrono::steady_clock::now();
   // Only a change in the words filters again; trailing spaces while typing do not.
   if (auto text = std::string(StripAsciiWhitespace(box->text())); text != mod_search.typed) {
