@@ -124,7 +124,7 @@ void PlayNotificationSound(NotificationSound sound)
 {
   const auto buffer = NotificationSoundBytes(sound);
   if (!buffer.empty() && !PlayNotificationBuffer(buffer.data(), buffer.size()))
-    spdlog::warn("[Toasts] could not play the {} cue", NotificationSoundName(sound));
+    spdlog::warn("[NotificationAudio] could not play the {} cue", NotificationSoundName(sound));
 }
 
 #if _WIN32

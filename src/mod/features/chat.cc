@@ -2,14 +2,18 @@
 // out those tabs in full-screen chat, keep the chat preview off them, and drop their messages from the preview;
 // [ui] show_player_title, which can hide the title row under each sender's name; and [ui] default_chat_width and
 // auto_open_chat, which size side chat and open alliance side chat once per login.
+// [audio] alert_private_message plays an optional sound for new incoming private messages.
 
 #include "config.h"
 #include "features/chat_startup.h"
 #include "features/features.h"
+#include "features/notification_audio.h"
+#include "features/private_message_audio.h"
 #include "shortcuts.h"
 
 #include "game/app.h"
 #include "game/chat.h"
+#include "game/server.h"
 #include "game/ui.h"
 
 #include <il2cpp/hook.h>
@@ -25,6 +29,61 @@
 
 namespace
 {
+// --- Private message audio ---
+
+private_message_audio::Inbox private_message_inbox;
+private_message_audio::Gate  private_message_gate;
+
+void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, ChatMessage* message)
+{
+  const auto epoch = private_message_inbox.Epoch();
+  auto       owner = il2cpp::GcHandle::Strong(message);
+  original(_this, message);
+  if (!owner)
+    return;
+  // Native receive processing fills in the sender profile used by IsMuted.
+  auto*      received   = owner.Get<ChatMessage>();
+  const auto is_private = received->TryIsPrivate();
+  if (!is_private || !is_private.value)
+    return;
+  const auto muted        = received->TryIsMuted();
+  const auto sender       = received->TrySenderId();
+  auto       sender_owner = il2cpp::GcHandle::Strong(sender ? reinterpret_cast<Il2CppObject*>(sender.value) : nullptr);
+  const auto id           = received->TryMessageId();
+  auto       id_owner     = il2cpp::GcHandle::Strong(id ? reinterpret_cast<Il2CppObject*>(id.value) : nullptr);
+  if (!muted || !sender_owner || !id_owner)
+    return;
+  private_message_inbox.Push(epoch, {il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(id_owner.Get())),
+                                     il2cpp::ToUtf8(reinterpret_cast<Il2CppString*>(sender_owner.Get())), muted.value});
+}
+
+void PrivateMessageAudioFrame()
+{
+  auto messages = private_message_inbox.Take();
+  if (messages.empty())
+    return;
+  auto* manager = UserProfileManager::Existing();
+  auto  profile = il2cpp::GcHandle::Strong(manager ? manager->GetLocalUserProfile() : nullptr);
+  if (!profile)
+    return;
+  const auto local_user = il2cpp::ToUtf8(profile.Get<UserProfile>()->UserId());
+  const auto sound      = Config::Get().audio.alert_private_message;
+  for (const auto& message : messages)
+    if (private_message_gate.Observe(message, local_user, sound != NotificationSound::kNone))
+      PlayNotificationSound(sound);
+}
+
+void ResetPrivateMessageAudio()
+{ private_message_inbox.Reset(); }
+
+bool InstallPrivateMessageAudio()
+{
+  il2cpp::HookSet hooks("PrivateMessageAudio");
+  IL2CPP_STAGE(hooks, ChatService::Class::Method<void(ChatMessage*)>("HandleMessageReceived"),
+               ChatService_HandleMessageReceived_Hook);
+  return hooks.Commit();
+}
+
 // --- Side chat on login ---
 //
 // Both options act once per login: the width while side chat is open, and the open once the station and chat have
@@ -353,3 +412,5 @@ bool ChatChannelShortcuts()
 
 const Feature kChat{"Chat", &Config::Patches::chatpatches, InstallChat, ChatFrame, ResetChat};
 const Feature kChatTitles{"ChatTitles", &Config::Patches::chattitledisplayhooks, InstallChatTitles};
+const Feature kPrivateMessageAudio{"PrivateMessageAudio", &Config::Patches::chatpatches, InstallPrivateMessageAudio,
+                                   PrivateMessageAudioFrame, ResetPrivateMessageAudio};

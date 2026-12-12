@@ -830,6 +830,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   // The alerts play from the toast hooks.
   if (has_audio_alert && !patches.toastbannerhooks)
     spdlog::warn("audio alerts need patches.toastbannerhooks = true; they stay silent");
+  r.Choose("audio", "alert_private_message", audio.alert_private_message, kNotificationSounds);
 
   // [ui]
   auto& u = ui;

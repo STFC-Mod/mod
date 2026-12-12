@@ -3,6 +3,7 @@
 #include "features/chat_startup.h"
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
+#include "features/private_message_audio.h"
 #include "features/ship_shortcut_hint.h"
 #include "features/toast_text.h"
 #include "reload.h"
@@ -373,6 +374,41 @@ void NotificationAudio()
   }
 }
 
+void PrivateMessageAudio()
+{
+  toml::table effective;
+  const auto  defaults = Config::Parse(toml::table{}, effective, false);
+  Check(defaults->audio.alert_private_message == NotificationSound::kNone, "private message sound is opt-in");
+  const auto configured = Config::Parse(toml::parse("[audio]\nalert_private_message = 'PiNg'"), effective, false);
+  Check(configured->audio.alert_private_message == NotificationSound::kPing
+            && Value(effective, "audio", "alert_private_message") == "ping",
+        "private message sound uses the same cue choices as existing alerts");
+
+  private_message_audio::Gate gate;
+  Check(gate.Observe({"incoming", "friend"}, "local", true), "a new incoming private message can play");
+  Check(!gate.Observe({"incoming", "friend"}, "local", true), "a repeated message stays silent");
+  Check(!gate.Observe({"self", "local"}, "local", true), "our own message stays silent");
+  Check(!gate.Observe({"muted", "friend", true}, "local", true), "a muted sender stays silent");
+  Check(!gate.Observe({"muted", "friend"}, "local", true), "unmuting does not replay an old message");
+  Check(!gate.Observe({"disabled", "friend"}, "local", false), "disabled audio stays silent");
+  Check(!gate.Observe({"disabled", "friend"}, "local", true), "enabling audio does not replay an old message");
+  Check(!gate.Observe({"", "friend"}, "local", true) && !gate.Observe({"unknown-sender", ""}, "local", true)
+            && !gate.Observe({"unknown-local", "friend"}, "", true),
+        "unobserved message or account identities stay silent");
+
+  private_message_audio::Inbox inbox;
+  const auto                   before_reload = inbox.Epoch();
+  inbox.Push(before_reload, {"queued", "friend"});
+  inbox.Reset();
+  inbox.Push(before_reload, {"in-flight", "friend"});
+  Check(inbox.Take().empty(), "reload drops pending messages and old callbacks");
+  inbox.Push(inbox.Epoch(), {"incoming", "friend"});
+  const auto resumed = inbox.Take();
+  Check(resumed.size() == 1 && !gate.Observe(resumed.front(), "local", true), "a duplicate stays silent after reload");
+  Check(inbox.Take().empty(), "the frame consumes each handoff once");
+  Check(gate.Observe({"incoming", "friend"}, "other-account", true), "a different account uses a fresh ID cache");
+}
+
 void DailyFactionSettings()
 {
   const std::vector<std::string> all{"federation", "klingon", "romulan"};
@@ -677,6 +713,7 @@ int main()
   MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();
+  PrivateMessageAudio();
   DailyFactionSettings();
   UpstreamSettings();
   RenamedSettings();

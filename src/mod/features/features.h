@@ -85,6 +85,7 @@ extern const Feature kInstantCargo;
 // chat.cc
 extern const Feature kChat;
 extern const Feature kChatTitles;
+extern const Feature kPrivateMessageAudio;
 // Opens chat, or focuses side chat's input. Never swallows the key.
 void OpenChatShortcut();
 // In chat, the channel shortcuts. True when the key was used.
