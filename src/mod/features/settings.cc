@@ -271,10 +271,11 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
-  ModDialog dialog{.title          = row->DisplayLabel(),
-                   .text           = mod_settings::RowDetails(*row),
-                   .action_label   = "USE DEFAULT",
-                   .action_enabled = !mod_settings::IsDefault(*row)};
+  const bool is_default = mod_settings::IsDefault(*row);
+  ModDialog  dialog{.title          = row->DisplayLabel(),
+                    .text           = mod_settings::RowDetails(*row),
+                    .action_label   = is_default ? "ALREADY DEFAULT" : "USE DEFAULT",
+                    .action_enabled = !is_default};
   dialog.action = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {
     if (!mod_settings::ResetRow(*row))
