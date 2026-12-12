@@ -2,10 +2,11 @@
 // in settings/catalog.cc and a box that filters them all, and leaves out the game's Modify Shortcuts entry unless
 // [control] show_modify_shortcuts, or the game's own shortcuts being in use, calls for it. Every row that opens a
 // drawer of choices, the game's own included, also shows its current choice, and the General page shows the mod's
-// version below the game's.
+// version below the game's, with a button that opens the popup about the mod.
 #include "config.h"
 #include "features/features.h"
 #include "features/search_box.h"
+#include "features/settings_about.h"
 #include "features/settings_dialog.h"
 #include "features/settings_shortcut_editor.h"
 #include "features/settings_text_entry.h"
@@ -14,9 +15,6 @@
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
 #include "text.h"
-
-// Generated into the Zig build cache from assets/.
-#include "embedded_logo_image.h"
 
 #include "game/settings.h"
 
@@ -342,12 +340,12 @@ struct ModSliderKnob {
   il2cpp::GcHandle                                       logo;
   std::vector<std::pair<il2cpp::GcHandle, unity::Color>> hidden;
 };
-unity::ImageAsset&                       mod_slider_logo = *new unity::ImageAsset;
 std::map<il2cpp::Object*, ModSliderKnob> mod_slider_knobs;
 
 unity::GameObject* NewModSliderLogo(unity::RectTransform* handle)
 {
-  if (!mod_slider_logo.Load(g_embeddedLogoImage, g_embeddedLogoImage_SIZE) || !mod_slider_logo.Sprite())
+  auto* sprite = ModLogoSprite();
+  if (!sprite)
     return nullptr;
   auto* logo      = unity::GameObject::Create("ModSettingsSliderLogo");
   auto* transform = logo ? logo->GetComponent<unity::Transform>() : nullptr;
@@ -360,7 +358,7 @@ unity::GameObject* NewModSliderLogo(unity::RectTransform* handle)
   if (!rect)
     return nullptr;
   rect->Place({0.0f, 0.0f}, {1.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
-  image->SetSprite(mod_slider_logo.Sprite());
+  image->SetSprite(sprite);
   image->SetPreserveAspect(true);
   // A press on the logo goes up to the slider.
   image->SetRaycastTarget(true);
@@ -1074,7 +1072,9 @@ private:
 
 // --- Mod Version ---
 
-// A row below Game Version on the game's General page, with the same Copy button.
+// A row below Game Version on the game's General page, with the same Copy button and, right of it, the mod logo, which
+// opens the popup about the mod.
+constexpr std::string_view                  kModVersionLabel = "Mod Version";
 mod_settings::NativeCallback<Il2CppString*> mod_version_get;
 mod_settings::NativeCallback<void>          mod_version_copy;
 
@@ -1103,13 +1103,152 @@ void AddModVersion(SettingsSectionDirector* director, SettingsContext* context, 
       if (!press || !get)
         return;
       context->Call<"AddButtonAndText", SettingsContext::AddButtonAndText>(
-          page, il2cpp::NewString("Mod Version"), il2cpp::NewString(copy->Identifier()), press.Get<SettingsDelegate>(),
-          get.Get<SettingsDelegate>(), il2cpp::NewString(""));
+          page, il2cpp::NewString(kModVersionLabel), il2cpp::NewString(copy->Identifier()),
+          press.Get<SettingsDelegate>(), get.Get<SettingsDelegate>(), il2cpp::NewString(""));
       if (page->ChildCount() == before + 1)
         page->MoveLastChildAfter(game);
       return;
     }
   }
+}
+
+// The Copy button gives up room at its right end for the logo button. The game pools the row's widget, so one that
+// later shows another row gets its button's width back.
+struct ModVersionLogo {
+  il2cpp::GcHandle widget, copy, button;
+  // Where the game has the Copy button's right and top edges.
+  unity::Vector2 offset_max{};
+  bool           shown = false;
+};
+std::map<il2cpp::Object*, ModVersionLogo> mod_version_logos;
+mod_settings::NativeCallback<void>        mod_version_about;
+
+void ModVersionAbout(Il2CppObject* receiver, const MethodInfo*)
+{
+  const auto found = mod_version_logos.find(static_cast<il2cpp::Object*>(receiver));
+  if (found != mod_version_logos.end() && found->second.shown)
+    OpenModAbout(found->second.copy.Get<unity::Component>());
+}
+
+bool ModVersionLogoAlive(const ModVersionLogo& logo)
+{ return unity::Alive(logo.widget.Get()) && unity::Alive(logo.copy.Get()) && unity::Alive(logo.button.Get()); }
+
+unity::GameObject* NewModVersionLogo(il2cpp::Object* widget, unity::Transform* parent)
+{
+  auto*      sprite = ModLogoSprite();
+  const auto action =
+      il2cpp::GcHandle::Strong(unity::UnityAction::New(widget, il2cpp::Method(mod_version_about.method())));
+  il2cpp::GcHandle part, face;
+  auto*            rect = sprite && action ? unity::CreateUiObject("CommunityMod_About", parent, part) : nullptr;
+  if (!rect)
+    return nullptr;
+  auto* object = part.Get<unity::GameObject>();
+  auto* image  = object->AddComponent<unity::Image>();
+  auto* button = image ? object->AddComponent<unity::Button>() : nullptr;
+  auto* inner  = button ? unity::CreateUiObject("Logo", rect, face) : nullptr;
+  auto* logo   = inner ? face.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
+  if (!logo || !button->AddListener(action.Get<unity::UnityAction>())) {
+    unity::Destroy(object);
+    return nullptr;
+  }
+  image->SetColor({0.18f, 0.34f, 0.43f, 1.0f});
+  button->SetTargetGraphic(image);
+  inner->Place({0.12f, 0.12f}, {0.88f, 0.88f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
+  logo->SetSprite(sprite);
+  logo->SetPreserveAspect(true);
+  // A press goes to the button behind it.
+  logo->SetRaycastTarget(false);
+  if (auto* layout = object->AddComponent<unity::LayoutElement>())
+    layout->SetIgnoreLayout(true);
+  face.Get<unity::GameObject>()->SetActive(true);
+  return object;
+}
+
+// Gives the logo button the Copy button's frame, so it reads as a button too. The game can change that frame once the
+// row has been drawn.
+void StyleModVersionLogo(unity::GameObject* copy, unity::Image* frame)
+{
+  for (auto* image : il2cpp::Items(copy->GetComponentsInChildren<unity::Image>(false))) {
+    auto* sprite = image && image->isActiveAndEnabled() ? image->sprite() : nullptr;
+    if (!sprite || image->color().a < 0.5f)
+      continue;
+    if (frame->sprite() != sprite) {
+      frame->SetSprite(sprite);
+      frame->SetType(unity::Image::Type::Sliced);
+    }
+    frame->SetColor(image->color());
+    return;
+  }
+}
+
+// A square at the right end of the room the game gave the Copy button, which ends short of it.
+void PlaceModVersionLogo(const ModVersionLogo& logo)
+{
+  // Share of the button's height left between the two.
+  constexpr float kGap   = 0.15f;
+  auto*           copy   = logo.copy.Get<unity::Component>()->gameObject()->GetComponent<unity::RectTransform>();
+  auto*           button = logo.button.Get<unity::GameObject>()->GetComponent<unity::RectTransform>();
+  const float     side   = copy ? copy->rect().height : 0.0f;
+  // Not laid out yet.
+  if (!button || side <= 0.0f)
+    return;
+  const float right = logo.offset_max.x - side * (1.0f + kGap);
+  if (const auto edge = copy->offsetMax(); std::abs(edge.x - right) > 0.5f)
+    copy->SetOffsetMax({right, edge.y});
+  const auto corner = copy->anchorMax();
+  button->Place(corner, corner, {1.0f, 1.0f}, {side, side}, {logo.offset_max.x, copy->offsetMax().y});
+  if (auto* frame = button->gameObject()->GetComponent<unity::Image>())
+    StyleModVersionLogo(copy->gameObject(), frame);
+  button->gameObject()->SetActive(true);
+}
+
+void ShowModVersionLogo(ButtonAndTextOptionWidget* widget, bool show)
+{
+  std::erase_if(mod_version_logos, [](const auto& entry) { return !ModVersionLogoAlive(entry.second); });
+  auto  found = mod_version_logos.find(widget);
+  auto* copy  = widget->button();
+  auto* rect =
+      unity::Alive(copy) ? copy->As<unity::Component>()->gameObject()->GetComponent<unity::RectTransform>() : nullptr;
+  if (!rect || (!show && found == mod_version_logos.end()))
+    return;
+  if (found == mod_version_logos.end()) {
+    auto* button = NewModVersionLogo(widget, rect->parent());
+    if (!button)
+      return;
+    found = mod_version_logos
+                .emplace(widget, ModVersionLogo{il2cpp::GcHandle::Weak(widget), il2cpp::GcHandle::Weak(copy),
+                                                il2cpp::GcHandle::Weak(button)})
+                .first;
+  }
+  auto& logo = found->second;
+  if (show == logo.shown)
+    return;
+  logo.shown = show;
+  if (show) {
+    logo.offset_max = rect->offsetMax();
+    PlaceModVersionLogo(logo);
+  } else {
+    logo.button.Get<unity::GameObject>()->SetActive(false);
+    rect->SetOffsetMax({logo.offset_max.x, rect->offsetMax().y});
+  }
+}
+
+// The row gets its size some frames after it is bound.
+void ModVersionLogosFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(100));
+  if (mod_version_logos.empty() || !throttle.Due())
+    return;
+  for (const auto& [widget, logo] : mod_version_logos)
+    if (logo.shown && ModVersionLogoAlive(logo) && logo.widget.Get<ButtonAndTextOptionWidget>()->isActiveAndEnabled())
+      PlaceModVersionLogo(logo);
+}
+
+void ButtonAndTextOptionWidget_SetWidgetData_Hook(auto original, ButtonAndTextOptionWidget* _this)
+{
+  original(_this);
+  auto* context = _this->Context();
+  ShowModVersionLogo(_this, context && context->HasLabel(kModVersionLabel));
 }
 
 // --- Filter box ---
@@ -1367,11 +1506,13 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
 void ModSettingsFrame()
 {
   ModDialogFrame();
+  ModAboutFrame();
   TextEntryFrame();
   ShortcutEditorFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
   ModSliderLayoutsFrame();
+  ModVersionLogosFrame();
   ModRowHelpsFrame();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
@@ -1399,6 +1540,8 @@ bool InstallModSettings()
       || !slider_value_click.Initialize(InstanceMethodLike<SliderOptionWidget>(IL2CPP_TYPE_VOID, {}).Info(),
                                         SliderValueClick)
       || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
+      || !mod_version_about.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(),
+                                       ModVersionAbout)
       || !mod_version_get.Initialize(text.Info(), ModVersionGet)
       || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
@@ -1421,6 +1564,8 @@ bool InstallModSettings()
                DropdownDrawerOptionWidget_OnDidBindContext_Hook);
   IL2CPP_STAGE(hooks, DropdownDrawerOptionWidget::Class::Method<void()>("OnDropdownDrawerOptionSelected"),
                DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook);
+  IL2CPP_STAGE(hooks, ButtonAndTextOptionWidget::Class::Method<void()>("SetWidgetData"),
+               ButtonAndTextOptionWidget_SetWidgetData_Hook);
   IL2CPP_STAGE(hooks, TextOptionWidget::Class::Method<void()>("SetWidgetData"), TextOptionWidget_SetWidgetData_Hook);
   IL2CPP_STAGE(hooks, GenericButtonWidget::Class::Method<void()>("SetWidgetData"),
                GenericButtonWidget_SetWidgetData_Hook);

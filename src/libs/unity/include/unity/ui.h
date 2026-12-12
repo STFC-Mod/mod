@@ -180,10 +180,11 @@ struct TMP_Text : Behaviour {
 
   // TMPro.TextAlignmentOptions, the ones in use.
   enum class Alignment : int32_t {
-    Top    = 0x102,
-    Left   = 0x201,
-    Center = 0x202,
-    Right  = 0x204,
+    TopLeft = 0x101,
+    Top     = 0x102,
+    Left    = 0x201,
+    Center  = 0x202,
+    Right   = 0x204,
   };
   // TMPro.FontStyles, the flags in use.
   enum class Style : int32_t {
@@ -315,12 +316,12 @@ class ImageAsset
 {
 public:
   // Decodes `data` unless the texture is still loaded. False when it cannot be decoded.
-  bool Load(const uint8_t* data, size_t size)
+  bool Load(const uint8_t* data, size_t size, bool mipmaps = false)
   {
     if (Texture())
       return true;
     sprite_.Reset();
-    texture_ = il2cpp::GcHandle::Strong(Texture2D::Decode(data, size));
+    texture_ = il2cpp::GcHandle::Strong(Texture2D::Decode(data, size, mipmaps));
     return Texture() != nullptr;
   }
 
