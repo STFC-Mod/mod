@@ -6,6 +6,7 @@
 #include "features/features.h"
 #include "features/notification_audio.h"
 #include "features/toast_text.h"
+#include "mod.h"
 
 #include "game/server.h"
 #include "game/ui.h"
@@ -290,6 +291,8 @@ std::vector<int> mac_banner_types;
 
 void ToastNotificationFrame()
 {
+  if (ModReloading())
+    return;
   const auto& current = Config::Get().ui.notify_banner_types;
   if (current != mac_banner_types) {
     mac_banner_types = current;
@@ -349,6 +352,8 @@ void Notify(Toast* toast)
 #if _WIN32
   ShowWindowsNotification(title->second, NotificationBody(toast));
 #else
+  if (ModReloading())
+    return;
   ToastNotificationFrame();
   EmitMacDesktopNotification(title->second, NotificationBody(toast));
 #endif

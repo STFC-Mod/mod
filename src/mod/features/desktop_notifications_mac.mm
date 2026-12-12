@@ -9,10 +9,13 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 
 namespace
 {
 std::atomic<uint64_t> mac_notification_generation{0};
+std::mutex            mac_notification_submission;
+std::atomic_flag      mac_notification_authorization;
 
 UNUserNotificationCenter* MacDesktopNotificationCenter()
 {
@@ -28,28 +31,35 @@ UNUserNotificationCenter* MacDesktopNotificationCenter()
 
 void InitializeMacDesktopNotifications()
 {
-  static const bool requested = [] {
-    dispatch_async(dispatch_get_main_queue(), ^{
-      @autoreleasepool {
-        UNUserNotificationCenter* center = MacDesktopNotificationCenter();
-        if (!center) {
-          spdlog::warn("[Toasts] macOS notification center unavailable for the game application");
-          return;
-        }
-        [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert
-                               completionHandler:^(BOOL, NSError* error) {
-          if (error)
-            spdlog::warn("[Toasts] macOS notification authorization failed (code {})", error.code);
-        }];
+  if (mac_notification_authorization.test_and_set(std::memory_order_relaxed))
+    return;
+  const auto generation = mac_notification_generation.load(std::memory_order_relaxed);
+  dispatch_async(dispatch_get_main_queue(), ^{
+    @autoreleasepool {
+      std::lock_guard lock(mac_notification_submission);
+      if (mac_notification_generation.load(std::memory_order_relaxed) != generation) {
+        mac_notification_authorization.clear(std::memory_order_relaxed);
+        return;
       }
-    });
-    return true;
-  }();
-  (void)requested;
+      UNUserNotificationCenter* center = MacDesktopNotificationCenter();
+      if (!center) {
+        spdlog::warn("[Toasts] macOS notification center unavailable for the game application");
+        return;
+      }
+      [center requestAuthorizationWithOptions:UNAuthorizationOptionAlert
+                             completionHandler:^(BOOL, NSError* error) {
+        if (error)
+          spdlog::warn("[Toasts] macOS notification authorization failed (code {})", error.code);
+      }];
+    }
+  });
 }
 
 void InvalidatePendingMacDesktopNotifications()
-{ mac_notification_generation.fetch_add(1, std::memory_order_relaxed); }
+{
+  std::lock_guard lock(mac_notification_submission);
+  mac_notification_generation.fetch_add(1, std::memory_order_relaxed);
+}
 
 void EmitMacDesktopNotification(std::string_view title, std::string_view body)
 {
@@ -78,11 +88,16 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
               content.body = body_copy;
               UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
                                                                                       content:content trigger:nil];
-              [center addNotificationRequest:request withCompletionHandler:^(NSError* error) {
-                static std::atomic_flag delivery_error_reported;
-                if (error && !delivery_error_reported.test_and_set(std::memory_order_relaxed))
-                  spdlog::warn("[Toasts] macOS notification delivery failed (code {})", error.code);
-              }];
+              {
+                std::lock_guard lock(mac_notification_submission);
+                if (mac_notification_generation.load(std::memory_order_relaxed) == generation) {
+                  [center addNotificationRequest:request withCompletionHandler:^(NSError* error) {
+                    static std::atomic_flag delivery_error_reported;
+                    if (error && !delivery_error_reported.test_and_set(std::memory_order_relaxed))
+                      spdlog::warn("[Toasts] macOS notification delivery failed (code {})", error.code);
+                  }];
+                }
+              }
 #if !__has_feature(objc_arc)
               [content release];
 #endif
