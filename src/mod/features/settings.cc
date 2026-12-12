@@ -134,8 +134,8 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
 
 bool InstallModSettings()
 {
-  const auto get   = SettingsSectionDirector::Class::Method<bool()>("IsBorgCubeCuttingBeamConfirmationOn");
-  const auto set   = SettingsSectionDirector::Class::Method<void(bool)>("ToggleBorgCubeCuttingBeamConfirmation");
+  const auto get   = SettingsSectionDirector::Class::Method<bool()>("IsHardCurrencySpendConfirmationOn");
+  const auto set   = SettingsSectionDirector::Class::Method<void(bool)>("ToggleHardCurrencySpendConfirmation");
   const auto query = SettingsSectionDirector::QueryMethod();
   if (!save_settings.getter.Initialize(get.Info(), ToggleValue<save_settings>)
       || !mirror_timer.getter.Initialize(get.Info(), ToggleValue<mirror_timer>)
