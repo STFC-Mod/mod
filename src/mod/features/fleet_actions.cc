@@ -85,8 +85,10 @@ void DeferFleetPress(const FleetPress& press, FleetPlayerData* fleet, PreScanTar
   const auto         target_id = press.primary && target ? target->TargetID() : 0;
   auto*              poi       = press.queue ? ViewerPoi(viewer) : nullptr;
   const auto         poi_id    = poi ? poi->ID() : 0;
+  if (press.queue && (poi_id == 0 || poi_id == -1))
+    return;
   DeferredFleetPress request{
-      FleetPress{.primary = target_id != 0 && target_id != -1, .queue = poi_id != 0 && poi_id != -1, .retry = true},
+      FleetPress{.primary = target_id != 0 && target_id != -1, .queue = press.queue, .retry = true},
       frame,
       fleet_id,
       target_id,
@@ -96,8 +98,7 @@ void DeferFleetPress(const FleetPress& press, FleetPlayerData* fleet, PreScanTar
       il2cpp::GcHandle::Strong(target),
       il2cpp::GcHandle::Strong(poi)};
   request.press.primary = request.press.primary && request.target;
-  request.press.queue   = request.press.queue && request.poi;
-  if (request.fleet && request.viewer && request.press.Any())
+  if (request.fleet && request.viewer && (!press.queue || request.poi) && request.press.Any())
     pending_replay = std::move(request);
 }
 
@@ -315,8 +316,9 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
     }
   }
 
-  if (auto* add_to_queue = pre_scan->addToQueueButtonWidget();
-      pressed.queue && queue->IsQueueUnlocked() && add_to_queue && buttons) {
+  auto*      add_to_queue    = pre_scan->addToQueueButtonWidget();
+  const bool queue_candidate = pressed.queue && queue->IsQueueUnlocked() && add_to_queue && buttons;
+  if (queue_candidate) {
     const auto type = TargetHullType(buttons->Context());
     if (type == HullType::Any && !pressed.retry && !pressed.primary && !pressed.secondary) {
       DeferFleetPress(pressed, fleet, pre_scan, nullptr);
@@ -342,6 +344,9 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
   if (pressed.primary && buttons && buttons->enabled()) {
     auto*      context = buttons->Context();
     const auto type    = TargetHullType(context);
+    // Let an unresolved queue press expire if Add was unavailable on the replay.
+    if (pressed.retry && pressed.queue && type == HullType::Any)
+      return true;
     // An armada target whose armada card is already open is joined from that card instead.
     const bool joins_from_card =
         type == HullType::ArmadaTarget && ArmadaViewerShown(unity::Newest<ArmadaObjectViewerWidget>());
@@ -357,7 +362,9 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
       return true;
     }
     if (!pressed.retry && type == HullType::Any) {
-      DeferFleetPress(pressed, fleet, pre_scan, context);
+      auto deferred  = pressed;
+      deferred.queue = queue_candidate;
+      DeferFleetPress(deferred, fleet, pre_scan, context);
       return true;
     }
   }
@@ -469,8 +476,10 @@ void ActOnSelectedFleet(FleetPress pressed, const DeferredFleetPress* replay = n
       pressed.primary = target && replay->target.Get() == target && target->TargetID() == replay->target_id;
     }
     if (pressed.queue) {
-      auto* poi     = ViewerPoi(pre_scan);
-      pressed.queue = poi && replay->poi.Get() == poi && poi->ID() == replay->poi_id;
+      auto* poi = ViewerPoi(pre_scan);
+      // Losing the queue target must not turn a shared press into Engage.
+      if (!poi || replay->poi.Get() != poi || poi->ID() != replay->poi_id)
+        return;
     }
     if (pressed.Any())
       ActOnPreScan(pre_scan, pressed, fleet, queue);
