@@ -197,6 +197,8 @@ struct TMP_Text : Behaviour {
   { Set<"fontStyle">(value); }
   void SetAlignment(Alignment value)
   { Set<"alignment">(value); }
+  Color color()
+  { return Get<"color", Color>(); }
   void SetColor(Color value)
   { Set<"color">(value); }
   bool raycastTarget()

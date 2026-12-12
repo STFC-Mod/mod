@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <future>
 #include <map>
@@ -359,13 +360,12 @@ unity::GameObject* NewModSliderLogo(unity::RectTransform* handle)
   if (!transform)
     return nullptr;
   transform->SetParent(handle, false);
-  // Adding a Graphic turns the plain Transform into a RectTransform. The logo overhangs the knob slightly, to the size
-  // of the game's knob ring, and stays clear of the value above it.
+  // Adding a Graphic turns the plain Transform into a RectTransform. PlaceModSlider sizes the logo to its row.
   auto* image = logo->AddComponent<unity::Image>();
   auto* rect  = image ? logo->GetComponent<unity::RectTransform>() : nullptr;
   if (!rect)
     return nullptr;
-  rect->Place({-0.1f, -0.1f}, {1.1f, 1.1f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
+  rect->Place({0.0f, 0.0f}, {1.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
   image->SetSprite(mod_slider_logo.Sprite());
   image->SetPreserveAspect(true);
   // A press on the logo goes up to the slider.
@@ -412,45 +412,229 @@ void ShowModSliderLogo(SliderOptionWidget* widget, bool show)
     }
 }
 
-// The value above a mod slider's knob is underlined and opens the text box when clicked, to type an exact value. The
-// game pools slider widgets, so one that later shows one of the game's sliders gets its plain value back.
-struct ModSliderValue {
-  il2cpp::GcHandle       button, text;
-  unity::TMP_Text::Style style{};
-  bool                   raycast = false;
+// A mod slider shows its value just left of its track, with both centred in the row, rather than above the knob. The
+// value is a label of the mod's own, underlined, which opens the text box when clicked to type an exact value; the
+// game's is made transparent. The game pools slider widgets, so one that later shows one of the game's sliders gets its
+// own value and layout back.
+struct ModSliderLayout {
+  il2cpp::GcHandle widget, value;
+  // The game's value as it was, and the slider with its place.
+  il2cpp::GcHandle game_value, slider;
+  unity::Color     game_color{};
+  bool             game_raycast = false;
+  unity::Vector2   offset_min{}, offset_max{};
+  // The mod's row shown; null while the widget shows one of the game's.
+  const Row* row = nullptr;
+  // Frames for which the layout is still followed closely: a row gets its size and text some frames after it is bound.
+  int settling = 0;
 };
-std::map<il2cpp::Object*, ModSliderValue> mod_slider_values;
-mod_settings::NativeCallback<void>        slider_value_click;
+std::map<il2cpp::Object*, ModSliderLayout> mod_slider_layouts;
+mod_settings::NativeCallback<void>         slider_value_click;
 
-void ShowModSliderValueButton(SliderOptionWidget* widget, bool show)
+// In shares of the value's font size: the space around the value, and the width of one character at most.
+constexpr float kModSliderGap       = 0.6f;
+constexpr float kModSliderCharWidth = 0.62f;
+// How far the logo reaches past each side of the game's knob, as a share of the knob, where the row has room.
+constexpr float kModSliderLogoOverhang = 0.25f;
+constexpr int   kModSliderSettleFrames = 10;
+
+std::string ModSliderText(const Row& row)
+{ return mod_settings::FormatNumber(std::get<mod_settings::Number>(row.control), mod_settings::NumberValue(row)); }
+
+// The room to keep for the value, in characters. It must not follow the value itself, or the track would change size
+// while the player drags.
+size_t ModSliderTextLength(const Row& row)
 {
-  std::erase_if(mod_slider_values, [](const auto& entry) {
-    return !unity::Alive(entry.second.button.Get()) || !unity::Alive(entry.second.text.Get());
-  });
-  auto found = mod_slider_values.find(widget);
-  if (found == mod_slider_values.end()) {
-    auto*      label  = show ? widget->valueLabel() : nullptr;
-    auto*      target = label ? label->Target() : nullptr;
-    auto*      text   = target ? target->As<unity::TMP_Text>() : nullptr;
-    auto*      object = text ? text->gameObject() : nullptr;
-    const auto action =
-        il2cpp::GcHandle::Strong(unity::UnityAction::New(widget, il2cpp::Method(slider_value_click.method())));
-    auto* button = object && action ? object->AddComponent<unity::Button>() : nullptr;
-    if (!button)
+  const auto& number = std::get<mod_settings::Number>(row.control);
+  size_t      length = 0;
+  for (const float value : {number.slider_min, number.slider_min + number.step, number.slider_max - number.step})
+    length = std::max(length, mod_settings::FormatNumber(number, mod_settings::Snap(number, value)).size());
+  return length;
+}
+
+unity::TMP_Text* NewModSliderValue(SliderOptionWidget* widget, unity::TMP_Text* source)
+{
+  auto*      row = widget->As<unity::Component>()->transform();
+  const auto action =
+      il2cpp::GcHandle::Strong(unity::UnityAction::New(widget, il2cpp::Method(slider_value_click.method())));
+  il2cpp::GcHandle part;
+  auto*            rect   = row && action ? unity::CreateUiObject("CommunityMod_SliderValue", row, part) : nullptr;
+  auto*            object = rect ? part.Get<unity::GameObject>() : nullptr;
+  auto*            text   = object ? object->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  auto*            button = text ? object->AddComponent<unity::Button>() : nullptr;
+  if (!button) {
+    if (object)
+      unity::Destroy(object);
+    return nullptr;
+  }
+  text->SetFont(source->font());
+  text->SetFontSize(source->fontSize());
+  text->SetColor(source->color());
+  text->SetFontStyle(unity::TMP_Text::Style::Underline);
+  text->SetAlignment(unity::TMP_Text::Alignment::Right);
+  text->SetEnableWordWrapping(false);
+  text->SetOverflowMode(unity::TMP_Text::Overflow::Ellipsis);
+  text->SetRichText(false);
+  text->SetRaycastTarget(true);
+  if (auto* layout = object->AddComponent<unity::LayoutElement>())
+    layout->SetIgnoreLayout(true);
+  button->AddListener(action.Get<unity::UnityAction>());
+  return text;
+}
+
+// Puts the slider and its value in their places, measured where the row's parts are drawn: the parts need not share a
+// parent, and the game can lay them out again.
+void PlaceModSlider(ModSliderLayout& layout)
+{
+  auto*       widget = layout.widget.Get<SliderOptionWidget>();
+  auto*       row    = widget->As<unity::Component>()->gameObject()->GetComponent<unity::RectTransform>();
+  auto*       slider = layout.slider.Get<unity::RectTransform>();
+  auto*       value  = layout.value.Get<unity::TMP_Text>();
+  auto*       place  = value->gameObject()->GetComponent<unity::RectTransform>();
+  auto*       handle = widget->slider() ? widget->slider()->handleRect() : nullptr;
+  auto*       track  = handle && handle->parent() ? handle->parent()->As<unity::RectTransform>() : nullptr;
+  auto*       parent = slider->parent();
+  auto*       label  = widget->label();
+  auto*       target = label ? label->Target() : nullptr;
+  auto*       name   = target ? target->As<unity::TMP_Text>() : nullptr;
+  auto*       named  = name ? name->gameObject()->GetComponent<unity::RectTransform>() : nullptr;
+  const auto  area   = row ? row->rect() : unity::Rect{};
+  const auto  knob   = handle ? handle->rect() : unity::Rect{};
+  const float font   = value->fontSize();
+  if (!place || !track || !parent || area.height <= 0.0f || area.width <= 0.0f || knob.height <= 0.0f)
+    return;
+  const auto middle = unity::Vector3{area.x + area.width / 2.0f, area.y + area.height / 2.0f, 0.0f};
+  // A point of one of the parts, in the row's space.
+  const auto in_row = [row](unity::RectTransform* part, float x, float y) {
+    return row->InverseTransformPoint(part->TransformPoint({x, y, 0.0f}));
+  };
+  const float knob_x = knob.x + knob.width / 2.0f, knob_y = knob.y + knob.height / 2.0f;
+
+  // Centre the track, which runs through the middle of the knob, in the row.
+  const auto  from = parent->InverseTransformPoint(handle->TransformPoint({knob_x, knob_y, 0.0f}));
+  const auto  to   = parent->InverseTransformPoint(row->TransformPoint(middle));
+  const float rise = to.y - from.y;
+  if (std::abs(rise) > 0.5f) {
+    const auto low = slider->offsetMin(), high = slider->offsetMax();
+    slider->SetOffsetMin({low.x, low.y + rise});
+    slider->SetOffsetMax({high.x, high.y + rise});
+  }
+
+  // As large as the row has room for.
+  const auto  centre      = in_row(handle, knob_x, knob_y);
+  const float knob_height = 2.0f * std::abs(in_row(handle, knob_x, knob.y + knob.height).y - centre.y);
+  const float overhang =
+      knob_height > 0.0f ? std::clamp((area.height / knob_height - 1.0f) / 2.0f, 0.0f, kModSliderLogoOverhang) : 0.0f;
+  if (const auto found = mod_slider_knobs.find(widget); found != mod_slider_knobs.end())
+    if (auto* logo = found->second.logo.Get<unity::GameObject>(); unity::Alive(logo))
+      if (auto* rect = logo->GetComponent<unity::RectTransform>(); rect && rect->anchorMax().x != 1.0f + overhang)
+        rect->Place({-overhang, -overhang}, {1.0f + overhang, 1.0f + overhang}, {0.5f, 0.5f}, {0.0f, 0.0f},
+                    {0.0f, 0.0f});
+
+  // The value ends clear of the track and of the logo at the track's start.
+  const float gap   = kModSliderGap * font;
+  const float half  = std::abs(in_row(handle, knob_x + (0.5f + overhang) * knob.width, knob_y).x - centre.x);
+  const auto  bar   = slider->rect();
+  const auto  ends  = track->rect();
+  float       right = std::min(in_row(slider, bar.x, bar.y).x, in_row(track, ends.x, ends.y).x - half) - gap;
+  float       room  = right - area.x;
+  if (named) {
+    const auto text = name->textBounds();
+    if (text.extents.x <= 0.0f)
       return;
-    button->AddListener(action.Get<unity::UnityAction>());
-    found = mod_slider_values
-                .emplace(widget, ModSliderValue{il2cpp::GcHandle::Weak(button), il2cpp::GcHandle::Weak(text),
-                                                text->fontStyle(), text->raycastTarget()})
+    // The "?" follows the name.
+    const float end    = text.center.x + text.extents.x + 1.6f * name->fontSize();
+    const float start  = in_row(named, end, text.center.y).x + gap;
+    const float wanted = static_cast<float>(ModSliderTextLength(*layout.row)) * kModSliderCharWidth * font;
+    // A long name takes its room from the track, of which at least half stays.
+    const float full = bar.width + (slider->offsetMin().x - layout.offset_min.x);
+    if (const float shift = std::min(wanted - (right - start), bar.width - full / 2.0f); shift > 0.5f) {
+      const auto low = slider->offsetMin();
+      slider->SetOffsetMin({low.x + shift, low.y});
+      right += shift;
+    }
+    room = right - start;
+  }
+  // No wider than its text, as the whole of it takes clicks.
+  const float width = std::clamp(value->preferredWidth() + 0.2f * font, font, std::max(font, room));
+  place->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, std::min(area.height, 1.6f * font)},
+               {right - middle.x, 0.0f});
+}
+
+void RefreshModSliderValue(SliderOptionWidget* widget, const Row& row)
+{
+  const auto found = mod_slider_layouts.find(widget);
+  if (found == mod_slider_layouts.end() || found->second.row != &row)
+    return;
+  if (auto* value = found->second.value.Get<unity::TMP_Text>(); unity::Alive(value)) {
+    value->SetText(ModSliderText(row));
+    found->second.settling = std::max(found->second.settling, 2);
+  }
+}
+
+bool ModSliderLayoutAlive(const ModSliderLayout& layout)
+{
+  return unity::Alive(layout.widget.Get()) && unity::Alive(layout.value.Get()) && unity::Alive(layout.slider.Get())
+         && unity::Alive(layout.game_value.Get());
+}
+
+void ShowModSliderLayout(SliderOptionWidget* widget, const Row* row)
+{
+  std::erase_if(mod_slider_layouts, [](const auto& entry) { return !ModSliderLayoutAlive(entry.second); });
+  auto found = mod_slider_layouts.find(widget);
+  if (found == mod_slider_layouts.end()) {
+    auto* label  = row ? widget->valueLabel() : nullptr;
+    auto* target = label ? label->Target() : nullptr;
+    auto* text   = target ? target->As<unity::TMP_Text>() : nullptr;
+    auto* slider = widget->slider() ? widget->slider()->gameObject()->GetComponent<unity::RectTransform>() : nullptr;
+    auto* value  = text && slider ? NewModSliderValue(widget, text) : nullptr;
+    if (!value)
+      return;
+    found = mod_slider_layouts
+                .emplace(widget, ModSliderLayout{il2cpp::GcHandle::Weak(widget), il2cpp::GcHandle::Weak(value),
+                                                 il2cpp::GcHandle::Weak(text), il2cpp::GcHandle::Weak(slider)})
                 .first;
   }
-  auto& value = found->second;
-  auto* text  = value.text.Get<unity::TMP_Text>();
-  value.button.Get<unity::Button>()->SetEnabled(show);
-  text->SetRaycastTarget(show || value.raycast);
-  text->SetFontStyle(show ? static_cast<unity::TMP_Text::Style>(std::to_underlying(value.style)
-                                                                | std::to_underlying(unity::TMP_Text::Style::Underline))
-                          : value.style);
+  auto& layout = found->second;
+  auto* slider = layout.slider.Get<unity::RectTransform>();
+  auto* text   = layout.game_value.Get<unity::TMP_Text>();
+  // Each row starts from the game's layout.
+  if (layout.row) {
+    slider->SetOffsetMin(layout.offset_min);
+    slider->SetOffsetMax(layout.offset_max);
+    text->SetColor(layout.game_color);
+    text->SetRaycastTarget(layout.game_raycast);
+  }
+  layout.row = row;
+  layout.value.Get<unity::TMP_Text>()->gameObject()->SetActive(row != nullptr);
+  if (!row)
+    return;
+  layout.offset_min   = slider->offsetMin();
+  layout.offset_max   = slider->offsetMax();
+  layout.game_color   = text->color();
+  layout.game_raycast = text->raycastTarget();
+  text->SetColor({layout.game_color.r, layout.game_color.g, layout.game_color.b, 0.0f});
+  // The slider now lies where this text is, and must get the clicks.
+  text->SetRaycastTarget(false);
+  RefreshModSliderValue(widget, *row);
+  layout.settling = kModSliderSettleFrames;
+  PlaceModSlider(layout);
+}
+
+void ModSliderLayoutsFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  if (mod_slider_layouts.empty())
+    return;
+  const bool due = throttle.Due();
+  for (auto& [widget, layout] : mod_slider_layouts) {
+    if (!layout.row || (!due && layout.settling == 0) || !ModSliderLayoutAlive(layout)
+        || !layout.widget.Get<SliderOptionWidget>()->isActiveAndEnabled())
+      continue;
+    if (layout.settling > 0)
+      --layout.settling;
+    PlaceModSlider(layout);
+  }
 }
 
 void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _this)
@@ -458,7 +642,7 @@ void SliderOptionWidget_SetWidgetData_Hook(auto original, SliderOptionWidget* _t
   ModRow_SetWidgetData_Hook(original, _this);
   const auto* row = ModRowOf(_this->Context()).row;
   ShowModSliderLogo(_this, row != nullptr);
-  ShowModSliderValueButton(_this, row != nullptr);
+  ShowModSliderLayout(_this, row);
   ShowModRowHelp(_this, row, RedrawModRow<SliderOptionWidget>);
 }
 void TextOptionWidget_SetWidgetData_Hook(auto original, TextOptionWidget* _this)
@@ -519,16 +703,10 @@ void SliderOptionWidget_OnSliderValueChanged_Hook(auto original, SliderOptionWid
 void SliderOptionWidget_UpdateValueLabel_Hook(auto original, SliderOptionWidget* _this, float value)
 {
   original(_this, value);
-  const auto ref = ModRowOf(_this->Context());
-  if (!ref.row) {
-    RelabelModRow(_this->valueLabel(), _this->valueLabel(), std::nullopt);
-    return;
-  }
   // The setting itself, which a moving slider has already changed: a typed value can be off the slider's steps or
   // beyond its ends.
-  RelabelModRow(_this->valueLabel(), _this->valueLabel(),
-                mod_settings::FormatNumber(std::get<mod_settings::Number>(ref.row->control),
-                                           mod_settings::NumberValue(*ref.row)));
+  if (const auto* row = ModRowOf(_this->Context()).row)
+    RefreshModSliderValue(_this, *row);
 }
 
 void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
@@ -1149,6 +1327,7 @@ void ModSettingsFrame()
   ModPanelsFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
+  ModSliderLayoutsFrame();
   ModRowHelpsFrame();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
