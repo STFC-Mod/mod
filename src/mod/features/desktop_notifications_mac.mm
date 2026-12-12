@@ -8,9 +8,12 @@
 #include <spdlog/spdlog.h>
 
 #include <atomic>
+#include <cstdint>
 
 namespace
 {
+std::atomic<uint64_t> mac_notification_generation{0};
+
 UNUserNotificationCenter* MacDesktopNotificationCenter()
 {
   if ([NSBundle mainBundle].bundleIdentifier.length == 0)
@@ -45,9 +48,13 @@ void InitializeMacDesktopNotifications()
   (void)requested;
 }
 
+void InvalidatePendingMacDesktopNotifications()
+{ mac_notification_generation.fetch_add(1, std::memory_order_relaxed); }
+
 void EmitMacDesktopNotification(std::string_view title, std::string_view body)
 {
   InitializeMacDesktopNotifications();
+  const auto generation = mac_notification_generation.load(std::memory_order_relaxed);
   @autoreleasepool {
     NSString* title_copy = [[NSString alloc] initWithBytes:title.data() length:title.size()
                                                 encoding:NSUTF8StringEncoding];
@@ -57,10 +64,12 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
       dispatch_async(dispatch_get_main_queue(), ^{
         @autoreleasepool {
           UNUserNotificationCenter* center = MacDesktopNotificationCenter();
-          if (!center)
+          if (!center || mac_notification_generation.load(std::memory_order_relaxed) != generation)
             return;
           [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings* settings) {
             @autoreleasepool {
+              if (mac_notification_generation.load(std::memory_order_relaxed) != generation)
+                return;
               if (settings.authorizationStatus != UNAuthorizationStatusAuthorized
                   && settings.authorizationStatus != UNAuthorizationStatusProvisional)
                 return;

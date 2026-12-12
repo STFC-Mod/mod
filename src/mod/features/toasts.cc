@@ -285,6 +285,27 @@ std::string NotificationBody(Toast* toast)
 
 // --- Desktop notifications ---
 
+#if __APPLE__
+std::vector<int> mac_banner_types;
+
+void ToastNotificationFrame()
+{
+  const auto& current = Config::Get().ui.notify_banner_types;
+  if (current != mac_banner_types) {
+    mac_banner_types = current;
+    InvalidatePendingMacDesktopNotifications();
+  }
+  if (!current.empty())
+    InitializeMacDesktopNotifications();
+}
+
+void ResetMacBannerNotifications()
+{
+  mac_banner_types.clear();
+  InvalidatePendingMacDesktopNotifications();
+}
+#endif
+
 #if _WIN32
 void ShowWindowsNotification(const char* title, const std::string& body)
 {
@@ -328,6 +349,7 @@ void Notify(Toast* toast)
 #if _WIN32
   ShowWindowsNotification(title->second, NotificationBody(toast));
 #else
+  ToastNotificationFrame();
   EmitMacDesktopNotification(title->second, NotificationBody(toast));
 #endif
 #else
@@ -387,17 +409,11 @@ bool InstallToasts()
   IL2CPP_STAGE(hooks, ToastObserver::Class::Method("EnqueueOrCombineToast"), ToastObserver_EnqueueOrCombineToast_Hook);
   return hooks.Commit();
 }
-#if __APPLE__
-void ToastNotificationFrame()
-{
-  if (!Config::Get().ui.notify_banner_types.empty())
-    InitializeMacDesktopNotifications();
-}
-#endif
 } // namespace
 
 #if __APPLE__
-const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts, ToastNotificationFrame};
+const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts, ToastNotificationFrame,
+                      ResetMacBannerNotifications};
 #else
 const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts};
 #endif
