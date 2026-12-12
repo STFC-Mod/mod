@@ -740,8 +740,9 @@ void ModSettingsCatalog()
             "unusable names are refused");
     } else if (const auto* item = std::get_if<ListItem>(&row.control)) {
       for (const bool on : {true, false, true}) {
-        const auto before = read_back(toml::value<std::string>("Victory, Defeat"));
-        const auto after  = read_back(toml::value<std::string>(item->with(*before, item->name, on)));
+        const bool factions = row.key == "daily_bulk_claim_factions";
+        const auto before   = read_back(toml::value<std::string>(factions ? "klingon" : "Victory, Defeat"));
+        const auto after    = read_back(toml::value<std::string>(item->with(*before, item->name, on)));
         Check(item->has(*after, item->name) == on, "a list row changes its own name");
         for (const auto& other : Rows())
           if (const auto* name = std::get_if<ListItem>(&other.control);

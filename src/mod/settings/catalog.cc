@@ -161,6 +161,31 @@ namespace
     return text;
   }
 
+  bool HasFaction(const Config& config, std::string_view name)
+  { return std::ranges::contains(config.ui.daily_bulk_claim_factions, name); }
+
+  // "none" when every faction is off, because a blank setting means all of them.
+  std::string WithFaction(const Config& config, std::string_view name, bool on)
+  {
+    std::string text;
+    for (const std::string_view faction : {"federation", "klingon", "romulan"})
+      if (faction == name ? on : HasFaction(config, faction))
+        text += (text.empty() ? "" : ",") + std::string(faction);
+    return text.empty() ? "none" : text;
+  }
+
+  Row Faction(std::string_view page, std::string_view name, std::string_view label)
+  {
+    return {page,
+            "ui",
+            "daily_bulk_claim_factions",
+            label,
+            "Include this faction's dailies in the Daily Goals Claim All. With all three off, only dailies that belong "
+            "to no faction are claimed.",
+            Timing::kReopen,
+            ListItem{name, HasFaction, WithFaction, CopyUi<&Config::Ui::daily_bulk_claim_factions>}};
+  }
+
   // "ArmadaBattleWon" as "Armada battle won".
   std::string BannerLabel(std::string_view name)
   {
@@ -394,6 +419,9 @@ namespace
                "Open the bulk gift claim drawer automatically."),
         TOGGLE(kClaims, ui, daily_bulk_claim_toggle_default_on, "Daily bulk claims on by default", kLive,
                "Turn the Daily Goals Claim All toggle on the first time the screen opens each session."),
+        Faction(kClaims, "federation", "Claim Federation dailies"),
+        Faction(kClaims, "klingon", "Claim Klingon dailies"),
+        Faction(kClaims, "romulan", "Claim Romulan dailies"),
         TOGGLE(kClaims, ui, always_skip_reveal_sequence, "Skip reward reveal sequences", kLive,
                "Skip the reveal animation and open the boxes."),
         TOGGLE(kClaims, ui, auto_confirm_ft_upgrade, "Confirm Forbidden Tech upgrades", kLive,
