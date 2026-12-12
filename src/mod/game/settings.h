@@ -209,6 +209,12 @@ struct DropdownDrawerOptionWidget : OptionWidget<DropdownDrawerOptionContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "DropdownDrawerOptionWidget">;
 };
 
+struct ButtonAndTextOptionWidget : OptionWidget<ButtonAndTextOptionContext> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "ButtonAndTextOptionWidget">;
+  GenericButtonWidget* button()
+  { return Field<"_button", GenericButtonWidget*>(); }
+};
+
 struct TextOptionWidget : OptionWidget<TextOptionContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "TextOptionWidget">;
 };

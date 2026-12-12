@@ -70,6 +70,9 @@ struct Application {
   // The game's window has the keyboard.
   static bool isFocused()
   { return Class::Get<"isFocused", bool>(); }
+  // Opens `url` in the system's browser.
+  static void OpenURL(std::string_view url)
+  { Class::Call<"OpenURL">(il2cpp::NewString(url)); }
 };
 
 // UnityEngine.Object's static members. il2cpp::ObjectClass() is System.Object, a different class.
@@ -427,8 +430,8 @@ struct Texture2D : il2cpp::Object {
   int32_t height()
   { return Get<"height", int32_t>(); }
 
-  // A texture decoded from PNG or JPG bytes, or null.
-  static Texture2D* Decode(const uint8_t* data, size_t size)
+  // A texture decoded from PNG or JPG bytes, or null. `mipmaps` keep it smooth when drawn far below its own size.
+  static Texture2D* Decode(const uint8_t* data, size_t size, bool mipmaps = false)
   {
     using ImageConversion = il2cpp::Class<"UnityEngine.ImageConversionModule", "UnityEngine", "ImageConversion">;
     auto* bytes = data && size ? il2cpp::Array<uint8_t>::New(il2cpp::PrimitiveClass<uint8_t>(), size) : nullptr;
@@ -436,7 +439,7 @@ struct Texture2D : il2cpp::Object {
       return nullptr;
     std::memcpy(bytes->data(), data, size);
     // Texture2D(width, height, TextureFormat.RGBA32, mipChain); LoadImage resizes it.
-    auto* texture = il2cpp::New<Texture2D>(int32_t{2}, int32_t{2}, int32_t{4}, false);
+    auto* texture = il2cpp::New<Texture2D>(int32_t{2}, int32_t{2}, int32_t{4}, mipmaps);
     return texture && ImageConversion::Call<"LoadImage", bool>(texture, bytes, false) ? texture : nullptr;
   }
 };
