@@ -420,9 +420,15 @@ void ViewSelectedFleet(FleetPlayerData* fleet)
 int show_cargo_frames = 0;
 
 // The cargo panel of a pre-scan card that is showing, or null.
-VisibilityController* ShownTargetCargo(PreScanTargetWidget* pre_scan)
+VisibilityController* ShownTargetCargo(PreScanTargetWidget* pre_scan, int64_t expected_fleet = 0)
 {
   auto* rewards = pre_scan->rewardsButtonWidget();
+  if (expected_fleet > 0) {
+    auto* context = rewards ? rewards->Context() : nullptr;
+    auto* target  = context ? context->TargetFleetDeployedData() : nullptr;
+    if (!target || target->Id() != expected_fleet)
+      return nullptr;
+  }
   auto* cargo   = rewards ? rewards->rewardsController() : nullptr;
   return cargo && ControllerShown(pre_scan->visibilityController()) ? cargo : nullptr;
 }
@@ -647,7 +653,8 @@ void OccupiedInspectionFrame()
                              && selected.mine->occupiedState() == OccupiedState::OtherPlayerOccupied
                              && fleet->FleetType() == DeployedFleetType::Player;
     if (occupied_auto_open.Observe(eligible ? *address : occupied_node::Address{}, eligible ? selected.poi : 0,
-                                   eligible ? fleet->Id() : 0, ui.show_cargo_default && ui.show_player_cargo,
+                                   eligible ? fleet->Id() : 0,
+                                   ui.mining_preview_auto_open && ui.show_cargo_default && ui.show_player_cargo,
                                    occupied_node::Cycle::Clock::now())) {
       static int32_t trace_remaining = 12;
       if (trace_remaining > 0) {
@@ -676,26 +683,22 @@ void OccupiedInspectionFrame()
     occupied_cycle.phase = InspectionPhase::kMining;
     return;
   }
-  if (occupied_cycle.phase == InspectionPhase::kAwaitLoot && selected.ship && selected.poi == occupied_cycle.occupant
+  if (occupied_cycle.AwaitingOccupant() && selected.ship && selected.poi == occupied_cycle.occupant
       && selected.fleet == occupied_cycle.occupant) {
-    auto* rewards = selected.ship->rewardsButtonWidget();
-    auto* context = rewards ? rewards->Context() : nullptr;
-    auto* target  = context ? context->TargetFleetDeployedData() : nullptr;
-    if (!target || target->Id() != occupied_cycle.occupant)
-      return;
-    if (auto* cargo = ShownTargetCargo(selected.ship)) {
-      if (!cargo->IsShown())
+    if (auto* cargo = ShownTargetCargo(selected.ship, occupied_cycle.occupant)) {
+      const bool want_cargo = occupied_cycle.phase == InspectionPhase::kAwaitLoot;
+      if (cargo->IsShown() == want_cargo)
+        occupied_cycle.phase = want_cargo ? InspectionPhase::kLoot : InspectionPhase::kStrength;
+      else if (want_cargo)
         cargo->Show(true);
-      if (cargo->IsShown())
-        occupied_cycle.phase = InspectionPhase::kLoot;
+      else
+        cargo->Hide();
     }
   }
 }
 
 bool InspectOccupiedNode()
 {
-  if (occupied_cycle.Pending())
-    return true;
   auto* navigation = InspectionNavigation();
   if (!navigation)
     return false;
@@ -704,6 +707,13 @@ bool InspectOccupiedNode()
   if (!address)
     return false;
   const auto selected = SelectedInspectionTarget();
+  const auto now      = occupied_node::Cycle::Clock::now();
+  if (occupied_cycle.Pending()) {
+    if (occupied_cycle.Matches(*address, selected.poi, now)
+        && (!selected.ship || selected.fleet == 0 || selected.fleet == occupied_cycle.occupant))
+      return true;
+    ClearOccupiedInspection();
+  }
   if (selected.mine) {
     if (selected.mine->occupiedState() != OccupiedState::OtherPlayerOccupied)
       return false;
@@ -711,7 +721,7 @@ bool InspectOccupiedNode()
     auto*      poi    = ViewerPoi(selected.mine);
     const auto origin = InspectionAddress(poi ? poi->Address() : nullptr);
     if (!fleet || fleet->FleetType() != DeployedFleetType::Player || origin != address
-        || !occupied_cycle.Begin(*address, selected.poi, fleet->Id(), occupied_node::Cycle::Clock::now()))
+        || !occupied_cycle.Begin(*address, selected.poi, fleet->Id(), now, Config::Get().ui.mining_preview_cargo_first))
       return true;
     show_cargo_frames = 0;
     RememberOccupiedSlot(selected.mine->nodeSlot());
@@ -728,34 +738,36 @@ bool InspectOccupiedNode()
   }
   if (!occupied_cycle.Active())
     return false;
-  if (!selected.ship || selected.poi != occupied_cycle.occupant || selected.fleet != occupied_cycle.occupant) {
+  if (!selected.ship || !occupied_cycle.Matches(*address, selected.poi, now)
+      || selected.fleet != occupied_cycle.occupant) {
     ClearOccupiedInspection();
     return false;
   }
-  auto* cargo = ShownTargetCargo(selected.ship);
+  auto* cargo = ShownTargetCargo(selected.ship, occupied_cycle.occupant);
   if (!cargo) {
     ClearOccupiedInspection();
     return true;
   }
   show_cargo_frames = 0;
   // Use the visible state so clicking the rewards button and the shortcut stay in sync.
-  if (cargo->IsShown()) {
+  const auto next = occupied_cycle.NextFromOccupant(cargo->IsShown());
+  if (next == InspectionPhase::kStrength) {
+    occupied_cycle.Wait(InspectionPhase::kAwaitStrength, now);
     cargo->Hide();
-    occupied_cycle.phase = InspectionPhase::kStrength;
-  } else if (occupied_cycle.phase == InspectionPhase::kStrength) {
-    // Back to the node's own mining card, so its resource data can be read; the next press reopens cargo.
+  } else if (next == InspectionPhase::kAwaitMining) {
+    // Restore the original node after both occupant views.
     if (!navigation->CanSelectPoi(occupied_cycle.node)) {
-      occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+      ClearOccupiedInspection();
       return true;
     }
-    occupied_cycle.Wait(InspectionPhase::kAwaitMining, occupied_node::Cycle::Clock::now());
+    occupied_cycle.Wait(next, now);
     navigation->HideInteraction();
     if (!navigation->SelectPoi(occupied_cycle.node)) {
       spdlog::debug("[OccupiedNodeInspection] mining node selection failed");
       ClearOccupiedInspection();
     }
   } else {
-    occupied_cycle.Wait(InspectionPhase::kAwaitLoot, occupied_node::Cycle::Clock::now());
+    occupied_cycle.Wait(next, now);
   }
   return true;
 }
@@ -978,7 +990,8 @@ bool FleetActionShortcuts()
   if (pressed.Any() && Hub::IsInSystemOrGalaxyOrStarbase() && !Hub::IsInChat())
     ActOnSelectedFleet(pressed);
 
-  if (Shortcut::IsDown(Action::kActionView) && !InspectOccupiedNode())
+  const bool mining_cycled = Shortcut::IsDown(Action::kCycleMiningPreview) && InspectOccupiedNode();
+  if (!mining_cycled && Shortcut::IsDown(Action::kActionView))
     ToggleTargetCargo();
   if (show_cargo_frames > 0)
     ShowPendingTargetCargo();

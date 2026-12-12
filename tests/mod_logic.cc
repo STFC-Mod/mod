@@ -239,6 +239,32 @@ void Loading()
   Check(Value(parsed, "shortcuts", "show_bookmarks") == "<missing>", "skipped shortcuts are not recorded");
 }
 
+void MiningPreviewSettings()
+{
+  auto parsed = Load("[shortcuts]\naction_view = 'CTRL-F8|MOUSE4'\n");
+  Check(Shortcut::Describe(Action::kCycleMiningPreview) == "CTRL-F8 | MOUSE4", "mining inherits the custom View keys");
+  Check(Value(parsed, "shortcuts_source", "cycle_mining_preview") == "inherited:action_view",
+        "the effective mining shortcut records inheritance");
+  Load("[shortcuts]\naction_view = 'NONE'\n");
+  Check(Shortcut::Describe(Action::kCycleMiningPreview).empty(), "mining inherits an unbound View shortcut");
+  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = ''\n");
+  Check(Shortcut::Describe(Action::kCycleMiningPreview).empty() && Shortcut::Describe(Action::kActionView) == "V",
+        "an explicit empty mining shortcut leaves View bound");
+  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = 'F8'\n");
+  Check(Shortcut::Describe(Action::kCycleMiningPreview) == "F8" && Shortcut::Describe(Action::kActionView) == "V",
+        "mining can use a dedicated shortcut");
+
+  toml::table defaults;
+  const auto  default_config = Config::Parse({}, defaults, false);
+  Check(default_config->ui.mining_preview_auto_open && default_config->ui.mining_preview_cargo_first,
+        "occupied mining previews retain the upstream automatic cargo-first default");
+  toml::table effective;
+  const auto  config = Config::Parse(
+      toml::parse("[ui]\nmining_preview_auto_open = false\nmining_preview_cargo_first = false\n"), effective, false);
+  Check(!config->ui.mining_preview_auto_open && !config->ui.mining_preview_cargo_first,
+        "shortcut-only and ship-first can be selected");
+}
+
 // The English example documents every setting. Each key it sets must be one the mod reads, and none may be
 // rejected: otherwise the example and the reader have drifted apart.
 void ExampleSettings()
@@ -648,6 +674,7 @@ int main()
   KeyRanges();
   DefaultBindings();
   Loading();
+  MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();
   DailyFactionSettings();

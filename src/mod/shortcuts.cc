@@ -342,6 +342,14 @@ Bindings Parse(const toml::table& config, toml::table& parsed, bool extended, bo
       continue;
     BindSetting(shortcuts, effective, sources, setting, result[std::to_underlying(setting.action)]);
   }
+  // Keep the player's existing View binding until the mining cycle is explicitly bound or disabled.
+  if (!shortcuts || !shortcuts->contains("cycle_mining_preview")) {
+    result[std::to_underlying(Action::kCycleMiningPreview)] = result[std::to_underlying(Action::kActionView)];
+    if (shortcuts && shortcuts->contains("action_view")) {
+      effective.insert_or_assign("cycle_mining_preview", effective["action_view"].value_or(std::string("NONE")));
+      sources.insert_or_assign("cycle_mining_preview", "inherited:action_view");
+    }
+  }
   return result;
 }
 
