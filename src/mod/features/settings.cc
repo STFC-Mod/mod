@@ -7,7 +7,6 @@
 #include "features/features.h"
 #include "features/search_box.h"
 #include "features/settings_dialog.h"
-#include "features/settings_panel.h"
 #include "features/settings_shortcut_editor.h"
 #include "features/settings_text_entry.h"
 #include "image_picker.h"
@@ -144,15 +143,6 @@ std::string ModRowText(const ModRowRef& ref)
 {
   auto label = ref.row->DisplayLabel();
   return ref.match && ref.row->page != mod_settings::kRootTitle ? std::format("{}: {}", ref.row->page, label) : label;
-}
-
-// The font of a row's label, for the text box.
-template <typename WidgetT> il2cpp::Object* ModRowFont(WidgetT* widget)
-{
-  auto* label  = widget->label();
-  auto* target = label ? label->Target() : nullptr;
-  auto* text   = target ? target->template As<unity::TMP_Text>() : nullptr;
-  return text ? text->font() : nullptr;
 }
 
 // --- Help and defaults ---
@@ -732,7 +722,7 @@ void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
       shown->Call<"SetWidgetData">();
     return true;
   };
-  OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
+  OpenTextEntry(widget->As<unity::Component>(), std::move(entry));
 }
 
 // The drawer's buttons show their choice's text as it is; the game's locale has no entry for it. The game pools
@@ -780,12 +770,12 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
   entry.refuse = text.refuse;
   entry.save   = [&row](const std::string& typed) { return mod_settings::SetText(row, typed); };
   if (text.image) {
-    entry.fill_label = "Choose file";
+    entry.fill_label = "CHOOSE FILE";
     entry.fill       = [picked = std::make_shared<std::future<std::string>>()](bool press) {
       return PickModImage(*picked, press);
     };
   }
-  OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
+  OpenTextEntry(widget->As<unity::Component>(), std::move(entry));
 }
 
 // A choice row opens its drawer; the drawer's getter and setter then answer for that row. A text row opens the text box
@@ -796,7 +786,7 @@ void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto origina
   if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr)
     return OpenModText(_this, *std::exchange(drawer_mod_row, nullptr), *text);
   if (drawer_mod_row && std::holds_alternative<mod_settings::Keys>(drawer_mod_row->control)) {
-    OpenShortcutEditor(_this->As<unity::Component>(), ModRowFont(_this), *std::exchange(drawer_mod_row, nullptr));
+    OpenShortcutEditor(_this->As<unity::Component>(), *std::exchange(drawer_mod_row, nullptr));
     return;
   }
   original(_this);
@@ -1376,7 +1366,6 @@ void ModSettingsFrame()
   TextEntryFrame();
   ShortcutEditorFrame();
   ModDialogFrame();
-  ModPanelsFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
   ModSliderLayoutsFrame();
@@ -1385,7 +1374,7 @@ void ModSettingsFrame()
     SaveModNumber();
 }
 
-// The game's own shortcuts ask this before they do anything, so they leave the keys to a panel of the mod's too.
+// The game's own shortcuts ask this before they do anything, so they leave the keys to a popup of the mod's too.
 bool ShortcutsManager_get_CanUseShortcuts_Hook(auto original)
 { return original() && !unity::Key::IsInputHeld(); }
 
@@ -1409,7 +1398,7 @@ bool InstallModSettings()
       || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
       || !mod_version_get.Initialize(text.Info(), ModVersionGet)
       || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)
-      || !PrepareModPanels()) {
+      || !PrepareModDialogs()) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;
   }

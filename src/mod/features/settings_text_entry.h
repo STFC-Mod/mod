@@ -1,6 +1,6 @@
 #pragma once
 
-// The Mod Settings pages' text box: a panel over the Settings screen where the player types a value.
+// The Mod Settings pages' text box: a popup where the player types a value.
 
 #include <il2cpp/il2cpp.h>
 #include <unity/ui.h>
@@ -19,12 +19,12 @@ struct TextEntry {
   // then with false every frame, and the box takes any text it returns.
   std::string                                           fill_label;
   std::function<std::optional<std::string>(bool press)> fill;
-  // Saves the text. False when it could not be saved, which leaves the panel open.
+  // Saves the text. False when it could not be saved, which leaves the popup open.
   std::function<bool(const std::string&)> save;
 };
 
-// Opens the panel over the Settings screen that `row`, a component of one of its rows, is on, in `font`. False when
-// one is open already or it cannot be built.
-bool OpenTextEntry(unity::Component* row, il2cpp::Object* font, TextEntry entry);
-// Follows the typed text and the Enter and Escape keys, and closes the panel with the Settings screen.
+// Opens the popup over the Settings screen that `row`, a component of one of its rows, is on. False when another is
+// open.
+bool OpenTextEntry(unity::Component* row, TextEntry entry);
+// Follows the typed text and the Enter and Escape keys.
 void TextEntryFrame();

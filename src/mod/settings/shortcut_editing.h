@@ -2,7 +2,7 @@
 
 // What the in-game shortcut pages need beyond the shortcuts themselves: each action's page, name and help, the chords
 // being edited, recording a chord from the keyboard, and which other actions use it. Game-free, so tests cover it;
-// features/settings_shortcut_editor.cc is the panel.
+// features/settings_shortcut_editor.cc is the popup.
 
 #include "shortcuts.h"
 
@@ -34,7 +34,7 @@ std::string ShortcutConflictText(Action action, const std::vector<KeyChord>& cho
 class ShortcutDraft
 {
 public:
-  // As many as the panel has room for. A longer list from the settings file can still be shortened.
+  // As many as the popup has room for. A longer list from the settings file can still be shortened.
   static constexpr size_t kMaxChords = 6;
 
   ShortcutDraft() = default;
@@ -62,7 +62,7 @@ private:
 };
 
 // Records one chord. It waits for the keys that started it to be released, then takes the first key pressed with the
-// modifiers held at that moment. Escape stops it and the left mouse button keeps working the panel, so neither can be
+// modifiers held at that moment. Escape stops it and the left mouse button keeps working the popup, so neither can be
 // recorded.
 class ChordCapture
 {

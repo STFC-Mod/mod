@@ -13,6 +13,20 @@
 
 namespace unity
 {
+struct GridLayoutGroup : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "GridLayoutGroup">;
+
+  Vector2 cellSize()
+  { return Get<"cellSize", Vector2>(); }
+  void SetCellSize(Vector2 value)
+  { Set<"cellSize">(value); }
+  // Its columns, when the grid has a fixed number of them.
+  int32_t constraintCount()
+  { return Get<"constraintCount", int32_t>(); }
+  void SetConstraintCount(int32_t value)
+  { Set<"constraintCount">(value); }
+};
+
 struct LayoutElement : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "LayoutElement">;
 
@@ -186,6 +200,9 @@ struct TMP_Text : Behaviour {
   // The width the text needs on one line, in its own units.
   float preferredWidth()
   { return Get<"preferredWidth", float>(); }
+  // The size the text needs when wrapped at `width`, with room for `height`.
+  Vector2 GetPreferredValues(float width, float height)
+  { return Call<"GetPreferredValues", Vector2(float, float)>(width, height); }
   // The box around the drawn characters, in local space; empty until the text is first drawn.
   Bounds textBounds()
   { return Get<"textBounds", Bounds>(); }

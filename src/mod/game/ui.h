@@ -243,9 +243,13 @@ struct GenericButtonWidget : Widget<GenericButtonContext> {
   bool Interactable()
   { return Get<"Interactable", bool>(); }
 
-  // Over what its context says, until the widget shows another.
+  // Over what its context says, until the widget shows another. A button without a context takes them as well.
   void OverrideInteractable(bool value)
   { Call<"OverrideInteractable">(value); }
+  void OverrideTextContext(LocaleTextContext* value)
+  { Call<"OverrideTextContext">(value); }
+  void OverrideAppearance(GenericButtonContext::Appearance value)
+  { Call<"OverrideAppearance">(value); }
 
   // The Unity button behind the widget, or null.
   unity::Button* UnityButton()
@@ -475,6 +479,14 @@ struct MessageBoxViewController : unity::Behaviour {
   // The part of the box that the text scrolls in.
   unity::RectTransform* viewport()
   { return Field<"_viewport", unity::RectTransform*>(); }
+  // Lays out the buttons, which the box makes anew for every message.
+  unity::GridLayoutGroup* buttonContainer()
+  { return Field<"_buttonContainer", unity::GridLayoutGroup*>(); }
+  // ButtonPrimary and ButtonSecondary_PopUp.
+  unity::GameObject* primaryButtonPrefab()
+  { return Field<"_greenButtonPrefab", unity::GameObject*>(); }
+  unity::GameObject* secondaryButtonPrefab()
+  { return Field<"_blueButtonPrefab", unity::GameObject*>(); }
   GenericButtonWidget* exitButton()
   { return Field<"_exitButton", GenericButtonWidget*>(); }
   GenericButtonWidget* leftButton()

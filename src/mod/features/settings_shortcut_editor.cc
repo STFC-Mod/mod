@@ -2,14 +2,14 @@
 // keys; only Save makes them live and writes them to the settings file.
 #include "features/settings_shortcut_editor.h"
 
-#include "features/settings_panel.h"
+#include "features/settings_dialog.h"
 #include "settings/shortcut_editing.h"
 #include "shortcuts.h"
 
-#include <spdlog/spdlog.h>
 #include <unity/input.h>
 #include <unity/ui.h>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <format>
@@ -20,7 +20,7 @@
 
 namespace
 {
-// The panel's buttons. "Remove" is followed by the number of its chord.
+// The popup's buttons. "Remove" is followed by the number of its chord.
 constexpr std::string_view kEditorAdd = "Add", kEditorDefault = "Default", kEditorUndo = "Undo",
                            kEditorCancel = "Cancel", kEditorSave = "Save", kEditorRemove = "Remove";
 
@@ -29,16 +29,15 @@ struct EditorChord {
 };
 
 struct ShortcutEditor {
-  // Null while the panel is closed.
+  // Null while the popup is closed.
   const mod_settings::Row*    row = nullptr;
-  ModPanel                    panel;
   mod_settings::ShortcutDraft draft;
   mod_settings::ChordCapture  capture;
   // Why the last change could not be made.
   std::string                                                      problem;
   std::array<EditorChord, mod_settings::ShortcutDraft::kMaxChords> chords;
   il2cpp::GcHandle                                                 message, conflicts;
-  il2cpp::GcHandle                                                 add, use_default, undo, save;
+  il2cpp::GcHandle                                                 add, use_default, undo;
 };
 ShortcutEditor shortcut_editor;
 
@@ -48,13 +47,11 @@ Action EditedShortcut()
 std::vector<KeyChord> DefaultShortcutKeys()
 { return Shortcut::ParseChords(Shortcut::SettingOf(EditedShortcut()).fallback); }
 
-void CloseShortcutEditor()
-{
-  shortcut_editor.panel.Close();
-  shortcut_editor = {};
-}
+// The popup's parts are there.
+bool ShortcutEditorAlive()
+{ return shortcut_editor.row && unity::Alive(shortcut_editor.undo.Get()); }
 
-// --- What the panel shows ---
+// --- What the popup shows ---
 
 // The line above the buttons, and whether it is about something the player has to mind.
 std::pair<std::string, bool> ShortcutEditorMessage()
@@ -78,8 +75,29 @@ std::pair<std::string, bool> ShortcutEditorMessage()
   return {std::string(editor.row->help), false};
 }
 
-void EnableEditorButton(const il2cpp::GcHandle& handle, bool enabled)
-{ handle.Get<unity::Button>()->SetInteractable(enabled); }
+void EnableEditorButton(GenericButtonWidget* button, bool enabled)
+{
+  if (unity::Alive(button))
+    button->OverrideInteractable(enabled);
+}
+
+// The chords, two to a line, then the texts, then the buttons that change the chords. The box fits what there is.
+void LayOutShortcutEditor(size_t shown, bool conflicts)
+{
+  constexpr float kLine = 60.0f, kButtons = 64.0f;
+  auto&           editor = shortcut_editor;
+  float           end    = kLine * static_cast<float>((shown + 1) / 2) + 12.0f;
+  end                    = FitDialogText(editor.message.Get<unity::TMP_Text>(), end, 56.0f) + 8.0f;
+  if (conflicts)
+    end = FitDialogText(editor.conflicts.Get<unity::TMP_Text>(), end, 28.0f) + 8.0f;
+  float x = -250.0f;
+  for (const auto* button : {&editor.add, &editor.use_default, &editor.undo}) {
+    button->Get<unity::Component>()->gameObject()->GetComponent<unity::RectTransform>()->SetAnchoredPosition(
+        {x, -(end + kButtons * 0.5f)});
+    x += 250.0f;
+  }
+  SetModDialogHeight(end + kButtons);
+}
 
 void RefreshShortcutEditor()
 {
@@ -89,29 +107,32 @@ void RefreshShortcutEditor()
   const bool  editable  = !recording && mod_settings::KeysOff(*editor.row).empty();
 
   // An action without keys says so in the first box.
+  const auto shown = std::clamp<size_t>(chords.size(), 1, editor.chords.size());
   for (size_t i = 0; i < editor.chords.size(); ++i) {
     const bool used = i < chords.size();
-    editor.chords[i].box.Get<unity::GameObject>()->SetActive(used || i == 0);
+    editor.chords[i].box.Get<unity::GameObject>()->SetActive(i < shown);
     editor.chords[i].text.Get<unity::TMP_Text>()->SetText(used ? chords[i].Text() : "No keys");
-    auto* remove = editor.chords[i].remove.Get<unity::Button>();
-    remove->gameObject()->SetActive(used);
-    remove->SetInteractable(editable);
+    auto* remove = editor.chords[i].remove.Get<GenericButtonWidget>();
+    remove->As<unity::Component>()->gameObject()->SetActive(used);
+    if (used)
+      EnableEditorButton(remove, editable);
   }
 
   const auto [text, warning] = ShortcutEditorMessage();
   auto* message              = editor.message.Get<unity::TMP_Text>();
   message->SetText(text);
-  message->SetColor(warning ? kPanelWarningColor : kPanelTextColor);
-  editor.conflicts.Get<unity::TMP_Text>()->SetText(mod_settings::ShortcutConflictText(EditedShortcut(), chords));
+  message->SetColor(warning ? kDialogWarningColor : kDialogTextColor);
+  const auto conflicts = mod_settings::ShortcutConflictText(EditedShortcut(), chords);
+  editor.conflicts.Get<unity::TMP_Text>()->SetText(conflicts);
 
-  auto* add = editor.add.Get<unity::Button>();
-  add->SetInteractable(recording || (editable && editor.draft.HasRoom()));
-  if (auto* label = add->gameObject()->GetComponentInChildren<unity::TextMeshProUGUI>())
-    label->SetText(recording ? "Stop" : "Add keys");
-  EnableEditorButton(editor.use_default,
+  auto* add = editor.add.Get<GenericButtonWidget>();
+  EnableEditorButton(add, recording || (editable && editor.draft.HasRoom()));
+  SetDialogButtonText(add, recording ? "STOP" : "ADD KEYS");
+  EnableEditorButton(editor.use_default.Get<GenericButtonWidget>(),
                      editable && Shortcut::ChordsText(chords) != Shortcut::ChordsText(DefaultShortcutKeys()));
-  EnableEditorButton(editor.undo, editable && editor.draft.CanUndo());
-  EnableEditorButton(editor.save, editable && editor.draft.Changed());
+  EnableEditorButton(editor.undo.Get<GenericButtonWidget>(), editable && editor.draft.CanUndo());
+  EnableEditorButton(ModDialogButtonOf(kEditorSave), editable && editor.draft.Changed());
+  LayOutShortcutEditor(shown, !conflicts.empty());
 }
 
 // --- Buttons ---
@@ -119,7 +140,7 @@ void RefreshShortcutEditor()
 void SaveShortcut()
 {
   if (mod_settings::SetKeys(*shortcut_editor.row, shortcut_editor.draft.chords()))
-    return CloseShortcutEditor();
+    return CloseModDialog();
   shortcut_editor.problem = "The settings file could not be changed. Check that it can be written, then try again.";
   RefreshShortcutEditor();
 }
@@ -135,10 +156,8 @@ void RemoveShortcutKeys(std::string_view number)
 void ShortcutEditorClick(std::string_view pressed)
 {
   auto& editor = shortcut_editor;
-  if (!editor.row)
-    return;
-  if (pressed == kEditorCancel || !editor.panel.Alive())
-    return CloseShortcutEditor();
+  if (pressed == kEditorCancel || !ShortcutEditorAlive())
+    return CloseModDialog();
   editor.problem.clear();
   if (pressed == kEditorSave)
     return SaveShortcut();
@@ -155,21 +174,21 @@ void ShortcutEditorClick(std::string_view pressed)
   RefreshShortcutEditor();
 }
 
-// --- Building the panel ---
+// --- Content ---
 
-// A chord's box, with its keys and its Remove button. Two to a line.
+// A chord's box, with its keys and its Remove button.
 bool AddEditorChord(unity::Transform* body, il2cpp::Object* font, size_t index)
 {
-  constexpr unity::Vector2 kBox{350.0f, 50.0f};
-  const float              x   = index % 2 == 0 ? -182.0f : 182.0f;
-  const float              y   = 166.0f - 60.0f * static_cast<float>(index / 2);
-  auto*                    box = AddPanelPart(body, "Keys", kBox, {x, y});
-  if (!AddPanelImage(box, {0.04f, 0.08f, 0.11f, 1.0f}))
+  constexpr unity::Vector2 kBox{364.0f, 52.0f};
+  const float              x   = index % 2 == 0 ? -188.0f : 188.0f;
+  const float              y   = -(kBox.y * 0.5f + 60.0f * static_cast<float>(index / 2));
+  auto*                    box = AddDialogPart(body, "Keys", kBox, {x, y});
+  if (!AddDialogImage(box, {0.04f, 0.08f, 0.11f, 1.0f}))
     return false;
-  auto* text   = AddPanelText(box->transform(), "Text", font, 21.0f, {218.0f, 44.0f}, {-56.0f, 0.0f},
-                              unity::TMP_Text::Alignment::Left);
-  auto* remove = AddPanelButton(box->transform(), std::format("{}{}", kEditorRemove, index), "Remove", font,
-                                {104.0f, 38.0f}, {116.0f, 0.0f});
+  const auto id     = std::format("{}{}", kEditorRemove, index);
+  auto*      text   = AddDialogText(box->transform(), "Text", font, 22.0f, {214.0f, 44.0f}, {-63.0f, 0.0f},
+                                    unity::TMP_Text::Alignment::Left);
+  auto*      remove = AddDialogButton(box->transform(), {id, "REMOVE"}, {122.0f, 40.0f}, {116.0f, 0.0f});
   if (!text || !remove)
     return false;
   text->SetEnableWordWrapping(false);
@@ -179,79 +198,58 @@ bool AddEditorChord(unity::Transform* body, il2cpp::Object* font, size_t index)
   return true;
 }
 
-// Text over the whole width, for the help and the conflicts.
-il2cpp::GcHandle AddEditorText(unity::Transform* body, std::string_view name, il2cpp::Object* font, float y)
-{
-  auto* text = AddPanelText(body, name, font, 20.0f, {714.0f, 84.0f}, {0.0f, y}, unity::TMP_Text::Alignment::Top);
-  if (text)
-    text->SetOverflowMode(unity::TMP_Text::Overflow::Ellipsis);
-  return il2cpp::GcHandle::Weak(text);
-}
-
-// Builds the panel, not shown yet. False when a part is missing.
-bool BuildShortcutEditor(unity::Component* row, il2cpp::Object* font)
+bool BuildShortcutEditor(unity::Transform* body, il2cpp::Object* font)
 {
   auto& editor = shortcut_editor;
-  auto* body   = editor.panel.Build(row, "CommunityMod_ShortcutEditor", {760.0f, 580.0f}, ShortcutEditorClick);
-  if (!body)
-    return false;
-  auto* title =
-      AddPanelText(body, "Title", font, 28.0f, {714.0f, 50.0f}, {0.0f, 242.0f}, unity::TMP_Text::Alignment::Center);
-  if (!title)
-    return false;
-  title->SetText(editor.row->DisplayLabel());
   for (size_t i = 0; i < editor.chords.size(); ++i)
     if (!AddEditorChord(body, font, i))
       return false;
-  editor.message   = AddEditorText(body, "Message", font, -34.0f);
-  editor.conflicts = AddEditorText(body, "Conflicts", font, -122.0f);
-
-  const auto button = [&](std::string_view identifier, std::string_view label, float x, float y) {
-    return il2cpp::GcHandle::Weak(AddPanelButton(body, identifier, label, font, {212.0f, 48.0f}, {x, y}));
+  const auto text = [&](std::string_view name) {
+    return il2cpp::GcHandle::Weak(AddDialogText(body, name, font, 22.0f, {kModDialogWidth, 56.0f}, {0.0f, 0.0f},
+                                                unity::TMP_Text::Alignment::Top));
   };
-  editor.add         = button(kEditorAdd, "Add keys", -230.0f, -192.0f);
-  editor.use_default = button(kEditorDefault, "Use default", 0.0f, -192.0f);
-  editor.undo        = button(kEditorUndo, "Undo", 230.0f, -192.0f);
-  const auto cancel  = button(kEditorCancel, "Cancel", -115.0f, -250.0f);
-  editor.save        = button(kEditorSave, "Save", 115.0f, -250.0f);
-  if (!editor.message || !editor.conflicts || !editor.add || !editor.use_default || !editor.undo || !cancel
-      || !editor.save)
+  const auto button = [&](std::string_view id, std::string_view label) {
+    return il2cpp::GcHandle::Weak(
+        AddDialogButton(body, {std::string(id), std::string(label)}, {236.0f, 52.0f}, {0.0f, 0.0f}));
+  };
+  editor.message     = text("Message");
+  editor.conflicts   = text("Conflicts");
+  editor.add         = button(kEditorAdd, "ADD KEYS");
+  editor.use_default = button(kEditorDefault, "USE DEFAULT");
+  editor.undo        = button(kEditorUndo, "UNDO");
+  if (!editor.message || !editor.conflicts || !editor.add || !editor.use_default || !editor.undo)
     return false;
-  editor.conflicts.Get<unity::TMP_Text>()->SetColor(kPanelWarningColor);
+  editor.conflicts.Get<unity::TMP_Text>()->SetColor(kDialogWarningColor);
+  RefreshShortcutEditor();
   return true;
 }
 } // namespace
 
-bool OpenShortcutEditor(unity::Component* row, il2cpp::Object* font, const mod_settings::Row& setting)
+bool OpenShortcutEditor(unity::Component* row, const mod_settings::Row& setting)
 {
-  if (shortcut_editor.row || !font || !std::holds_alternative<mod_settings::Keys>(setting.control))
+  if (shortcut_editor.row || !std::holds_alternative<mod_settings::Keys>(setting.control))
     return false;
   shortcut_editor.row   = &setting;
   shortcut_editor.draft = mod_settings::ShortcutDraft(Shortcut::ChordsOf(EditedShortcut()));
-  if (!BuildShortcutEditor(row, font)) {
-    CloseShortcutEditor();
-    static bool reported = false;
-    if (!std::exchange(reported, true))
-      spdlog::warn("[ModSettings] the shortcut editor could not be built");
-    return false;
-  }
-  shortcut_editor.panel.Show();
-  RefreshShortcutEditor();
-  return true;
+  ModDialog dialog{.title = setting.DisplayLabel()};
+  dialog.build   = BuildShortcutEditor;
+  dialog.click   = ShortcutEditorClick;
+  dialog.closed  = [] { shortcut_editor = {}; };
+  dialog.buttons = {{std::string(kEditorCancel), "CANCEL"}, {std::string(kEditorSave), "SAVE", true}};
+  if (OpenModDialog(row, std::move(dialog)))
+    return true;
+  shortcut_editor = {};
+  return false;
 }
 
 void ShortcutEditorFrame()
 {
   auto& editor = shortcut_editor;
-  if (!editor.row)
-    return;
-  if (!editor.panel.Alive())
-    return CloseShortcutEditor();
-  if (!editor.panel.Ready())
+  if (!ShortcutEditorAlive() || !ModDialogReady())
     return;
   if (!editor.capture.active()) {
     if (unity::Key::Down(unity::KeyCode::Escape))
-      CloseShortcutEditor();
+      CloseModDialog();
     return;
   }
   // Keys pressed in another app are not for the shortcut.
