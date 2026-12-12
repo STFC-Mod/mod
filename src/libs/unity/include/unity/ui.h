@@ -112,18 +112,22 @@ struct Button : Behaviour {
   // Declared on Selectable.
   void SetInteractable(bool value)
   { Set<"interactable">(value); }
+  bool IsInteractable()
+  { return Call<"IsInteractable", bool>(); }
   // Declared on Selectable: the graphic tinted on hover and press.
   void SetTargetGraphic(Image* value)
   { Set<"targetGraphic">(value); }
   // Calls `action` on each click; the button keeps it alive.
-  void AddListener(UnityAction* action)
+  bool AddListener(UnityAction* action)
   {
-    if (auto* event = Get<"onClick", il2cpp::Object*>())
-      event->Call<"AddListener">(action);
+    auto* event = Get<"onClick", il2cpp::Object*>();
+    return event && event->TryCall<"AddListener", void(UnityAction*)>(action);
   }
 
   void Press()
   { Call<"Press">(); }
+  bool TryPress()
+  { return static_cast<bool>(TryCall<"Press">()); }
 };
 
 struct EventSystem : Behaviour {

@@ -56,6 +56,8 @@ void SetModDialogHeight(float height);
 bool PrepareModDialogs();
 // Fills the box in once it shows, follows Escape, and gives the keyboard back after the last popup.
 void ModDialogFrame();
+// Retires callbacks before the game tears down its UI.
+void ResetModDialogs();
 
 // --- Content ---
 

@@ -6,13 +6,17 @@
 #include "settings/native_boolean_callback.h"
 
 #include "game/settings.h"
+#include "mod.h"
 
+#include <il2cpp/hook.h>
 #include <spdlog/spdlog.h>
+#include <unity/core.h>
 #include <unity/input.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <list>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -80,6 +84,7 @@ void DropModDialogKeys()
 // --- State ---
 
 constexpr std::string_view kCloseModDialog = "CLOSE";
+constexpr std::string_view kModDialogHelpAction = "ModDialogHelpAction";
 
 // A part of the message box, and where the game had it.
 struct ModDialogPart {
@@ -89,9 +94,9 @@ struct ModDialogPart {
 
 struct ShownModDialog {
   std::optional<ModDialog>              dialog;
-  il2cpp::GcHandle                      settings, view;
-  std::chrono::steady_clock::time_point opened;
-  bool                                  seen = false, answered = false;
+  il2cpp::GcHandle                      settings, context, view;
+  std::chrono::steady_clock::time_point opened, close_requested;
+  bool                                  filled = false, closing = false, help_requested = false;
   // The box, the area its text scrolls in and its title, while the dialog shows.
   ModDialogPart panel, viewport, title;
   float         extra = 0.0f;
@@ -102,34 +107,43 @@ struct ShownModDialog {
   unity::Vector2                                        cell;
   int32_t                                               columns = 0;
   std::vector<std::pair<std::string, il2cpp::GcHandle>> buttons;
+  std::vector<il2cpp::GcHandle>                         click_targets;
 };
 ShownModDialog                     shown_mod_dialog;
 mod_settings::NativeCallback<void> mod_dialog_click;
+bool                               mod_dialogs_ready = false;
+struct RetiredModDialog {
+  il2cpp::GcHandle context, view;
+  bool             dismiss_when_visible;
+};
+std::list<RetiredModDialog> retired_mod_dialogs;
 // A problem to show once the keys that closed the last dialog are released, and the Settings screen to show it over.
 std::optional<ModDialog> next_mod_dialog;
 il2cpp::GcHandle         next_mod_dialog_settings;
-// Made once and filled in again for every dialog.
-il2cpp::GcHandle mod_dialog_context;
-
-MessageBoxContext* ModDialogContext()
+MessageBoxViewController* OwnedModDialogView(const ShownModDialog& dialog)
 {
-  auto* context = mod_dialog_context.Get<MessageBoxContext>();
-  if (!unity::Alive(context)) {
-    context            = MessageBoxContext::New();
-    mod_dialog_context = il2cpp::GcHandle::Strong(context);
-  }
-  return context;
+  auto* context = dialog.context.Get<MessageBoxContext>();
+  auto* view    = dialog.view.Get<MessageBoxViewController>();
+  return context && unity::Alive(view) && view->Context() == context ? view : nullptr;
+}
+
+unity::Button* ModDialogExit(MessageBoxViewController* view)
+{
+  auto* exit   = view && CanvasController::OnScreen(view) ? view->exitButton() : nullptr;
+  auto* button = unity::ActiveAndEnabled(exit) && exit->Interactable() ? exit->UnityButton() : nullptr;
+  return unity::ActiveAndEnabled(button) && button->IsInteractable() ? button : nullptr;
 }
 
 // --- Filling in the box ---
 
-GenericButtonContext* NewModDialogButton(std::string_view label, GenericButtonContext::Appearance appearance)
+GenericButtonContext* NewModDialogButton(std::string_view label, GenericButtonContext::Appearance appearance,
+                                         bool enabled = true)
 {
   auto* button = il2cpp::New<GenericButtonContext>();
   if (button) {
     button->SetMainText(LocaleTextContext::New(label));
     button->SetAppearance(appearance);
-    button->SetInteractable(true);
+    button->SetInteractable(enabled);
   }
   return button;
 }
@@ -153,18 +167,33 @@ unity::RectTransform* RectOf(il2cpp::Object* component)
 { return static_cast<unity::RectTransform*>(component->As<unity::Component>()->transform()); }
 
 // The help's text and the buttons the game made for it.
-void FillModDialogText(MessageBoxViewController* view)
+bool FillModDialogText(MessageBoxViewController* view)
 {
   const auto& dialog = *shown_mod_dialog.dialog;
   ShowModDialogText(view->text(), dialog.text);
   if (auto* button = view->leftButton(); unity::Alive(button))
     ShowModDialogText(button->mainText(), kCloseModDialog);
-  if (auto* button = view->rightButton(); unity::Alive(button) && !dialog.action_label.empty()) {
-    ShowModDialogText(button->mainText(), dialog.action_label);
-    // The box makes new buttons for every message, so this one stays disabled only for this.
-    if (!dialog.action_enabled)
-      button->OverrideInteractable(false);
+  if (dialog.action_label.empty())
+    return true;
+  auto* right = view->rightButton();
+  if (!unity::Alive(right))
+    return false;
+  if (!dialog.action_enabled || !dialog.action) {
+    ShowModDialogText(right->mainText(), dialog.action_label);
+    right->OverrideInteractable(false);
+    return true;
   }
+  // Give the setting action its own button so its callback identifies this opening, even if the game reuses the view.
+  auto* grid = view->buttonContainer();
+  if (!unity::Alive(grid))
+    return false;
+  auto* button = AddDialogButton(grid->transform(), {std::string(kModDialogHelpAction), dialog.action_label, true},
+                                 {grid->cellSize().x, 60.0f}, {});
+  if (!button)
+    return false;
+  shown_mod_dialog.buttons.emplace_back(kModDialogHelpAction, il2cpp::GcHandle::Weak(button));
+  right->As<unity::Component>()->gameObject()->SetActive(false);
+  return true;
 }
 
 // The content's own buttons, in place of the two the game made. They share the width of the box.
@@ -217,11 +246,10 @@ bool BuildModDialog(MessageBoxViewController* view)
 // False when the box is not as expected.
 bool FillModDialog(MessageBoxViewController* view)
 {
-  shown_mod_dialog.view = il2cpp::GcHandle::Weak(view);
   ShowModDialogText(view->title(), shown_mod_dialog.dialog->title);
   const bool content = static_cast<bool>(shown_mod_dialog.dialog->build);
-  if (!content)
-    FillModDialogText(view);
+  if (!content && !FillModDialogText(view))
+    return false;
 
   // The box is the part directly on the dialog's canvas that the text is in.
   auto* viewport = view->viewport();
@@ -275,80 +303,168 @@ void SizeModDialog(MessageBoxViewController* view)
 // --- Closing ---
 
 // Puts the box back as the game had it.
-void ForgetModDialog()
+void ForgetModDialog(bool dismiss_when_visible = false)
 {
-  if (auto* body = shown_mod_dialog.body.Get<unity::GameObject>(); unity::Alive(body)) {
+  auto dialog = std::exchange(shown_mod_dialog, {});
+  // The release hook restores the game-owned parts before the view can be rebound. If it already has a
+  // different context, only remove the objects created by this dialog.
+  const bool restore = OwnedModDialogView(dialog) != nullptr;
+  if (auto* body = dialog.body.Get<unity::GameObject>(); unity::Alive(body)) {
     body->SetActive(false);
     unity::Destroy(body);
-    if (auto* viewport = shown_mod_dialog.viewport.rect.Get<unity::RectTransform>(); unity::Alive(viewport))
-      viewport->gameObject()->SetActive(true);
   }
-  for (const auto& [id, button] : shown_mod_dialog.buttons)
+  for (const auto& [id, button] : dialog.buttons)
     if (auto* widget = button.Get<unity::Component>(); unity::Alive(widget)) {
       widget->gameObject()->SetActive(false);
       unity::Destroy(widget->gameObject());
     }
-  if (auto* grid = shown_mod_dialog.grid.Get<unity::GridLayoutGroup>(); unity::Alive(grid)) {
-    grid->SetCellSize(shown_mod_dialog.cell);
-    grid->SetConstraintCount(shown_mod_dialog.columns);
-  }
-  for (const auto* part : {&shown_mod_dialog.panel, &shown_mod_dialog.viewport, &shown_mod_dialog.title})
-    if (auto* rect = part->rect.Get<unity::RectTransform>(); unity::Alive(rect)) {
-      rect->SetSizeDelta(part->size);
-      rect->SetAnchoredPosition(part->position);
+  if (restore) {
+    if (auto* viewport = dialog.viewport.rect.Get<unity::RectTransform>(); dialog.body && unity::Alive(viewport))
+      viewport->gameObject()->SetActive(true);
+    if (auto* grid = dialog.grid.Get<unity::GridLayoutGroup>(); unity::Alive(grid)) {
+      grid->SetCellSize(dialog.cell);
+      grid->SetConstraintCount(dialog.columns);
     }
-  for (const auto& text : shown_mod_dialog.texts)
-    if (auto* label = text.Get<TextLocalizer>(); unity::Alive(label))
-      label->ClearTextOverride();
-  const auto closed = std::move(shown_mod_dialog.dialog->closed);
-  shown_mod_dialog  = {};
+    for (const auto* part : {&dialog.panel, &dialog.viewport, &dialog.title})
+      if (auto* rect = part->rect.Get<unity::RectTransform>(); unity::Alive(rect)) {
+        rect->SetSizeDelta(part->size);
+        rect->SetAnchoredPosition(part->position);
+      }
+    for (const auto& text : dialog.texts)
+      if (auto* label = text.Get<TextLocalizer>(); unity::Alive(label))
+        label->ClearTextOverride();
+  }
+  if (dialog.context)
+    retired_mod_dialogs.push_back({std::move(dialog.context), std::move(dialog.view), dismiss_when_visible});
   DropModDialogKeys();
-  if (closed)
-    closed();
+  if (dialog.dialog && dialog.dialog->closed)
+    dialog.dialog->closed();
+}
+
+void MessageBoxViewController_OnAboutToReleaseCanvasContext_Hook(auto original, MessageBoxViewController* _this)
+{
+  if (!ModReloading()) {
+    if (auto* context = _this->Context()) {
+      if (context == shown_mod_dialog.context.Get()) {
+        if (!shown_mod_dialog.view)
+          shown_mod_dialog.view = il2cpp::GcHandle::Weak(_this);
+        ForgetModDialog();
+      } else {
+        for (auto& retired : retired_mod_dialogs)
+          if (retired.context.Get() == context && !retired.view)
+            retired.view = il2cpp::GcHandle::Weak(_this);
+      }
+    }
+  }
+  original(_this);
+}
+
+void ReapModDialogs()
+{
+  // The release callback runs before the game changes its context. Keep it alive until it is actually detached.
+  RetiredModDialog* dismissal = nullptr;
+  std::erase_if(retired_mod_dialogs, [&dismissal](RetiredModDialog& retired) {
+    auto* context = retired.context.Get<MessageBoxContext>();
+    if (!retired.view) {
+      // An abandoned Show can still be waiting for its prefab. It has no input authority while we wait.
+      auto* view = GameMessageBox::Showing(context);
+      if (!view)
+        return false;
+      retired.view           = il2cpp::GcHandle::Weak(view);
+      if (!retired.view)
+        return false;
+    }
+    if (auto* view = retired.view.Get<MessageBoxViewController>()) {
+      const auto current = view->TryContext();
+      if (!current)
+        return false;
+      if (current.value == context) {
+        if (retired.dismiss_when_visible && !dismissal && CanvasController::OnScreen(view))
+          dismissal = &retired;
+        return false;
+      }
+    }
+    unity::Destroy(context);
+    return true;
+  });
+  // Press can release a context synchronously. Do it once the traversal is complete.
+  if (dismissal) {
+    auto* context = dismissal->context.Get<MessageBoxContext>();
+    auto* view    = dismissal->view.Get<MessageBoxViewController>();
+    auto* button  = unity::Alive(view) && view->Context() == context ? ModDialogExit(view) : nullptr;
+    if (button && view->Context() == context)
+      dismissal->dismiss_when_visible = !button->TryPress();
+  }
 }
 
 void ModDialogClick(Il2CppObject* button, const MethodInfo*)
 {
-  if (shown_mod_dialog.dialog && shown_mod_dialog.dialog->click && ModDialogReady())
-    shown_mod_dialog.dialog->click(static_cast<LocaleTextContext*>(button)->Identifier());
+  if (!unity::Application::isFocused() || !ModDialogReady()
+      || !std::ranges::any_of(shown_mod_dialog.click_targets,
+                              [button](const auto& target) { return target.Get() == button; }))
+    return;
+  const auto id = static_cast<LocaleTextContext*>(button)->Identifier();
+  if (id == kModDialogHelpAction)
+    shown_mod_dialog.help_requested = true;
+  else if (const auto click = shown_mod_dialog.dialog->click)
+    click(id);
 }
 
-void AnswerModDialog(MessageBoxResult result)
+void ApplyModDialogHelp()
 {
-  if (result == MessageBoxResult::None || std::exchange(shown_mod_dialog.answered, true))
+  const auto action  = std::move(shown_mod_dialog.dialog->action);
+  const auto context = il2cpp::GcHandle::Strong(shown_mod_dialog.context.Get());
+  if (!action || !context)
     return;
-  if (result != MessageBoxResult::Right || !shown_mod_dialog.dialog->action_enabled || !shown_mod_dialog.dialog->action)
+  auto problem = action();
+  if (ModReloading() || shown_mod_dialog.context.Get() != context.Get() || !OwnedModDialogView(shown_mod_dialog))
     return;
-  if (auto problem = shown_mod_dialog.dialog->action(); !problem.empty()) {
+  if (!problem.empty()) {
     next_mod_dialog          = ModDialog{.title = shown_mod_dialog.dialog->title, .text = std::move(problem)};
     next_mod_dialog_settings = il2cpp::GcHandle::Weak(shown_mod_dialog.settings.Get());
   }
+  CloseModDialog();
 }
 
 void OpenNextModDialog()
 {
   auto* settings = next_mod_dialog_settings.Get<unity::Component>();
-  if (!unity::Alive(settings) || OpenModDialog(settings, *next_mod_dialog))
-    next_mod_dialog.reset();
+  if (mod_dialog_hold.held)
+    return;
+  auto dialog = std::exchange(next_mod_dialog, {});
+  next_mod_dialog_settings.Reset();
+  if (unity::Alive(settings) && CanvasController::Shows(settings))
+    OpenModDialog(settings, std::move(*dialog));
 }
 } // namespace
 
 bool OpenModDialog(unity::Component* row, ModDialog dialog)
 {
+  if (!mod_dialogs_ready || ModReloading() || shown_mod_dialog.dialog || mod_dialog_hold.held || !unity::Alive(row))
+    return false;
   auto* transform = row->transform();
   auto* settings  = transform ? transform->FindInParents<GameSettingsViewController>() : nullptr;
-  auto* context   = ModDialogContext();
-  if (!settings || !context || shown_mod_dialog.dialog || !TakeModDialogKeys(settings))
+  if (!unity::Alive(settings))
     return false;
+  auto  owner   = il2cpp::GcHandle::Strong(MessageBoxContext::New());
+  auto* context = owner.Get<MessageBoxContext>();
+  if (!context)
+    return false;
+  if (!TakeModDialogKeys(settings)) {
+    unity::Destroy(context);
+    return false;
+  }
   const bool two_buttons = dialog.build || !dialog.action_label.empty();
   context->SetTitle(LocaleTextContext::New(dialog.title));
   context->SetDescription(LocaleTextContext::New(dialog.text));
   context->SetShowExitButton(true);
   context->SetCustomButtons(
       NewModDialogButton(kCloseModDialog, GenericButtonContext::Appearance::Secondary),
-      two_buttons ? NewModDialogButton(dialog.action_label, GenericButtonContext::Appearance::Primary) : nullptr);
+      two_buttons ? NewModDialogButton(dialog.action_label, GenericButtonContext::Appearance::Primary, false)
+                  : nullptr);
   shown_mod_dialog.dialog   = std::move(dialog);
   shown_mod_dialog.settings = il2cpp::GcHandle::Weak(settings);
+  shown_mod_dialog.context  = std::move(owner);
   shown_mod_dialog.opened   = std::chrono::steady_clock::now();
   GameMessageBox::Show(context);
   return true;
@@ -356,14 +472,28 @@ bool OpenModDialog(unity::Component* row, ModDialog dialog)
 
 void CloseModDialog()
 {
-  auto* view = shown_mod_dialog.view.Get<MessageBoxViewController>();
-  auto* exit = unity::Alive(view) ? view->exitButton() : nullptr;
-  if (auto* button = unity::Alive(exit) ? exit->UnityButton() : nullptr; unity::Alive(button))
-    button->Press();
+  if (ModReloading() || shown_mod_dialog.closing)
+    return;
+  auto* view = OwnedModDialogView(shown_mod_dialog);
+  if (auto* button = ModDialogExit(view); button && OwnedModDialogView(shown_mod_dialog) == view) {
+    const auto context = il2cpp::GcHandle::Strong(shown_mod_dialog.context.Get());
+    if (!context)
+      return;
+    shown_mod_dialog.closing         = true;
+    shown_mod_dialog.close_requested = std::chrono::steady_clock::now();
+    if (!button->TryPress() && shown_mod_dialog.context.Get() == context.Get())
+      shown_mod_dialog.closing = false;
+  }
 }
 
 bool ModDialogReady()
-{ return shown_mod_dialog.seen && ModDialogKeysReady(); }
+{
+  if (ModReloading() || !shown_mod_dialog.filled || shown_mod_dialog.closing
+      || !unity::Alive(shown_mod_dialog.settings.Get()))
+    return false;
+  auto* view = OwnedModDialogView(shown_mod_dialog);
+  return view && CanvasController::OnScreen(view) && GameMessageBox::IsTopmost(view) && ModDialogKeysReady();
+}
 
 void SetModDialogHeight(float height)
 {
@@ -373,12 +503,33 @@ void SetModDialogHeight(float height)
 
 bool PrepareModDialogs()
 {
-  return mod_dialog_click.Initialize(InstanceMethodLike<LocaleTextContext>(IL2CPP_TYPE_VOID, {}).Info(),
-                                     ModDialogClick);
+  if (!mod_dialog_click.Initialize(InstanceMethodLike<LocaleTextContext>(IL2CPP_TYPE_VOID, {}).Info(), ModDialogClick))
+    return false;
+  il2cpp::HookSet hooks("ModSettingsDialogs");
+  IL2CPP_STAGE(hooks, MessageBoxViewController::Class::Method<void()>("OnAboutToReleaseCanvasContext"),
+               MessageBoxViewController_OnAboutToReleaseCanvasContext_Hook);
+  mod_dialogs_ready = hooks.Commit();
+  return mod_dialogs_ready;
+}
+
+void ResetModDialogs()
+{
+  next_mod_dialog.reset();
+  next_mod_dialog_settings.Reset();
+  // Feature resets run while the game tears down. Revoke input now and clean up Unity objects after it resumes.
+  if (shown_mod_dialog.dialog) {
+    shown_mod_dialog.closing        = true;
+    shown_mod_dialog.help_requested = false;
+    shown_mod_dialog.click_targets.clear();
+    DropModDialogKeys();
+  }
 }
 
 void ModDialogFrame()
 {
+  if (shown_mod_dialog.dialog && !mod_dialog_hold.open)
+    ForgetModDialog(true);
+  ReapModDialogs();
   if (!mod_dialog_hold.open && mod_dialog_hold.held && !unity::Key::AnyPressed())
     ReleaseModDialogKeys();
   if (!shown_mod_dialog.dialog) {
@@ -386,38 +537,47 @@ void ModDialogFrame()
       OpenNextModDialog();
     return;
   }
-  const bool late    = std::chrono::steady_clock::now() - shown_mod_dialog.opened > std::chrono::seconds(5);
-  auto*      context = mod_dialog_context.Get<MessageBoxContext>();
+  const auto now     = std::chrono::steady_clock::now();
+  const bool late    = now - shown_mod_dialog.opened > std::chrono::seconds(5);
+  auto*      context = shown_mod_dialog.context.Get<MessageBoxContext>();
   auto*      view    = shown_mod_dialog.view.Get<MessageBoxViewController>();
-  if (!view) {
-    view = GameMessageBox::Showing(context);
+  if (!shown_mod_dialog.filled) {
+    if (!shown_mod_dialog.view) {
+      view = GameMessageBox::Showing(context);
+      if (view)
+        shown_mod_dialog.view = il2cpp::GcHandle::Weak(view);
+    } else if (!OwnedModDialogView(shown_mod_dialog)) {
+      return ForgetModDialog();
+    }
     // The box is ready once it has made this message's buttons.
-    if (!view || !unity::Alive(view->leftButton())) {
+    if (!shown_mod_dialog.view || !view || !CanvasController::OnScreen(view) || !unity::Alive(view->leftButton())
+        || (!shown_mod_dialog.dialog->action_label.empty() && !unity::Alive(view->rightButton()))) {
       if (late) {
         spdlog::warn("[ModSettings] the game did not show a popup");
-        ForgetModDialog();
+        ForgetModDialog(true);
       }
       return;
     }
     if (!FillModDialog(view)) {
       spdlog::warn("[ModSettings] the content of a popup could not be built");
       CloseModDialog();
-      return ForgetModDialog();
+      if (shown_mod_dialog.dialog)
+        ForgetModDialog(true);
+      return;
     }
+    shown_mod_dialog.filled = true;
   }
-  if (!unity::Alive(view))
-    return ForgetModDialog();
-  const bool bound      = view->Context() == context;
-  const bool visible    = bound && CanvasController::Shows(view);
-  shown_mod_dialog.seen = shown_mod_dialog.seen || visible;
-  // Until the box is on screen, it still has the answer to its last message.
-  if (shown_mod_dialog.seen)
-    AnswerModDialog(view->result());
-  if (!bound || (!visible && (shown_mod_dialog.seen || late)))
-    return ForgetModDialog();
+  if (!OwnedModDialogView(shown_mod_dialog) || !CanvasController::OnScreen(view)) {
+    ForgetModDialog();
+    return;
+  }
+  if (shown_mod_dialog.closing && now - shown_mod_dialog.close_requested > std::chrono::seconds(1))
+    shown_mod_dialog.closing = false;
+  if (std::exchange(shown_mod_dialog.help_requested, false) && unity::Application::isFocused() && ModDialogReady())
+    return ApplyModDialogHelp();
   SizeModDialog(view);
   // Content of its own decides what Escape does.
-  if (!shown_mod_dialog.dialog->build && ModDialogKeysReady() && !shown_mod_dialog.answered
+  if (!shown_mod_dialog.dialog->build && unity::Application::isFocused() && ModDialogReady()
       && unity::Key::Down(unity::KeyCode::Escape))
     CloseModDialog();
 }
@@ -473,7 +633,7 @@ GenericButtonWidget* AddDialogButton(unity::Transform* parent, const ModDialogBu
   // The widget itself finds its button only once it is shown.
   auto*      pressed = widget ? object->GetComponent<unity::Button>() : nullptr;
   auto*      rect    = object ? object->GetComponent<unity::RectTransform>() : nullptr;
-  const auto name    = il2cpp::GcHandle::Strong(LocaleTextContext::New(button.id));
+  auto       name    = il2cpp::GcHandle::Strong(LocaleTextContext::New(button.id));
   const auto action  = il2cpp::GcHandle::Strong(
       unity::UnityAction::New(name.Get<il2cpp::Object>(), il2cpp::Method(mod_dialog_click.method())));
   if (!pressed || !rect || !action) {
@@ -489,7 +649,12 @@ GenericButtonWidget* AddDialogButton(unity::Transform* parent, const ModDialogBu
   widget->OverrideAppearance(button.primary ? GenericButtonContext::Appearance::Primary
                                             : GenericButtonContext::Appearance::Secondary);
   SetDialogButtonText(widget, button.label);
-  pressed->AddListener(action.Get<unity::UnityAction>());
+  if (!pressed->AddListener(action.Get<unity::UnityAction>())) {
+    object->SetActive(false);
+    unity::Destroy(object);
+    return nullptr;
+  }
+  shown_mod_dialog.click_targets.push_back(std::move(name));
   return widget;
 }
 

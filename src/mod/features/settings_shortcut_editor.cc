@@ -33,6 +33,7 @@ struct ShortcutEditor {
   const mod_settings::Row*    row = nullptr;
   mod_settings::ShortcutDraft draft;
   mod_settings::ChordCapture  capture;
+  bool                        refresh_after_focus_loss = false;
   // Why the last change could not be made.
   std::string                                                      problem;
   std::array<EditorChord, mod_settings::ShortcutDraft::kMaxChords> chords;
@@ -245,17 +246,26 @@ bool OpenShortcutEditor(unity::Component* row, const mod_settings::Row& setting)
 void ShortcutEditorFrame()
 {
   auto& editor = shortcut_editor;
-  if (!ShortcutEditorAlive() || !ModDialogReady())
+  if (!ShortcutEditorAlive())
+    return;
+  const bool focused = unity::Application::isFocused();
+  // Cancel even if another popup covers the editor. Update the editor when it can take input again.
+  if (!focused && editor.capture.active()) {
+    editor.capture.Stop();
+    editor.refresh_after_focus_loss = true;
+  }
+  if (!ModDialogReady())
+    return;
+  if (std::exchange(editor.refresh_after_focus_loss, false))
+    RefreshShortcutEditor();
+  if (!focused)
     return;
   if (!editor.capture.active()) {
     if (unity::Key::Down(unity::KeyCode::Escape))
       CloseModDialog();
     return;
   }
-  // Keys pressed in another app are not for the shortcut.
   const bool ambiguous = editor.capture.ambiguous();
-  if (!unity::Application::isFocused())
-    editor.capture.Stop();
   if (auto chord = editor.capture.Frame()) {
     const auto text = chord->Text();
     if (!editor.draft.Add(std::move(*chord)))
