@@ -181,23 +181,29 @@ bool ModifiersHeld(const KeyChord& chord)
       chord.modifiers, [](const auto* modifier) { return std::ranges::any_of(modifier->keys, unity::Key::Pressed); });
 }
 
-template <bool (*KeyState)(unity::KeyCode)> bool Matches(Action action)
+template <bool (*KeyState)(unity::KeyCode)> bool ChordMatches(const KeyChord& chord)
+{
+  if (chord.key == unity::KeyCode::None || !KeyState(chord.key))
+    return false;
+  if (chord.modifiers.empty())
+    return !unity::Key::IsModified() && !std::ranges::contains(used_keys, chord.key);
+  return ModifiersHeld(chord);
+}
+
+template <bool (*KeyState)(unity::KeyCode)> bool Matches(Action action, Action shared = Action::kCount)
 {
   // Pruned on every match, not only when a plain chord's key is down: the dispatch matches every frame, so a key
   // released and pressed again between two of its checks is not mistaken for one still held.
   std::erase_if(used_keys, [](unity::KeyCode used) { return !unity::Key::Pressed(used); });
   for (const auto& chord : ChordsOf(action)) {
-    if (chord.key == unity::KeyCode::None || !KeyState(chord.key))
+    if (!ChordMatches<KeyState>(chord))
       continue;
-    if (chord.modifiers.empty()) {
-      if (unity::Key::IsModified() || std::ranges::contains(used_keys, chord.key))
-        continue;
-    } else {
-      if (!ModifiersHeld(chord))
-        continue;
-      if (!std::ranges::contains(used_keys, chord.key))
-        used_keys.push_back(chord.key);
-    }
+    if (shared != Action::kCount && std::ranges::any_of(ChordsOf(shared), [&](const KeyChord& other) {
+          return other.key == chord.key && ChordMatches<KeyState>(other);
+        }))
+      continue;
+    if (!chord.modifiers.empty() && !std::ranges::contains(used_keys, chord.key))
+      used_keys.push_back(chord.key);
     return true;
   }
   return false;
@@ -364,6 +370,9 @@ bool IsPressed(Action action)
 
 bool IsDown(Action action)
 { return Matches<unity::Key::Down>(action); }
+
+bool IsDownExceptShared(Action action, Action shared)
+{ return Matches<unity::Key::Down>(action, shared); }
 
 std::string Describe(Action action)
 { return DescribeChords(ChordsOf(action)); }

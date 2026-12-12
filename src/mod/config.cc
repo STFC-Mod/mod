@@ -374,18 +374,6 @@ void ReadSyncTargets(Reader& reader, std::map<std::string, SyncTargetConfig>& sy
 // --- Files and activation ---
 
 std::unique_ptr<Config> current_config;
-// Track the last accepted TOML node separately from the live value so unrelated reloads keep session edits.
-toml::table timer_file_value;
-bool        timer_is_temporary = false;
-
-toml::table TimerFileValue(const toml::table& file)
-{
-  toml::table result;
-  if (const auto* node = file["graphics"]["mirror_space_timer"].node())
-    result.insert("mirror_space_timer", *node);
-  return result;
-}
-
 // Detached sync workers can still read during static teardown, so the publication slot lives until process exit.
 auto& sync_config = *new std::shared_ptr<const Config::Sync>{std::make_shared<const Config::Sync>()};
 
@@ -492,6 +480,45 @@ bool SaveBooleanSetting(std::string_view section, std::string_view key, bool ena
   return false;
 }
 
+// Keep each edited value separate from its last accepted TOML node so unrelated reloads keep session edits.
+struct LiveBooleanEdit {
+  std::string_view section, key;
+  toml::table      file_value{};
+  bool             temporary = false;
+
+  toml::table ReadFileValue(const toml::table& file) const
+  {
+    toml::table result;
+    if (const auto* node = file[section][key].node())
+      result.insert(key, *node);
+    return result;
+  }
+
+  bool Retain(const toml::table& incoming, toml::table& effective, bool current, bool& next) const
+  {
+    if (!temporary || incoming != file_value)
+      return false;
+    next = current;
+    effective[section].as_table()->insert_or_assign(key, current);
+    return true;
+  }
+
+  bool Set(bool enabled, bool save, bool& current)
+  {
+    if (save) {
+      if (!SaveBooleanSetting(section, key, enabled))
+        return false;
+      file_value.insert_or_assign(key, enabled);
+    }
+    temporary = !save;
+    current   = enabled;
+    return true;
+  }
+};
+
+LiveBooleanEdit mirror_timer_edit{"graphics", "mirror_space_timer"};
+LiveBooleanEdit queue_protection_edit{"control", "primary_protects_queue"};
+
 // Heads the runtime vars file; the placeholders are File::DefaultConfig() and File::Config().
 constexpr std::string_view kVarsHeader = R"(#######################################################################
 #######################################################################
@@ -570,7 +597,9 @@ Config& Config::Get()
     const auto  raw             = std::move(file).value_or(toml::table{});
     auto        config          = Parse(raw, effective, loaded);
     SaveEffective(effective, create_settings);
-    timer_file_value = TimerFileValue(create_settings ? effective : raw);
+    const auto& initial_settings     = create_settings ? effective : raw;
+    mirror_timer_edit.file_value     = mirror_timer_edit.ReadFileValue(initial_settings);
+    queue_protection_edit.file_value = queue_protection_edit.ReadFileValue(initial_settings);
     Activate(std::move(config));
   }
   return *current_config;
@@ -586,16 +615,22 @@ bool Config::Reload()
   std::unique_ptr<Config> next;
   toml::table             effective;
   try {
-    next                      = Parse(*file, effective, true);
-    auto       incoming       = TimerFileValue(*file);
-    const bool keep_temporary = timer_is_temporary && incoming == timer_file_value;
-    if (keep_temporary) {
-      next->graphics.mirror_space_timer = Get().graphics.mirror_space_timer;
-      effective["graphics"].as_table()->insert_or_assign("mirror_space_timer", next->graphics.mirror_space_timer);
-    }
+    next                   = Parse(*file, effective, true);
+    auto       timer_value = mirror_timer_edit.ReadFileValue(*file);
+    auto       queue_value = queue_protection_edit.ReadFileValue(*file);
+    const bool keep_timer =
+        current_config
+        && mirror_timer_edit.Retain(timer_value, effective, current_config->graphics.mirror_space_timer,
+                                    next->graphics.mirror_space_timer);
+    const bool keep_queue =
+        current_config
+        && queue_protection_edit.Retain(queue_value, effective, current_config->control.primary_protects_queue,
+                                        next->control.primary_protects_queue);
     SaveEffective(effective, false);
-    timer_file_value   = std::move(incoming);
-    timer_is_temporary = keep_temporary;
+    mirror_timer_edit.file_value     = std::move(timer_value);
+    mirror_timer_edit.temporary      = keep_timer;
+    queue_protection_edit.file_value = std::move(queue_value);
+    queue_protection_edit.temporary  = keep_queue;
   } catch (const std::exception& e) {
     spdlog::error("could not apply {}: {}; keeping the current settings", File::Config(), e.what());
     return false;
@@ -619,14 +654,13 @@ bool Config::SetSaveSettings(bool enabled)
 bool Config::SetMirrorSpaceTimer(bool enabled)
 {
   auto& config = Get();
-  if (config.control.save_settings) {
-    if (!SaveBooleanSetting("graphics", "mirror_space_timer", enabled))
-      return false;
-    timer_file_value.insert_or_assign("mirror_space_timer", enabled);
-  }
-  timer_is_temporary                 = !config.control.save_settings;
-  config.graphics.mirror_space_timer = enabled;
-  return true;
+  return mirror_timer_edit.Set(enabled, config.control.save_settings, config.graphics.mirror_space_timer);
+}
+
+bool Config::SetPrimaryProtectsQueue(bool enabled)
+{
+  auto& control = Get().control;
+  return queue_protection_edit.Set(enabled, control.save_settings, control.primary_protects_queue);
 }
 
 void Config::ReloadIfChanged()
@@ -729,6 +763,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
                             "control.queue_address_guard", "advanced.queue.thin_queue_protection"})
       r.Retired(path, "control.kirshara_fixes switches all the queue fixes");
   r.Read("control", "primary_requires_visible_target", control.primary_requires_visible_target);
+  r.Read("control", "primary_protects_queue", control.primary_protects_queue);
   r.Read("control", "queue_enabled", control.queue_enabled);
   r.Read("control", "save_settings", control.save_settings);
   r.Read("control", "hotkeys_enabled", control.hotkeys_enabled);
