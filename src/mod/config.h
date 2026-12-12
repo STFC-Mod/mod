@@ -306,6 +306,7 @@ public:
     NotificationSound        alert_armada_created     = NotificationSound::kNone;
     NotificationSound        alert_armada_battle_won  = NotificationSound::kNone;
     NotificationSound        alert_armada_battle_lost = NotificationSound::kNone;
+    NotificationSound        alert_private_message    = NotificationSound::kNone;
   } audio;
 
   struct Ui {
