@@ -3,6 +3,7 @@
 #include "config_save.h"
 #include "file.h"
 #include "settings/catalog.h"
+#include "settings/shortcut_editing.h"
 
 #include <spdlog/spdlog.h>
 #include <toml++/toml.h>
@@ -272,7 +273,7 @@ int main()
               && Config::SetSaveSettings(true),
           "an unsaved text is shown too");
     // Every row of the in-game pages can be changed and put back.
-    write_bytes("[control]\nsave_settings = true\n");
+    write_bytes("[control]\nsave_settings = true\nenable_experimental = true\n");
     Check(Config::Reload(), "the settings are read again");
     for (const auto& row : mod_settings::Rows()) {
       if (row.section.empty() || row.key == "save_settings")
@@ -287,12 +288,32 @@ int main()
       else if (const auto* text = std::get_if<mod_settings::Text>(&row.control))
         // An image must exist, so its row can only be cleared here.
         changed = text->image || mod_settings::SetText(row, "Botany Bay");
+      else if (const auto* keys = std::get_if<mod_settings::Keys>(&row.control))
+        changed = mod_settings::SetKeys(row, Shortcut::ParseChords("CTRL-SHIFT-KEY9 | \""))
+                  && Shortcut::Describe(keys->action) == "CTRL-SHIFT-KEY9 | \"" && mod_settings::SetKeys(row, {})
+                  && Shortcut::Describe(keys->action).empty() && mod_settings::KeysText(row) == "None";
       else
         changed = mod_settings::SetToggle(row, !mod_settings::ToggleValue(row));
       const auto* text = std::get_if<mod_settings::Text>(&row.control);
       Check(changed && (mod_settings::IsDefault(row) == (text && text->image)), "a changed row is not its default");
       Check(mod_settings::ResetRow(row) && mod_settings::IsDefault(row), "a row goes back to its default");
     }
+    // A shortcut is saved like any other setting, whatever its setting was called before.
+    const auto& hotkeys_off = *mod_settings::FindRow("mod.shortcuts.set_hotkeys_disabled");
+    write_bytes("[control]\nsave_settings = true\n[shortcuts]\nset_hotkeys_disble = 'F3'\n");
+    Check(Config::Reload() && mod_settings::KeysText(hotkeys_off) == "F3"
+              && mod_settings::SetKeys(hotkeys_off, Shortcut::ParseChords("F4"))
+              && mod_settings::KeysText(hotkeys_off) == "F4"
+              && ReadConfigText(path).contains("set_hotkeys_disabled = \"F4\""),
+          "a shortcut saves under its own name over a deprecated one");
+    Check(Config::SetSaveSettings(false) && mod_settings::SetKeys(hotkeys_off, {}) && Config::Reload()
+              && mod_settings::KeysText(hotkeys_off) == "None" && ReadConfigText(path).contains("\"F4\""),
+          "an unsaved shortcut lasts for the session without touching the file");
+    const auto& lookup = *mod_settings::FindRow("mod.shortcuts.show_lookup");
+    Check(mod_settings::KeysText(lookup) == "Off" && !mod_settings::KeysOff(lookup).empty()
+              && mod_settings::IsDefault(lookup) && !mod_settings::SetKeys(lookup, Shortcut::ParseChords("F4"))
+              && Config::SetSaveSettings(true),
+          "a shortcut whose group is off cannot be changed");
     write_bytes("[graphics]\nui_scale = \"big\"\n");
     Check(!set_scale(1.0) && ReadConfigText(path).contains("\"big\""), "declines to overwrite another kind of value");
     const auto before_invalid = Config::Sync::Get();

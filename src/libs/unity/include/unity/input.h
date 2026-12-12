@@ -444,6 +444,7 @@ namespace Key
 
   // A panel of the mod's takes the keyboard: until it is given back, IsInputFocused holds whatever has focus.
   void HoldInput(bool held);
+  bool IsInputHeld();
   // A TextMeshPro input field has keyboard focus, so typing must not trigger shortcuts.
   bool IsInputFocused();
   // Takes keyboard focus away from the focused input field. Unity UI only does this on a click elsewhere.

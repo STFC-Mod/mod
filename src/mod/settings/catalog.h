@@ -4,6 +4,7 @@
 // so tests check it against the settings reader; features/settings.cc builds the native rows from it.
 
 #include "config.h"
+#include "shortcuts.h"
 
 #include <cstdint>
 #include <span>
@@ -71,6 +72,11 @@ struct ListItem {
   void (*copy)(Config& to, const Config& from);
 };
 
+// The key chords of one shortcut, changed in the shortcut editor.
+struct Keys {
+  Action action;
+};
+
 // Read-only text, such as where the settings file is.
 struct Info {
   std::string (*text)();
@@ -86,10 +92,10 @@ struct Page {
 struct Row {
   std::string_view page;
   // The TOML setting; empty for Info rows.
-  std::string_view                                           section, key;
-  std::string_view                                           label, help;
-  Timing                                                     timing = Timing::kLive;
-  std::variant<Toggle, Number, Choice, Text, ListItem, Info> control;
+  std::string_view                                                 section, key;
+  std::string_view                                                 label, help;
+  Timing                                                           timing = Timing::kLive;
+  std::variant<Toggle, Number, Choice, Text, ListItem, Keys, Info> control;
 
   // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
   // "mod.info.<label>" for Info rows.
@@ -106,8 +112,8 @@ std::span<const Page> Pages();
 // Rows in display order. The first is [control] save_settings, shown on the Mod Settings page itself.
 std::span<const Row> Rows();
 const Row*           FindRow(std::string_view id);
-// The settings with every word of `query` in their name, help, page or TOML name, in display order. None for a query
-// without words.
+// The settings with every word of `query` in their name, help, page, TOML name or keys, in display order. None for a
+// query without words.
 std::vector<const Row*> SearchRows(std::string_view query);
 
 // The value a row shows. ToggleValue also answers for a ListItem.
@@ -115,6 +121,12 @@ bool        ToggleValue(const Row& row);
 double      NumberValue(const Row& row);
 int         ChoiceValue(const Row& row);
 std::string TextValue(const Row& row);
+// A shortcut's keys: "CTRL-G | F8", "None", or "Off" while its group of shortcuts is.
+std::string KeysText(const Row& row);
+// Why a shortcut cannot be changed, as its group of shortcuts is off; empty when it can.
+std::string_view KeysOff(const Row& row);
+// Why no shortcut works at the moment; empty when they do.
+std::string_view ShortcutsOff();
 
 // Changes a row's setting as the player asked, saving it when [control] save_settings is on. False, with nothing
 // changed, when the settings file cannot take the value. Game thread.
@@ -124,6 +136,8 @@ bool SetNumber(const Row& row, double value);
 bool SetExactNumber(const Row& row, double value);
 bool SetChoice(const Row& row, int index);
 bool SetText(const Row& row, std::string_view text);
+// No chords leaves the shortcut without keys.
+bool SetKeys(const Row& row, const std::vector<KeyChord>& chords);
 
 // Whether the row has the mod's default, and puts it back as a change the player asked for. Info rows have none.
 bool IsDefault(const Row& row);

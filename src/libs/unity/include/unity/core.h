@@ -64,6 +64,14 @@ struct DateTime {
   }
 };
 
+struct Application {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Application">;
+
+  // The game's window has the keyboard.
+  static bool isFocused()
+  { return Class::Get<"isFocused", bool>(); }
+};
+
 // UnityEngine.Object's static members. il2cpp::ObjectClass() is System.Object, a different class.
 struct UnityObject {
   using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Object">;

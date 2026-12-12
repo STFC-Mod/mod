@@ -8,6 +8,7 @@
 #include "features/search_box.h"
 #include "features/settings_dialog.h"
 #include "features/settings_panel.h"
+#include "features/settings_shortcut_editor.h"
 #include "features/settings_text_entry.h"
 #include "image_picker.h"
 #include "mod.h"
@@ -788,19 +789,24 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
 }
 
 // A choice row opens its drawer; the drawer's getter and setter then answer for that row. A text row opens the text box
-// instead.
+// instead, and a shortcut its editor.
 void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   drawer_mod_row = ModDrawerRowOf(_this->Context());
   if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr)
     return OpenModText(_this, *std::exchange(drawer_mod_row, nullptr), *text);
+  if (drawer_mod_row && std::holds_alternative<mod_settings::Keys>(drawer_mod_row->control)) {
+    OpenShortcutEditor(_this->As<unity::Component>(), ModRowFont(_this), *std::exchange(drawer_mod_row, nullptr));
+    return;
+  }
   original(_this);
 }
 
 // --- Choice values ---
 
-// A choice or text row's current value, shown at its right before the arrow. The game's row has no label for it, so the
-// mod adds one to every such row, the game's own included. The label stays with its widget when the game pools it.
+// A choice, text or shortcut row's current value, shown at its right before the arrow. The game's row has no label for
+// it, so the mod adds one to every such row, the game's own included. The label stays with its widget when the game
+// pools it.
 struct ChoiceValueLabel {
   il2cpp::GcHandle widget, text;
   std::string      shown;
@@ -819,6 +825,8 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
       // The row has no room for a whole path.
       return typed->image ? text.substr(text.find_last_of("/\\") + 1) : text;
     }
+    if (std::holds_alternative<mod_settings::Keys>(row->control))
+      return mod_settings::KeysText(*row);
     const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
     const auto  index  = mod_settings::ChoiceValue(*row);
     return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(labels[index]) : std::string();
@@ -1035,10 +1043,11 @@ private:
       return Claim(parent, before, id);
     }
     const auto* choice = std::get_if<mod_settings::Choice>(&row.control);
-    if (choice || std::holds_alternative<mod_settings::Text>(row.control)) {
+    if (choice || std::holds_alternative<mod_settings::Text>(row.control)
+        || std::holds_alternative<mod_settings::Keys>(row.control)) {
       // Like Graphics Settings > Fullscreen: the row opens a drawer of buttons at the side, one per choice. The
-      // row shows its own name, so its identifier is the label; the drawer says which setting it changes. A text row
-      // looks the same and never opens its drawer.
+      // row shows its own name, so its identifier is the label; the drawer says which setting it changes. Text and
+      // shortcut rows look the same and never open their drawer.
       if (!drawer_get_)
         drawer_get_ = DrawerDelegate(2, drawer_get.method());
       if (!drawer_set_)
@@ -1365,6 +1374,7 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
 void ModSettingsFrame()
 {
   TextEntryFrame();
+  ShortcutEditorFrame();
   ModDialogFrame();
   ModPanelsFrame();
   ModSearchFrame();
@@ -1374,6 +1384,10 @@ void ModSettingsFrame()
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
 }
+
+// The game's own shortcuts ask this before they do anything, so they leave the keys to a panel of the mod's too.
+bool ShortcutsManager_get_CanUseShortcuts_Hook(auto original)
+{ return original() && !unity::Key::IsInputHeld(); }
 
 bool InstallModSettings()
 {
@@ -1421,6 +1435,8 @@ bool InstallModSettings()
                GenericButtonWidget_SetWidgetData_Hook);
   IL2CPP_STAGE(hooks, GameSettingsViewController::Class::Method<void(SettingsContainerContext*)>("OnCategorySelected"),
                GameSettingsViewController_OnCategorySelected_Hook);
+  IL2CPP_STAGE(hooks, ShortcutsManager::Class::StaticMethod<bool()>("get_CanUseShortcuts"),
+               ShortcutsManager_get_CanUseShortcuts_Hook);
   return hooks.Commit();
 }
 

@@ -96,6 +96,9 @@ namespace Key
   void HoldInput(bool held)
   { input_held = held; }
 
+  bool IsInputHeld()
+  { return input_held; }
+
   bool IsInputFocused()
   {
     if (input_held)

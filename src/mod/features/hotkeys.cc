@@ -228,6 +228,14 @@ bool HandleShortcuts()
     return false;
   auto& config = Config::Get();
 
+  // A panel of the mod's has the keyboard, and may be recording any key. Escape closes the panel, not the screen.
+  if (unity::Key::IsInputHeld()) {
+    if (!unity::Key::Pressed(unity::KeyCode::Escape))
+      return false;
+    unity::Key::ClearInputFocus();
+    return true;
+  }
+
   if (Shortcut::IsDown(Action::kDisableHotKeys)) {
     HideKeybindBadges();
     config.control.hotkeys_enabled = false;

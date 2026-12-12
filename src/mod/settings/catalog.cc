@@ -4,6 +4,7 @@
 #include "settings/catalog.h"
 
 #include "file.h"
+#include "settings/shortcut_editing.h"
 #include "text.h"
 
 #include <toml++/toml.h>
@@ -219,6 +220,7 @@ namespace
   // --- Pages ---
 
   constexpr std::string_view kControls      = "Controls";
+  constexpr std::string_view kShortcuts     = "Shortcuts";
   constexpr std::string_view kCamera        = "Camera";
   constexpr std::string_view kInterface     = "Interface & Scale";
   constexpr std::string_view kTravel        = "Map & Travel";
@@ -237,14 +239,16 @@ namespace
   constexpr std::string_view kLoading  = "Loading Screens";
   constexpr std::string_view kAdvanced = "Advanced & Configuration";
 
+  // Followed by a page below Shortcuts for each group of them.
   constexpr Page kPages[] = {
-      {kRootTitle, {}},          {kControls, kRootTitle}, {kCamera, kRootTitle},        {kInterface, kRootTitle},
-      {kTravel, kRootTitle},     {kPreviews, kRootTitle}, {kClaims, kRootTitle},        {kOfficers, kRootTitle},
-      {kSearch, kRootTitle},     {kChat, kRootTitle},     {kNotifications, kRootTitle}, {kHidden, kNotifications},
+      {kRootTitle, {}},          {kControls, kRootTitle}, {kShortcuts, kRootTitle}, {kCamera, kRootTitle},
+      {kInterface, kRootTitle},  {kTravel, kRootTitle},   {kPreviews, kRootTitle},  {kClaims, kRootTitle},
+      {kOfficers, kRootTitle},   {kSearch, kRootTitle},   {kChat, kRootTitle},      {kNotifications, kRootTitle},
+      {kHidden, kNotifications},
 #if _WIN32
       {kNotify, kNotifications},
 #endif
-      {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},       {kAdvanced, kRootTitle},
+      {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},   {kAdvanced, kRootTitle},
   };
 
   // --- Choices ---
@@ -552,9 +556,7 @@ namespace
             "Kept in the settings file",
             "Settings that stay in the settings file.",
             Timing::kLive,
-            Info{[] {
-              return std::string("Shortcuts, sync, [patches] and [config] are edited in the settings file.");
-            }}},
+            Info{[] { return std::string("Sync, [patches] and [config] are edited in the settings file."); }}},
     };
     AddBanners<&Config::Ui::disabled_banner_types>(rows, kHidden, "disabled_banner_types",
                                                    "On hides this type of banner.");
@@ -562,6 +564,9 @@ namespace
     AddBanners<&Config::Ui::notify_banner_types>(rows, kNotify, "notify_banner_types",
                                                  "On also shows this type of banner as a Windows notification.");
 #endif
+    for (const auto& shortcut : ShortcutLabels())
+      rows.push_back({shortcut.page, "shortcuts", Shortcut::SettingOf(shortcut.action).key, shortcut.label,
+                      shortcut.help, Timing::kLive, Keys{shortcut.action}});
     return rows;
   }
 
@@ -580,7 +585,16 @@ namespace
 } // namespace
 
 std::span<const Page> Pages()
-{ return kPages; }
+{
+  static const auto pages = [] {
+    std::vector<Page> all(std::begin(kPages), std::end(kPages));
+    for (const auto& shortcut : ShortcutLabels())
+      if (all.back().title != shortcut.page)
+        all.push_back({shortcut.page, kShortcuts});
+    return all;
+  }();
+  return pages;
+}
 
 std::span<const Row> Rows()
 {
@@ -615,7 +629,9 @@ std::vector<const Row*> SearchRows(std::string_view query)
   std::vector<const Row*> found;
   for (const auto& row : Rows())
     if (!row.section.empty()
-        && SearchMatches(std::format("{} {} {}.{} {}", row.label, row.page, row.section, row.key, row.help), query))
+        && SearchMatches(
+            std::format("{} {} {}.{} {} {}", row.label, row.page, row.section, row.key, row.help, KeysText(row)),
+            query))
       found.push_back(&row);
   return found;
 }
@@ -643,6 +659,42 @@ int ChoiceValue(const Row& row)
 std::string TextValue(const Row& row)
 { return Config::SettingText(row.section, row.key); }
 
+std::string KeysText(const Row& row)
+{
+  const auto* keys = std::get_if<Keys>(&row.control);
+  if (!keys)
+    return {};
+  if (!KeysOff(row).empty())
+    return "Off";
+  auto text = Shortcut::Describe(keys->action);
+  return text.empty() ? "None" : text;
+}
+
+std::string_view KeysOff(const Row& row)
+{
+  const auto& control = Config::Get().control;
+  const auto* keys    = std::get_if<Keys>(&row.control);
+  const auto  tier    = keys ? Shortcut::SettingOf(keys->action).tier : Shortcut::Tier::kAlways;
+  if (tier != Shortcut::Tier::kAlways && !control.hotkeys_extended)
+    return "This shortcut is off. Turn on Extended shortcut actions on the Controls page to use it.";
+  if (tier == Shortcut::Tier::kExperimental && !control.enable_experimental)
+    return "This shortcut is experimental and off. Set enable_experimental = true under [control] in the settings file "
+           "to use it.";
+  return {};
+}
+
+std::string_view ShortcutsOff()
+{
+  const auto& config = Config::Get();
+  if (!config.patches.hotkeyhooks)
+    return "The mod's shortcuts are not in use: hotkeyhooks is off under [patches] in the settings file.";
+  if (config.control.use_scopely_hotkeys)
+    return "The mod's shortcuts are not in use: the game's own shortcuts are, as set on the Controls page.";
+  if (!config.control.hotkeys_enabled)
+    return "The mod's shortcuts are turned off at the moment.";
+  return {};
+}
+
 namespace
 {
   // Saves a text that the reader turns into something else, such as a list.
@@ -661,6 +713,17 @@ bool SetText(const Row& row, std::string_view text)
   const auto* control = std::get_if<Text>(&row.control);
   text                = StripAsciiWhitespace(text);
   return control && control->refuse(text).empty() && SetParsedText(row, std::string(text), control->copy);
+}
+
+bool SetKeys(const Row& row, const std::vector<KeyChord>& chords)
+{
+  const auto* keys = std::get_if<Keys>(&row.control);
+  if (!keys || !KeysOff(row).empty())
+    return false;
+  // A blank setting would also do, but NONE says that it is meant.
+  return Config::SetValue(row.section, row.key,
+                          toml::value<std::string>(chords.empty() ? "NONE" : Shortcut::ChordsText(chords)),
+                          [keys, &chords](Config&) { Shortcut::Bind(keys->action, chords); });
 }
 
 bool SetToggle(const Row& row, bool value)
@@ -719,6 +782,9 @@ namespace
   std::string DefaultSettingText(const Row& row)
   { return Defaults().table[row.section][row.key].value_or(std::string()); }
 
+  std::vector<KeyChord> DefaultKeys(const Keys& keys)
+  { return Shortcut::ParseChords(Shortcut::SettingOf(keys.action).fallback); }
+
   std::string DefaultLabel(const Row& row)
   {
     auto& config = *Defaults().config;
@@ -730,6 +796,8 @@ namespace
       return FormatNumber(*number, number->read(config));
     if (const auto* choice = std::get_if<Choice>(&row.control))
       return std::string(choice->labels.at(choice->read(config)));
+    if (const auto* keys = std::get_if<Keys>(&row.control))
+      return Shortcut::ChordsText(DefaultKeys(*keys));
     const auto text = DefaultSettingText(row);
     return text.empty() ? std::string(std::get<Text>(row.control).blank) : text;
   }
@@ -746,6 +814,9 @@ bool IsDefault(const Row& row)
     return NumberValue(row) == number->read(config);
   if (const auto* choice = std::get_if<Choice>(&row.control))
     return ChoiceValue(row) == choice->read(config);
+  // One that is off has no keys to put back.
+  if (const auto* keys = std::get_if<Keys>(&row.control))
+    return !KeysOff(row).empty() || Shortcut::Describe(keys->action) == Shortcut::ChordsText(DefaultKeys(*keys));
   return row.section.empty() || TextValue(row) == DefaultSettingText(row);
 }
 
@@ -760,6 +831,8 @@ bool ResetRow(const Row& row)
     return SetExactNumber(row, number->whole ? number->read(config) : FloatPrecision(number->read(config)));
   if (const auto* choice = std::get_if<Choice>(&row.control))
     return SetChoice(row, choice->read(config));
+  if (const auto* keys = std::get_if<Keys>(&row.control))
+    return SetKeys(row, DefaultKeys(*keys));
   return SetText(row, DefaultSettingText(row));
 }
 

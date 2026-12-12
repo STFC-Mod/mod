@@ -805,6 +805,10 @@ void ModSettingsCatalog()
       Check(row.section.empty(), "Info rows name no setting");
       continue;
     }
+    if (const auto* keys = std::get_if<Keys>(&row.control)) {
+      Check(row.key == Shortcut::SettingOf(keys->action).key, "a shortcut row names its own setting");
+      continue;
+    }
     Check(defaults[row.section][row.key].node() != nullptr, "every Mod Settings row is a setting the reader knows");
     const auto read_back = [&](const toml::node& value) {
       toml::table file, effective;
@@ -877,6 +881,7 @@ void ModSettingsCatalog()
   const auto finds = [](std::string_view query, std::string_view key) {
     return std::ranges::any_of(SearchRows(query), [key](const Row* row) { return row->key == key; });
   };
+  Load("", true, true);
   for (const auto& row : Rows())
     Check(row.section.empty() || (finds(row.label, row.key) && finds(row.key, row.key)),
           "a setting is found by its name and its TOML name");
@@ -895,8 +900,11 @@ void ModSettingsCatalog()
   }
   for (const auto& page : Pages())
     Check(page.title == kRootTitle
-              || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; }),
-          "every Mod Settings page has rows");
+              || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; })
+              || std::ranges::any_of(Pages(), [&](const Page& below) { return below.parent == page.title; }),
+          "every Mod Settings page has rows or pages");
+  Check(finds("recall ship", "action_recall") && finds("pgup", "ui_scaleup"),
+        "a shortcut is found by its name and its keys");
   const Number scale{nullptr, nullptr, 0.2f, 2.0f, 0.05f, false, "x", 1e-300, HUGE_VAL};
   Check(Snap(scale, 0.61) == 0.6 && FormatNumber(scale, 0.6) == "0.6x", "sliders snap to their step");
   const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms", 0, 2000};
