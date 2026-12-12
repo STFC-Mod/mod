@@ -23,6 +23,8 @@ struct ObjectViewerBaseWidget : Widget<NavigationInteractionUIContext> {
 
   VisibilityController* visibilityController()
   { return Field<"_visibilityController", VisibilityController*>(); }
+  NavigationInteractionUIContext* CanvasContext()
+  { return Get<"CanvasContext", NavigationInteractionUIContext*>(); }
   ParentObjectViewerViewController* Parent()
   { return Get<"Parent", ParentObjectViewerViewController*>(); }
   void HideAllViewers()

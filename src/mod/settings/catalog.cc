@@ -57,6 +57,13 @@ namespace
   constexpr double LowestNumber(double slider_min)
   { return slider_min > 0.0 ? std::numeric_limits<double>::min() : slider_min; }
 
+  // The row with its slider reading Off at zero.
+  Row OffAtZero(Row row)
+  {
+    std::get<Number>(row.control).zero = "Off";
+    return row;
+  }
+
   // The row with its typed values kept between `minimum` and `maximum`.
   Row Limited(Row row, double minimum, double maximum = kAnyNumber)
   {
@@ -378,6 +385,10 @@ namespace
                    {"none", "warp", "jump"},
                    ReadEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>,
                    WriteEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>}},
+        OffAtZero(NUMBER(kTravel, ui, instant_warp_jump_after, "Jump when a warp takes", kLive, "s", 0.0f, 600.0f, 5.0f,
+                         "Jump without asking when the warp would take at least this long. Ships in the lists below "
+                         "follow their list instead. Shorter warps, and jumps you cannot make or pay for, use Instant "
+                         "warp auto-confirm.")),
         Ships<&Config::Ui::instant_warp_auto_jump>(
             kTravel, "instant_warp_auto_jump", "Always jump with these ships",
             "Ship names, separated by commas, that always take the instant jump. * is every ship.", true),
@@ -902,6 +913,8 @@ std::string NumberLimits(const Number& number)
 
 std::string FormatNumber(const Number& number, double value)
 {
+  if (value == 0.0 && !number.zero.empty())
+    return std::string(number.zero);
   std::string text;
   if (number.whole) {
     text = std::format("{}", std::llround(value));

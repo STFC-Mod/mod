@@ -830,6 +830,11 @@ instant_warp_auto_jump = ""
 # Comma-separated ship hull names to always regular warp; use "*" for all ships or leave blank for none
 instant_warp_auto_warp = ""
 
+# Jump instead of warping when the warp would take at least this many seconds; 0 turns this off
+#   The jump is paid for without asking. Ships in the three lists above follow their list instead, and
+#   auto_confirm_instant_warp answers for shorter warps and when the ship cannot jump or you cannot pay for it.
+instant_warp_jump_after = 0
+
 # Subgroup: Banners
 # -----------------
 
