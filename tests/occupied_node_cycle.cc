@@ -11,10 +11,11 @@ int main()
   const auto    start = Cycle::Clock::time_point{};
   const Address origin{4, 5'000'000'011LL, 1};
   const int64_t node = 9'000'000'011LL, fleet = 8'000'000'022LL;
-  assert(!cycle.Begin(origin, node, node, start));
+  assert(!cycle.Begin(origin, node, node, start, true));
   assert(!cycle.Active());
-  assert(!cycle.Begin({}, node, fleet, start));
-  assert(cycle.Begin(origin, node, fleet, start));
+  assert(!cycle.Begin({}, node, fleet, start, true));
+  assert(cycle.Begin(origin, node, fleet, start, true));
+  assert(cycle.AwaitingOccupant() && cycle.phase == Cycle::Phase::kAwaitLoot);
   assert(cycle.node == node && cycle.occupant == fleet);
   assert(cycle.Matches(origin, node, start));
   assert(cycle.Matches(origin, 0, start + 1s));
@@ -41,6 +42,10 @@ int main()
   cycle.phase = Cycle::Phase::kLoot;
   assert(cycle.Matches(origin, fleet, start + 103s));
   assert(!cycle.Matches(origin, node, start + 103s));
+  assert(cycle.NextFromOccupant(true) == Cycle::Phase::kStrength);
+  assert(cycle.NextFromOccupant(false) == Cycle::Phase::kAwaitLoot); // Manually closed the first view.
+  cycle.phase = Cycle::Phase::kStrength;
+  assert(cycle.NextFromOccupant(false) == Cycle::Phase::kAwaitMining);
   // From ship strength the cycle returns to the node's mining card, which it then holds while it stays selected.
   cycle.Wait(Cycle::Phase::kAwaitMining, start + 104s);
   assert(cycle.Active() && cycle.Pending());
@@ -65,8 +70,16 @@ int main()
   assert(ShortDuration(11100) == "3h 05m" && ShortDuration(187200) == "2d 4h");
   assert(MiningLine("Parsteel", 12345, 1200, 11100) == "Parsteel | 12,345 left | 1,200/h | 3h 05m");
   assert(MiningLine("", -3, 0, NAN) == "Mining | 0 left");
-  assert(cycle.Begin(origin, node, fleet + 1, start + 105s));
+  assert(cycle.Begin(origin, node, fleet + 1, start + 105s, false));
   assert(cycle.occupant == fleet + 1);
+  assert(cycle.AwaitingOccupant() && cycle.phase == Cycle::Phase::kAwaitStrength);
+  assert(cycle.Matches(origin, fleet + 1, start + 106s));
+  assert(!cycle.Matches(origin, fleet, start + 106s)); // A stale occupant must not receive the new order.
+  assert(!cycle.Matches(origin, fleet + 1, start + 107s));
+  cycle.phase = Cycle::Phase::kStrength;
+  assert(cycle.NextFromOccupant(false) == Cycle::Phase::kAwaitLoot);
+  cycle.phase = Cycle::Phase::kLoot;
+  assert(cycle.NextFromOccupant(true) == Cycle::Phase::kAwaitMining);
   AutoOpen auto_open;
   assert(!auto_open.Observe(origin, node, fleet, false, start));
   assert(!auto_open.Observe(origin, node, fleet, true, start));

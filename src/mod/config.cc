@@ -523,7 +523,11 @@ void SaveEffective(const toml::table& effective, bool create_settings)
 {
   if (create_settings) {
     spdlog::info("creating {} with the default settings", File::Config());
-    Save(effective, File::Config(), false);
+    auto defaults = effective;
+    // An omitted mining binding tracks Action View. Save its resolved chord only in the runtime vars.
+    if (auto* shortcuts = defaults["shortcuts"].as_table())
+      shortcuts->erase("cycle_mining_preview");
+    Save(defaults, File::Config(), false);
   }
   spdlog::info("writing the settings in effect to {}", File::Vars());
   Save(effective, File::Vars(), true);
@@ -670,6 +674,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"audioeventhooks", &Patches::audioeventhooks},
       {"bufffixhooks", &Patches::bufffixhooks},
       {"cargoformathooks", &Patches::cargoformathooks},
+      {"opcindicatorhooks", &Patches::opcindicatorhooks},
       {"chatpatches", &Patches::chatpatches},
       {"chattitledisplayhooks", &Patches::chattitledisplayhooks},
       {"cosmeticsorthooks", &Patches::cosmeticsorthooks},
@@ -872,6 +877,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "extend_donation_max", u.extend_donation_max);
   r.Read("ui", "show_cargo_default", u.show_cargo_default);
   r.Read("ui", "show_player_cargo", u.show_player_cargo);
+  r.Read("ui", "mining_preview_auto_open", u.mining_preview_auto_open);
+  r.Read("ui", "mining_preview_cargo_first", u.mining_preview_cargo_first);
+  r.Read("ui", "highlight_opc_fleets", u.highlight_opc_fleets);
+  r.Read("ui", "fleet_hud_opc_eta", u.fleet_hud_opc_eta);
   r.Read("ui", "show_station_cargo", u.show_station_cargo);
   r.Read("ui", "show_hostile_cargo", u.show_hostile_cargo);
   r.Read("ui", "show_armada_cargo", u.show_armada_cargo);

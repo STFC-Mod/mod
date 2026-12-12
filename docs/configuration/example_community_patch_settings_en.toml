@@ -320,6 +320,8 @@ bufffixhooks = true
 # Enable the Can build filter in ship construction.
 canbuildfilterhooks = true
 cargoformathooks = true
+# Enable the hooks for own-fleet OPC highlighting and mining estimates.
+opcindicatorhooks = true
 chatpatches = true
 
 # Enable chat player-title visibility hooks.
@@ -552,6 +554,9 @@ action_secondary = "TAB|MOUSE4"
 
 # V or Mouse2
 action_view = "V|MOUSE2"
+
+# Cycle an occupied node, its ship and its cargo. Omit to follow action_view, or use NONE to unbind.
+# cycle_mining_preview = "V|MOUSE2"
 
 # Requires Kir'Shara artifact
 toggle_queue = "CTRL-Q"
@@ -978,6 +983,19 @@ show_hostile_cargo = true
 
 # Set to true to always show the rewards for selected ships/stations
 show_player_cargo = true
+
+# Start inspecting other players' occupied mining nodes when player cargo opens automatically.
+# Turn this off to start the inspection only with the mining preview shortcut.
+mining_preview_auto_open = true
+
+# Start with cargo, then show ship strength, then the mining card. False swaps the first two views.
+mining_preview_cargo_first = true
+
+# Highlight your deployed ships when their cargo exceeds the protected capacity.
+highlight_opc_fleets = true
+
+# Show when your mining ship will exceed protected capacity or finish the node safely.
+fleet_hud_opc_eta = true
 
 # Set to true to always show the rewards for selected ships/stations
 show_station_cargo = true

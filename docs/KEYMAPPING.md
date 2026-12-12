@@ -67,15 +67,20 @@ Actions depend on the selected ship and target.
 | Recall or repair | `R\|MOUSE3` | `action_recall`, `action_repair` |
 | Cancel warp | `SPACE\|MOUSE1` | `action_recall_cancel` |
 | Toggle cargo view | `V\|MOUSE2` | `action_view` |
+| Cycle mining node, ship, and cargo | Follows `action_view` | `cycle_mining_preview` |
 | Toggle Kir'Shara queue | `CTRL-Q` | `toggle_queue` |
 | Clear the queue | `CTRL-C` | `action_queue_clear` |
 | Cycle instant-warp confirmation | `ALT-I` | `toggle_instant_warp` |
 
 The Kir'Shara queue requires the artifact.
-On a mining node occupied by another player, `action_view` opens the occupying ship's cargo. Further presses cycle
-through ship strength, the node's own mining card with its resource data, and back to cargo. With `show_cargo_default`
-and `show_player_cargo` enabled, selecting the occupied node opens cargo automatically. Changing targets or leaving the system cancels the
-inspection. If the viewer cannot load within two seconds, select the node again.
+On a mining node occupied by another player, the mining preview shortcut opens the ship's cargo, then cycles through
+ship strength and back to the node's own mining card. Set `[ui].mining_preview_cargo_first` to `false` to show ship
+strength before cargo. The shortcut follows `action_view` by default, including custom bindings. You can bind it
+separately or set it to `NONE`.
+
+When `show_cargo_default` and `show_player_cargo` are enabled, selecting an occupied node starts the preview
+automatically. Set `[ui].mining_preview_auto_open` to `false` to start only with the shortcut. Changing targets or
+leaving the system cancels the inspection. If the viewer cannot load within two seconds, select the node again.
 
 `[control].select_timer` sets the ship-selection double-tap interval in milliseconds.
 In ship management (Manage), the ship selection shortcuts switch to the corresponding dock's ship.

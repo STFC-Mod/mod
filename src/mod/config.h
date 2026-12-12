@@ -162,6 +162,7 @@ public:
     bool audioeventhooks            = true;
     bool bufffixhooks               = true;
     bool cargoformathooks           = true;
+    bool opcindicatorhooks          = true;
     bool chatpatches                = true;
     bool chattitledisplayhooks      = true;
     bool cosmeticsorthooks          = true;
@@ -349,12 +350,16 @@ public:
     bool extend_donation_slider    = true;
     int  extend_donation_max       = 80;
 
-    bool show_cargo_default    = true;
-    bool show_player_cargo     = true;
-    bool show_station_cargo    = true;
-    bool show_hostile_cargo    = true;
-    bool show_armada_cargo     = true;
-    bool instant_cargo_counter = true;
+    bool show_cargo_default         = true;
+    bool show_player_cargo          = true;
+    bool show_station_cargo         = true;
+    bool show_hostile_cargo         = true;
+    bool show_armada_cargo          = true;
+    bool mining_preview_auto_open   = true;
+    bool mining_preview_cargo_first = true;
+    bool highlight_opc_fleets       = true;
+    bool fleet_hud_opc_eta          = true;
+    bool instant_cargo_counter      = true;
     // Decimal places in abbreviated cargo values such as 1.25M.
     int cargo_significant_decimals = 2;
 
