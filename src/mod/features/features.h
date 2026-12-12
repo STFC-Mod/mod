@@ -117,6 +117,8 @@ void InstallFleetActions();
 bool TargetViewerShown();
 // The number keys. True when the key was used.
 bool SelectShipShortcuts();
+// Drop expired retry state even when another shortcut consumes this frame.
+void RetireFleetReplay();
 // Discards deferred fleet actions and selection double taps at the reload boundary.
 void ResetFleetShortcuts();
 // Select current and the queue switch. True when the key was used.

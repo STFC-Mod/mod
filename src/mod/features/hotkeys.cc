@@ -226,6 +226,7 @@ bool HandleShortcuts()
 {
   if (!hotkeys_installed)
     return false;
+  RetireFleetReplay();
   auto& config = Config::Get();
 
   if (Shortcut::IsDown(Action::kDisableHotKeys)) {

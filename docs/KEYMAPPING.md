@@ -73,7 +73,7 @@ Actions depend on the selected ship and target.
 
 The Kir'Shara queue requires the artifact.
 Enable **Protect queue from primary action** in Mod Settings or set
-`[control].primary_protects_queue = true` to block primary actions while the selected ship has queued targets.
+`[control].primary_protects_queue = true` to block primary fleet commands while the selected ship has queued targets.
 Queueing and clearing remain available. A Cancel warp shortcut on the same key is also blocked for that press.
 Use the native cancel button or bind `action_recall_cancel` to another key for a separate cancel.
 On a mining node occupied by another player, `action_view` opens the occupying ship's cargo. Further presses cycle
