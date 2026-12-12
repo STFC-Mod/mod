@@ -134,6 +134,13 @@ struct FleetLabelProfile {
 };
 
 // Ship names from a comma list, each split by ShipNameWords, or every ship for "*".
+// The banner types [ui] disabled_banner_types and notify_banner_types can name, each with its ToastState.
+struct BannerType {
+  std::string_view name;
+  int              state;
+};
+std::vector<BannerType> BannerTypes();
+
 struct ShipFilter {
   std::vector<std::vector<std::string>> names;
   bool                                  all = false;
@@ -154,6 +161,8 @@ public:
   static bool SetSaveSettings(bool enabled);
   static bool SetValue(std::string_view section, std::string_view key, const toml::node& value,
                        const std::function<void(Config&)>& apply);
+  // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
+  static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.
   static bool SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled);
   // The frame tick's check: reloads once the settings file has changed and then stayed unchanged for a second.

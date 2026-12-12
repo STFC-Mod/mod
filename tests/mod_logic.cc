@@ -716,6 +716,31 @@ void ModSettingsCatalog()
       for (int i = 0; i < static_cast<int>(choice->values.size()); ++i)
         Check(choice->read(*read_back(toml::value<std::string>(choice->values[i]))) == i,
               "a choice reads back as written");
+    } else if (const auto* text = std::get_if<Text>(&row.control)) {
+      Check(text->refuse("").empty(), "a text setting can be cleared");
+      const auto config = read_back(toml::value<std::string>("U.S.S. Enterprise, Botany Bay"));
+      auto       copied = Config::Parse({}, defaults, false);
+      text->copy(*copied, *config);
+      const auto& ui = copied->ui;
+      Check(ui.instant_warp_auto_jump.names.size() + ui.instant_warp_auto_warp.names.size()
+                    + ui.instant_warp_always_ask.names.size() + ui.pinned_ships.size()
+                == 2,
+            "a text setting copies its own list");
+      Check(text->refuse("U.S.S. Enterprise, Botany Bay").empty(), "a text setting takes ship names");
+      Check(!text->refuse("Botany Bay, *").empty(), "every ship is not one ship of a list");
+      Check(!text->refuse("Botany Bay, --").empty() && !text->refuse("Botany\nBay").empty(),
+            "unusable names are refused");
+    } else if (const auto* item = std::get_if<ListItem>(&row.control)) {
+      for (const bool on : {true, false, true}) {
+        const auto before = read_back(toml::value<std::string>("Victory, Defeat"));
+        const auto after  = read_back(toml::value<std::string>(item->with(*before, item->name, on)));
+        Check(item->has(*after, item->name) == on, "a list row changes its own name");
+        for (const auto& other : Rows())
+          if (const auto* name = std::get_if<ListItem>(&other.control);
+              name && other.key == row.key && name->name != item->name)
+            Check(name->has(*after, name->name) == name->has(*before, name->name),
+                  "a list row leaves the other names alone");
+      }
     }
   }
   for (const auto& page : Pages())

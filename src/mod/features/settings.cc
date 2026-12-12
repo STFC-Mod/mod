@@ -110,10 +110,10 @@ ModRowRef ModRowOf(SettingsOptionContext* option)
   return label ? ParseModRowId(label->Identifier()) : ModRowRef{};
 }
 
-// The drawers of the mod's choice rows, each held for as long as the page, by the row it changes.
+// The drawers of the mod's choice and text rows, each held for as long as the page, by the row it changes.
 std::map<il2cpp::Object*, std::pair<il2cpp::GcHandle, const Row*>> mod_drawers;
 
-// The Choice row of a drawer row the mod added; null for the game's own.
+// The Choice or Text row of a drawer row the mod added; null for the game's own.
 const Row* ModDrawerRowOf(DropdownDrawerOptionContext* option)
 {
   if (!option || !settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(option->Query())))
@@ -414,17 +414,31 @@ void GenericButtonWidget_SetWidgetData_Hook(auto original, GenericButtonWidget* 
   }
 }
 
-// A choice row opens its drawer; the drawer's getter and setter then answer for that row.
+void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_settings::Text& text)
+{
+  TextEntry entry;
+  entry.title  = row.DisplayLabel();
+  entry.value  = mod_settings::TextValue(row);
+  entry.help   = row.help;
+  entry.refuse = text.refuse;
+  entry.save   = [&row](const std::string& typed) { return mod_settings::SetText(row, typed); };
+  OpenTextEntry(widget->As<unity::Component>(), ModRowFont(widget), std::move(entry));
+}
+
+// A choice row opens its drawer; the drawer's getter and setter then answer for that row. A text row opens the text box
+// instead.
 void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   drawer_mod_row = ModDrawerRowOf(_this->Context());
+  if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr)
+    return OpenModText(_this, *std::exchange(drawer_mod_row, nullptr), *text);
   original(_this);
 }
 
 // --- Choice values ---
 
-// A choice row's current value, shown at its right before the arrow. The game's row has no label for it, so the mod
-// adds one to every such row, the game's own included. The label stays with its widget when the game pools it.
+// A choice or text row's current value, shown at its right before the arrow. The game's row has no label for it, so the
+// mod adds one to every such row, the game's own included. The label stays with its widget when the game pools it.
 struct ChoiceValueLabel {
   il2cpp::GcHandle widget, text;
   std::string      shown;
@@ -436,6 +450,10 @@ std::vector<ChoiceValueLabel> choice_value_labels;
 std::string ChoiceValueText(DropdownDrawerOptionContext* option)
 {
   if (const auto* row = ModDrawerRowOf(option)) {
+    if (const auto* typed = std::get_if<mod_settings::Text>(&row->control)) {
+      auto text = mod_settings::TextValue(*row);
+      return text.empty() ? std::string(typed->blank) : text;
+    }
     const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
     const auto  index  = mod_settings::ChoiceValue(*row);
     return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(labels[index]) : std::string();
@@ -616,7 +634,8 @@ private:
       return false;
     const auto id     = row.Id();
     const auto before = parent->ChildCount();
-    if (std::holds_alternative<mod_settings::Toggle>(row.control)) {
+    if (std::holds_alternative<mod_settings::Toggle>(row.control)
+        || std::holds_alternative<mod_settings::ListItem>(row.control)) {
       if (!toggle_get_)
         toggle_get_ = Delegate<SettingsContext::AddToggle>("AddToggle", 2, toggle_get.method());
       if (!toggle_set_)
@@ -635,14 +654,16 @@ private:
           query_.Get<SettingsDelegate>(), nullptr, number->whole, number->slider_min, number->slider_max);
       return Claim(parent, before, id);
     }
-    if (const auto* choice = std::get_if<mod_settings::Choice>(&row.control)) {
+    const auto* choice = std::get_if<mod_settings::Choice>(&row.control);
+    if (choice || std::holds_alternative<mod_settings::Text>(row.control)) {
       // Like Graphics Settings > Fullscreen: the row opens a drawer of buttons at the side, one per choice. The
-      // row shows its own name, so its identifier is the label; the drawer says which setting it changes.
+      // row shows its own name, so its identifier is the label; the drawer says which setting it changes. A text row
+      // looks the same and never opens its drawer.
       if (!drawer_get_)
         drawer_get_ = DrawerDelegate(2, drawer_get.method());
       if (!drawer_set_)
         drawer_set_ = DrawerDelegate(1, drawer_set.method());
-      std::vector<std::string_view> labels(choice->labels.begin(), choice->labels.end());
+      const std::vector<std::string_view> labels = choice ? choice->labels : std::vector<std::string_view>{row.label};
       auto drawer = il2cpp::GcHandle::Strong(DropdownDrawerDataContext::New(labels, drawer_set_.Get<SettingsDelegate>(),
                                                                             drawer_get_.Get<SettingsDelegate>()));
       if (!drawer)

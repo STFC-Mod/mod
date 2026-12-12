@@ -50,6 +50,25 @@ struct Choice {
   void (*write)(Config&, int);
 };
 
+// Text typed into the text box, such as a list of ship names.
+struct Text {
+  // Why a typed text cannot be used; empty when it can.
+  std::string (*refuse)(std::string_view text);
+  // Copies the setting from one set of settings to another.
+  void (*copy)(Config& to, const Config& from);
+  // What the row shows while the setting is blank.
+  std::string_view blank;
+};
+
+// One name of a setting that lists some of a fixed set of names, shown as its own on/off row.
+struct ListItem {
+  std::string_view name;
+  bool (*has)(const Config&, std::string_view name);
+  // The whole setting with `name` switched on or off.
+  std::string (*with)(const Config&, std::string_view name, bool on);
+  void (*copy)(Config& to, const Config& from);
+};
+
 // Read-only text, such as where the settings file is.
 struct Info {
   std::string (*text)();
@@ -65,12 +84,13 @@ struct Page {
 struct Row {
   std::string_view page;
   // The TOML setting; empty for Info rows.
-  std::string_view                           section, key;
-  std::string_view                           label, help;
-  Timing                                     timing = Timing::kLive;
-  std::variant<Toggle, Number, Choice, Info> control;
+  std::string_view                                           section, key;
+  std::string_view                                           label, help;
+  Timing                                                     timing = Timing::kLive;
+  std::variant<Toggle, Number, Choice, Text, ListItem, Info> control;
 
-  // Unique among rows: "mod.graphics.zoom", or "mod.info.<label>" for Info rows.
+  // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
+  // "mod.info.<label>" for Info rows.
   std::string Id() const;
   // The label as shown, marked when the change waits for a restart.
   std::string DisplayLabel() const;
@@ -85,10 +105,11 @@ std::span<const Page> Pages();
 std::span<const Row> Rows();
 const Row*           FindRow(std::string_view id);
 
-// The value a row shows.
-bool   ToggleValue(const Row& row);
-double NumberValue(const Row& row);
-int    ChoiceValue(const Row& row);
+// The value a row shows. ToggleValue also answers for a ListItem.
+bool        ToggleValue(const Row& row);
+double      NumberValue(const Row& row);
+int         ChoiceValue(const Row& row);
+std::string TextValue(const Row& row);
 
 // Changes a row's setting as the player asked, saving it when [control] save_settings is on. False, with nothing
 // changed, when the settings file cannot take the value. Game thread.
@@ -97,6 +118,7 @@ bool SetNumber(const Row& row, double value);
 // As SetNumber, without snapping to the slider's step; `value` comes from ParseNumber.
 bool SetExactNumber(const Row& row, double value);
 bool SetChoice(const Row& row, int index);
+bool SetText(const Row& row, std::string_view text);
 
 // A number snapped to its slider step and kept to float precision, as it is written to TOML.
 double Snap(const Number& number, double value);

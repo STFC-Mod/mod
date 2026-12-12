@@ -89,6 +89,91 @@ namespace
     { labels, values, ReadEnum<MOD_FIELD(section, key)>, WriteEnum<MOD_FIELD(section, key)> }                          \
   }
 
+  // --- Lists and text ---
+
+  template <auto Member> void CopyUi(Config& to, const Config& from)
+  { to.ui.*Member = from.ui.*Member; }
+
+  std::string RefuseShips(std::string_view text, bool all_allowed)
+  {
+    if (std::ranges::any_of(text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
+      return "Use a single line of text.";
+    if (StripAsciiWhitespace(text) == "*")
+      return all_allowed ? "" : "Name each ship. Only the warp lists take * for every ship.";
+    for (const auto& name : StrSplit(text, ',')) {
+      if (name.contains('*'))
+        return all_allowed ? "Use * on its own, for every ship."
+                           : "Name each ship. Only the warp lists take * for every ship.";
+      if (SearchText(name).empty())
+        return std::format("\"{}\" is not a ship name.", name);
+    }
+    return {};
+  }
+
+  template <auto Member>
+  Row Ships(std::string_view page, std::string_view key, std::string_view label, std::string_view help,
+            bool all_allowed)
+  {
+    return {page,
+            "ui",
+            key,
+            label,
+            help,
+            Timing::kLive,
+            Text{all_allowed ? +[](std::string_view text) { return RefuseShips(text, true); }
+                             : +[](std::string_view text) { return RefuseShips(text, false); },
+                 CopyUi<Member>, "None"}};
+  }
+
+  int BannerState(std::string_view name)
+  {
+    for (const auto& type : BannerTypes())
+      if (type.name == name)
+        return type.state;
+    return -1;
+  }
+
+  template <auto Member> bool HasBanner(const Config& config, std::string_view name)
+  { return std::ranges::contains(config.ui.*Member, BannerState(name)); }
+
+  template <auto Member> std::string WithBanner(const Config& config, std::string_view name, bool on)
+  {
+    std::string text;
+    for (const auto& type : BannerTypes())
+      if (type.name == name ? on : std::ranges::contains(config.ui.*Member, type.state))
+        text += (text.empty() ? "" : ", ") + std::string(type.name);
+    return text;
+  }
+
+  // "ArmadaBattleWon" as "Armada battle won".
+  std::string BannerLabel(std::string_view name)
+  {
+    std::string label;
+    for (const char c : name) {
+      const bool upper = c >= 'A' && c <= 'Z';
+      if (upper && !label.empty())
+        label += ' ';
+      label += upper && !label.empty() ? static_cast<char>(c - 'A' + 'a') : c;
+    }
+    return label;
+  }
+
+  // A row for each banner type, on when the list names it.
+  template <auto Member>
+  void AddBanners(std::vector<Row>& rows, std::string_view page, std::string_view key, std::string_view help)
+  {
+    static const auto labels = [] {
+      std::vector<std::string> made;
+      for (const auto& type : BannerTypes())
+        made.push_back(BannerLabel(type.name));
+      return made;
+    }();
+    const auto types = BannerTypes();
+    for (size_t i = 0; i < types.size(); ++i)
+      rows.push_back({page, "ui", key, labels[i], help, Timing::kLive,
+                      ListItem{types[i].name, HasBanner<Member>, WithBanner<Member>, CopyUi<Member>}});
+  }
+
   // --- Pages ---
 
   constexpr std::string_view kControls      = "Controls";
@@ -101,16 +186,23 @@ namespace
   constexpr std::string_view kSearch        = "Search & Filters";
   constexpr std::string_view kChat          = "Chat";
   constexpr std::string_view kNotifications = "Notifications";
-  constexpr std::string_view kHud           = "HUD Buttons";
-  constexpr std::string_view kLabels        = "Fleet Labels";
-  constexpr std::string_view kLoading       = "Loading Screens";
-  constexpr std::string_view kAdvanced      = "Advanced & Configuration";
+  constexpr std::string_view kHidden        = "Hidden Banners";
+#if _WIN32
+  constexpr std::string_view kNotify = "Windows Notifications";
+#endif
+  constexpr std::string_view kHud      = "HUD Buttons";
+  constexpr std::string_view kLabels   = "Fleet Labels";
+  constexpr std::string_view kLoading  = "Loading Screens";
+  constexpr std::string_view kAdvanced = "Advanced & Configuration";
 
   constexpr Page kPages[] = {
-      {kRootTitle, {}},      {kControls, kRootTitle}, {kCamera, kRootTitle},        {kInterface, kRootTitle},
-      {kTravel, kRootTitle}, {kPreviews, kRootTitle}, {kClaims, kRootTitle},        {kOfficers, kRootTitle},
-      {kSearch, kRootTitle}, {kChat, kRootTitle},     {kNotifications, kRootTitle}, {kHud, kRootTitle},
-      {kLabels, kRootTitle}, {kLoading, kRootTitle},  {kAdvanced, kRootTitle},
+      {kRootTitle, {}},          {kControls, kRootTitle}, {kCamera, kRootTitle},        {kInterface, kRootTitle},
+      {kTravel, kRootTitle},     {kPreviews, kRootTitle}, {kClaims, kRootTitle},        {kOfficers, kRootTitle},
+      {kSearch, kRootTitle},     {kChat, kRootTitle},     {kNotifications, kRootTitle}, {kHidden, kNotifications},
+#if _WIN32
+      {kNotify, kNotifications},
+#endif
+      {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},       {kAdvanced, kRootTitle},
   };
 
   // --- Choices ---
@@ -240,6 +332,17 @@ namespace
                    {"none", "warp", "jump"},
                    ReadEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>,
                    WriteEnum<MOD_FIELD(ui, auto_confirm_instant_warp)>}},
+        Ships<&Config::Ui::instant_warp_auto_jump>(
+            kTravel, "instant_warp_auto_jump", "Always jump with these ships",
+            "Ship names, separated by commas, that always take the instant jump. * is every ship.", true),
+        Ships<&Config::Ui::instant_warp_auto_warp>(
+            kTravel, "instant_warp_auto_warp", "Always warp with these ships",
+            "Ship names, separated by commas, that always take the regular warp. * is every ship.", true),
+        Ships<&Config::Ui::instant_warp_always_ask>(
+            kTravel, "instant_warp_always_ask", "Always ask for these ships",
+            "Ship names, separated by commas, that always show the instant-warp prompt, whatever the other lists say. "
+            "* is every ship.",
+            true),
 
         // Previews & Cargo
         TOGGLE(kPreviews, ui, disable_preview_locate, "Block Locate with an open preview", kLive,
@@ -298,6 +401,10 @@ namespace
                "Double-click a ship in the fleet management dock to assign it."),
         TOGGLE(kOfficers, ui, dock_syncmanagement, "Keep dock selection in sync", kLive,
                "Keep the dock selection in sync with Manage Ships."),
+        Ships<&Config::Ui::pinned_ships>(kOfficers, "pinned_ships", "Pinned ships",
+                                         "Ship names, separated by commas, always listed first in the fleet "
+                                         "management dock.",
+                                         false),
         TOGGLE(kOfficers, ui, officer_sort, "Below Deck Ability sorting", kRestart,
                "Restore the Below Deck Ability officer sort option."),
         TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
@@ -395,10 +502,15 @@ namespace
             "Settings that stay in the settings file.",
             Timing::kLive,
             Info{[] {
-              return std::string("Shortcuts, ship lists, banner lists, sync, [patches] and [config] are edited in the "
-                                 "settings file.");
+              return std::string("Shortcuts, sync, [patches] and [config] are edited in the settings file.");
             }}},
     };
+    AddBanners<&Config::Ui::disabled_banner_types>(rows, kHidden, "disabled_banner_types",
+                                                   "On hides this type of banner.");
+#if _WIN32
+    AddBanners<&Config::Ui::notify_banner_types>(rows, kNotify, "notify_banner_types",
+                                                 "On also shows this type of banner as a Windows notification.");
+#endif
     return rows;
   }
 
@@ -426,7 +538,13 @@ std::span<const Row> Rows()
 }
 
 std::string Row::Id() const
-{ return section.empty() ? std::format("mod.info.{}", label) : std::format("mod.{}.{}", section, key); }
+{
+  if (section.empty())
+    return std::format("mod.info.{}", label);
+  if (const auto* item = std::get_if<ListItem>(&control))
+    return std::format("mod.{}.{}.{}", section, key, item->name);
+  return std::format("mod.{}.{}", section, key);
+}
 
 std::string Row::DisplayLabel() const
 { return timing == Timing::kRestart ? std::format("{} (restart)", label) : std::string(label); }
@@ -441,6 +559,8 @@ const Row* FindRow(std::string_view id)
 
 bool ToggleValue(const Row& row)
 {
+  if (const auto* item = std::get_if<ListItem>(&row.control))
+    return item->has(Config::Get(), item->name);
   const auto* toggle = std::get_if<Toggle>(&row.control);
   return toggle && toggle->field(Config::Get());
 }
@@ -457,8 +577,33 @@ int ChoiceValue(const Row& row)
   return choice ? choice->read(Config::Get()) : -1;
 }
 
+std::string TextValue(const Row& row)
+{ return Config::SettingText(row.section, row.key); }
+
+namespace
+{
+  // Saves a text that the reader turns into something else, such as a list.
+  bool SetParsedText(const Row& row, const std::string& text, void (*copy)(Config&, const Config&))
+  {
+    return Config::SetValue(row.section, row.key, toml::value<std::string>(text), [&row, &text, copy](Config& config) {
+      toml::table file, effective;
+      file.insert(row.section, toml::table{{row.key, text}});
+      copy(config, *Config::Parse(file, effective, false));
+    });
+  }
+} // namespace
+
+bool SetText(const Row& row, std::string_view text)
+{
+  const auto* control = std::get_if<Text>(&row.control);
+  text                = StripAsciiWhitespace(text);
+  return control && control->refuse(text).empty() && SetParsedText(row, std::string(text), control->copy);
+}
+
 bool SetToggle(const Row& row, bool value)
 {
+  if (const auto* item = std::get_if<ListItem>(&row.control))
+    return SetParsedText(row, item->with(Config::Get(), item->name, value), item->copy);
   const auto* toggle = std::get_if<Toggle>(&row.control);
   if (!toggle)
     return false;

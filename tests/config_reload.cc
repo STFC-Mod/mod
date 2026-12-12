@@ -255,6 +255,17 @@ int main()
     Check(set_hud("never") && ReadConfigText(path).contains("hud_missions = \"never\"")
               && Config::Get().ui.hud_missions == MissionHudVisibility::kNever,
           "a choice saves its name");
+    const auto set_pins = [](std::string_view value) {
+      return Config::SetValue("ui", "pinned_ships", toml::value<std::string>(value), [](Config&) {});
+    };
+    Check(set_pins("Botany Bay, \"Kos'Karii\"")
+              && Config::SettingText("ui", "pinned_ships") == "Botany Bay, \"Kos'Karii\""
+              && Config::Get().ui.pinned_ships.size() == 2,
+          "a text setting is shown as it was saved");
+    Check(Config::SetSaveSettings(false) && set_pins("Centurion")
+              && Config::SettingText("ui", "pinned_ships") == "Centurion" && !ReadConfigText(path).contains("Centurion")
+              && Config::SetSaveSettings(true),
+          "an unsaved text is shown too");
     write_bytes("[graphics]\nui_scale = \"big\"\n");
     Check(!set_scale(1.0) && ReadConfigText(path).contains("\"big\""), "declines to overwrite another kind of value");
     const auto before_invalid = Config::Sync::Get();

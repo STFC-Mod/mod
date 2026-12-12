@@ -609,6 +609,14 @@ std::string_view NotificationSoundName(NotificationSound sound)
   return found == std::end(kNotificationSounds) ? "none" : found->name;
 }
 
+std::vector<BannerType> BannerTypes()
+{
+  std::vector<BannerType> types;
+  for (const auto& [name, state] : kBannerTypes)
+    types.push_back({name, std::to_underlying(state)});
+  return types;
+}
+
 std::unique_ptr<Config> Config::Parse(const toml::table& file, toml::table& effective, bool log_values)
 {
   std::unique_ptr<Config> config(new Config);
@@ -713,6 +721,14 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
   if (!Reload())
     apply(Get());
   return true;
+}
+
+std::string Config::SettingText(std::string_view section, std::string_view key)
+{
+  for (const auto& edit : session_edits)
+    if (edit.section == section && edit.key == key)
+      return edit.value[key].value_or(std::string());
+  return applied_file[section][key].value_or(std::string());
 }
 
 bool Config::SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled)
