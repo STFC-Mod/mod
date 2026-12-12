@@ -692,6 +692,8 @@ template <typename T> struct List : Object {
   { Call<"set_Item">(index, value); }
   void Add(T value)
   { Call<"Add">(value); }
+  void Insert(int32_t index, T value)
+  { Call<"Insert">(index, value); }
   void RemoveAt(int32_t index)
   { Call<"RemoveAt">(index); }
   void Clear()

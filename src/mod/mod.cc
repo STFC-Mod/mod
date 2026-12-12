@@ -79,10 +79,7 @@ void LogSeparator()
 
 void LogBanner()
 {
-  if constexpr (VERSION_PATCH && sizeof(VERSION_COMMIT_HASH) > 1)
-    spdlog::info("Initializing STFC Community Mod ({} [{}])", VER_PRODUCT_VERSION_STR, VERSION_COMMIT_HASH);
-  else
-    spdlog::info("Initializing STFC Community Mod ({})", VER_PRODUCT_VERSION_STR);
+  spdlog::info("Initializing STFC Community Mod ({})", ModVersion());
   spdlog::info("");
   spdlog::info("{}", File::Profile().empty() ? "Using standard names" : "Using custom names");
   spdlog::info("  Log: {}", File::Log());
@@ -398,6 +395,13 @@ int il2cpp_init_Hook(auto original, const char* domain_name)
   return result;
 }
 } // namespace
+
+std::string ModVersion()
+{
+  if constexpr (VERSION_PATCH && sizeof(VERSION_COMMIT_HASH) > 1)
+    return VER_PRODUCT_VERSION_STR " [" VERSION_COMMIT_HASH "]";
+  return VER_PRODUCT_VERSION_STR;
+}
 
 bool ModReloading()
 { return reload_gate.suspended; }

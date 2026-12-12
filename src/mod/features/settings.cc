@@ -1,7 +1,8 @@
 // [patches] nativesettingshooks adds the Mod Settings pages to the game's Settings screen, with a row for each setting
 // in settings/catalog.cc and a box that filters them all, and leaves out the game's Modify Shortcuts entry unless
 // [control] show_modify_shortcuts, or the game's own shortcuts being in use, calls for it. Every row that opens a
-// drawer of choices, the game's own included, also shows its current choice.
+// drawer of choices, the game's own included, also shows its current choice, and the General page shows the mod's
+// version below the game's.
 #include "config.h"
 #include "features/features.h"
 #include "features/search_box.h"
@@ -9,6 +10,7 @@
 #include "features/settings_panel.h"
 #include "features/settings_text_entry.h"
 #include "image_picker.h"
+#include "mod.h"
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
 #include "text.h"
@@ -1068,6 +1070,46 @@ private:
   il2cpp::GcHandle query_, text_, toggle_get_, toggle_set_, slider_get_, slider_set_, drawer_get_, drawer_set_;
 };
 
+// --- Mod Version ---
+
+// A row below Game Version on the game's General page, with the same Copy button.
+mod_settings::NativeCallback<Il2CppString*> mod_version_get;
+mod_settings::NativeCallback<void>          mod_version_copy;
+
+Il2CppString* ModVersionGet(Il2CppObject*, const MethodInfo*)
+{ return il2cpp::NewString(ModVersion()); }
+
+void ModVersionCopy(Il2CppObject* director, const MethodInfo*)
+{ static_cast<SettingsSectionDirector*>(director)->CopyText(ModVersion()); }
+
+void AddModVersion(SettingsSectionDirector* director, SettingsContext* context, SettingsContainerContext* root)
+{
+  constexpr std::string_view kGameVersion = "game_settings_option_18";
+  for (auto* child : *root->Children()) {
+    auto* page = child ? child->As<SettingsContainerContext>() : nullptr;
+    if (!page || !page->Children())
+      continue;
+    for (auto* option : *page->Children()) {
+      auto* game = option && option->HasLabel(kGameVersion) ? option->As<ButtonAndTextOptionContext>() : nullptr;
+      auto* copy = game && game->Button() ? game->Button()->MainText() : nullptr;
+      if (!copy)
+        continue;
+      const auto factory = SettingsContext::Class::Method<SettingsContext::AddButtonAndText>("AddButtonAndText");
+      const auto press   = SettingsContext::Delegate(factory, 3, director, mod_version_copy.method());
+      const auto get     = SettingsContext::Delegate(factory, 4, director, mod_version_get.method());
+      const auto before  = page->ChildCount();
+      if (!press || !get)
+        return;
+      context->Call<"AddButtonAndText", SettingsContext::AddButtonAndText>(
+          page, il2cpp::NewString("Mod Version"), il2cpp::NewString(copy->Identifier()), press.Get<SettingsDelegate>(),
+          get.Get<SettingsDelegate>(), il2cpp::NewString(""));
+      if (page->ChildCount() == before + 1)
+        page->MoveLastChildAfter(game);
+      return;
+    }
+  }
+}
+
 // --- Filter box ---
 
 // The box in the title bar of the Mod Settings page, hidden on every other page. While it has text, the page lists the
@@ -1295,6 +1337,7 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
   for (auto* child : *root->Children())
     if (!child || child->HasLabel(mod_settings::kRootTitle))
       return;
+  AddModVersion(_this, context, root);
 
   // The matches of the last Settings screen go with its drawers.
   mod_search.drawers.clear();
@@ -1350,6 +1393,8 @@ bool InstallModSettings()
       || !slider_value_click.Initialize(InstanceMethodLike<SliderOptionWidget>(IL2CPP_TYPE_VOID, {}).Info(),
                                         SliderValueClick)
       || !row_help_click.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(), RowHelpClick)
+      || !mod_version_get.Initialize(text.Info(), ModVersionGet)
+      || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)
       || !PrepareModPanels()) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;

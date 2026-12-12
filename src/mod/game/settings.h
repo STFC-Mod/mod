@@ -99,6 +99,19 @@ struct SettingsContainerContext : SettingsOptionContext {
   { Call<"AddChild", void(SettingsOptionContext*)>(child); }
   void RemoveChild(SettingsOptionContext* child)
   { Call<"RemoveChild", void(SettingsOptionContext*)>(child); }
+  // Moves the last child to just after `sibling`, one of the others. The game can only add at the end.
+  void MoveLastChildAfter(SettingsOptionContext* sibling)
+  {
+    auto*         children = Field<"_children", il2cpp::List<SettingsOptionContext*>*>();
+    const int32_t last     = children ? children->Count() - 1 : 0;
+    for (int32_t i = 0; i < last - 1; ++i)
+      if ((*children)[i] == sibling) {
+        auto* child = (*children)[last];
+        children->RemoveAt(last);
+        children->Insert(i + 1, child);
+        return;
+      }
+  }
 };
 
 struct SettingsCategoryContext : SettingsContainerContext {
@@ -107,6 +120,13 @@ struct SettingsCategoryContext : SettingsContainerContext {
 
 struct ToggleOptionContext : SettingsOptionContext {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "ToggleOptionContext">;
+};
+
+// A row with a text and a button, such as Game Version with its Copy button.
+struct ButtonAndTextOptionContext : SettingsOptionContext {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "ButtonAndTextOptionContext">;
+  GenericButtonContext* Button()
+  { return Get<"ButtonContext", GenericButtonContext*>(); }
 };
 
 struct SliderOptionContext : SettingsOptionContext {
@@ -205,6 +225,9 @@ struct SettingsSectionDirector : il2cpp::Object {
   // Lends a mod callback that the Settings screen calls through a delegate bound to the director.
   static il2cpp::Method Donor(Il2CppTypeEnum result, std::initializer_list<Il2CppTypeEnum> params)
   { return InstanceMethodLike<SettingsSectionDirector>(result, params); }
+  // Puts `text` on the clipboard, as the Copy buttons on the General page do.
+  void CopyText(std::string_view text)
+  { Call<"CopyText">(il2cpp::NewString(text)); }
 };
 
 struct SettingsContext : il2cpp::Object {
@@ -218,6 +241,9 @@ struct SettingsContext : il2cpp::Object {
   // Parent, label, drawer, query. The row opens the drawer at the side of the screen.
   using AddDropdownDrawer = void(SettingsContainerContext*, Il2CppString*, DropdownDrawerDataContext*,
                                  SettingsDelegate*);
+  // Parent, label, button text, button callback, getter, button icon.
+  using AddButtonAndText = void(SettingsContainerContext*, Il2CppString*, Il2CppString*, SettingsDelegate*,
+                                SettingsDelegate*, Il2CppString*);
   // Parent, label, getter, query.
   using AddText = void(SettingsContainerContext*, Il2CppString*, SettingsDelegate*, SettingsDelegate*);
 
