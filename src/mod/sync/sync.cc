@@ -86,11 +86,26 @@ namespace
       pending_jobs.Push({ProcessOwnProfile, std::move(input)});
   }
 
+  // The processor of a platform group the events stream reads, or null: the listed events and the score notifications
+  // the game sends after a scoring action.
+  Processor EventProcessor(PlatformEntityGroup::Kind kind)
+  {
+    switch (kind) {
+      case PlatformEntityGroup::Kind::EventsModel:
+        return ProcessEvents;
+      case PlatformEntityGroup::Kind::EventNotification:
+        return ProcessEventNotifications;
+      default:
+        return nullptr;
+    }
+  }
+
   // Platform responses (store offers among them) pass through the same registry code as game server responses. Only
-  // the store groups are read from them, and only while a target wants a stream that reads them: unlike the
-  // categories above, a target that turns them on waits for the next store refresh. Each processor runs only for its
-  // own options, and a target receives only the streams it enables. Store bundles are also kept while only the
-  // order stream is on, because orders are resolved against the last snapshot.
+  // the store and event groups are read from them, and only while a target wants a stream that reads them: unlike the
+  // categories above, a target that turns them on waits for the next store or events refresh. Each processor runs
+  // only for its own options, and a target receives only the streams it enables. Store bundles are also kept while
+  // only the order stream is on, because orders are resolved against the last snapshot. Event rankings, which list
+  // other players, are never used, logged or sent.
   void HandlePlatformResponse(PlatformServiceResponse* response)
   {
     const auto  config  = Config::Sync::Get();
@@ -101,13 +116,22 @@ namespace
       const auto kind = entity_group->Type();
       const bool order_kind =
           kind == PlatformEntityGroup::Kind::OrderVirtualGood || kind == PlatformEntityGroup::Kind::OrdersVirtualGood;
-      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind ? entity_group->Group() : nullptr;
+      const auto event_processor = EventProcessor(kind);
+      if (event_processor && !options.events)
+        continue;
+      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind || event_processor
+                        ? entity_group->Group()
+                        : nullptr;
       if (!group)
         continue;
       const auto bytes = group->Span();
       const auto push  = [&](Processor process) {
         pending_jobs.Push({process, {.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}}});
       };
+      if (event_processor) {
+        push(event_processor);
+        continue;
+      }
       if (order_kind) {
         // One order, or the list of orders a bulk purchase arrives as.
         if (options.store_orders)
@@ -146,7 +170,7 @@ namespace
     } else if (service_response) {
       const auto  config  = Config::Sync::Get();
       const auto& options = config->options;
-      if (options.store_offers || options.store_bundles || options.store_orders)
+      if (options.store_offers || options.store_bundles || options.store_orders || options.events)
         if (auto* platform = service_response->As<PlatformServiceResponse>())
           HandlePlatformResponse(platform);
     }
