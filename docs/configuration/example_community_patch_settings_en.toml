@@ -139,7 +139,7 @@ show_modify_shortcuts = false
 # Enable experimental features
 enable_experimental = false
 
-# The repair shortcut also claims free repair speedups and spends speedups down to the free time.
+# After starting a repair and asking for help, further presses of the repair shortcut open the speedups, spend them down to the free time, and take the free repair.
 repair_speedups = true
 
 # Save changes made in the in-game Mod settings to the configuration file. When disabled, those changes apply only for the current session.

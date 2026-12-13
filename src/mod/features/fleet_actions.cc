@@ -1,11 +1,12 @@
 // The selected fleet and the target viewers in space: selecting ships with the number keys, engaging, scanning,
 // mining, queueing, warping, recalling and repairing from the keyboard, dismissing viewers with Escape, opening a
 // target's cargo when it is scanned, inspecting occupied mining nodes, the action queue switch, re-enabling
-// ability buttons whose cooldown ended, and [control] repair_speedups.
+// ability buttons whose cooldown ended, and the repair key's stages with [control] repair_speedups.
 
 #include "config.h"
 #include "features/features.h"
 #include "features/occupied_node_cycle.h"
+#include "features/repair_stage.h"
 #include "shortcuts.h"
 
 #include "game/app.h"
@@ -137,115 +138,103 @@ bool JoinWaveDefense()
   return false;
 }
 
-// Requests `type` on the fleet when it is in one of `states`. With `help_state`, a fleet in that state (or one the
-// action was just requested for) also asks its alliance for help.
+// Requests `type` on the fleet when it is in one of `states`.
 bool RequestFleetAction(FleetLocalViewController* panel, FleetPlayerData* fleet, ActionType type,
-                        std::span<const FleetState> states, FleetState help_state = FleetState::Unknown)
+                        std::span<const FleetState> states)
 {
   bool requested = false;
   if (std::ranges::contains(states, fleet->CurrentState())) {
     NavigationSectionManager::HideInteraction();
     requested = panel->RequestAction(fleet, type, 0, ActionBehaviour::Default);
   }
-  if (help_state != FleetState::Unknown && (requested || fleet->CurrentState() == help_state))
-    requested = panel->RequestAction(fleet, type, 0, ActionBehaviour::AskHelp) || requested;
   spdlog::trace("[Hotkeys] action {} on fleet {} in state {}: {}", type.flagValue, fleet->Id(),
                 std::to_underlying(fleet->CurrentState()), requested);
   return requested;
 }
 
-// --- Repair speedups ---
+// --- Repair ---
 
-// A repair press keeps working on its fleet for a few seconds: once the repair runs, it asks for the game's speedup,
-// which finishes the repair for free within the free time and otherwise opens the speedup popup. There it presses the
-// one-click button, whose speedups stop at the free time, then asks once more to take the free repair. It never
-// spends latinum: the speedup asks for the popup rather than the instant price, and the popup's instant button is
-// never pressed.
-struct RepairSpeedups {
+// Each repair press does one stage: start the repair, ask the alliance for help, open the speedup popup, press its
+// one-click button, whose speedups stop at the free time, and take the free repair. It never spends latinum: the
+// speedup asks for the popup rather than the instant price, and the popup's instant button is never pressed.
+struct RepairPress {
   using Clock = std::chrono::steady_clock;
 
   int64_t           fleet_id = 0;
-  Clock::time_point deadline{};
-  // The game answers through the server; wait this long after each step before the next.
-  Clock::time_point next_step{};
-  int32_t           speedups_requested = 0;
-  bool              tokens_used        = false;
-  bool              saw_repairing      = false;
+  int32_t           job_id   = 0;
+  RepairStage       stage    = RepairStage::kNone;
+  Clock::time_point at{};
+  // Kept for the job: the game may refuse the help, and later presses must get past it.
+  bool asked_help = false;
 };
 
-std::optional<RepairSpeedups> repair_speedups;
+RepairPress last_repair_press;
 
-constexpr auto kRepairSpeedupsWindow = std::chrono::seconds(6);
-constexpr auto kRepairSpeedupsStep   = std::chrono::milliseconds(1500);
+// The game answers through the server. The same stage again within this time is the same request.
+constexpr auto kRepairAnswerTime = std::chrono::milliseconds(1500);
 
-void StartRepairSpeedups(FleetPlayerData* fleet)
+bool DoRepairStage(FleetLocalViewController* panel, FleetPlayerData* fleet, RepairStage stage)
 {
-  if (!Config::Get().control.repair_speedups)
-    return;
-  const auto now  = RepairSpeedups::Clock::now();
-  repair_speedups = RepairSpeedups{.fleet_id = fleet->Id(), .deadline = now + kRepairSpeedupsWindow};
-}
-
-void RepairSpeedupsFrame()
-{
-  if (!repair_speedups)
-    return;
-  auto&      chain = *repair_speedups;
-  const auto now   = RepairSpeedups::Clock::now();
-  if (!Config::Get().control.repair_speedups || now > chain.deadline) {
-    repair_speedups.reset();
-    return;
-  }
-  if (now < chain.next_step)
-    return;
-
-  // Another fleet selected ends it, so a speedup never lands on a ship the player has moved on from.
-  auto* panel = FleetBarViewController::NewestPanel();
-  auto* fleet = panel ? panel->fleet() : nullptr;
-  if (!fleet || fleet->Id() != chain.fleet_id) {
-    repair_speedups.reset();
-    return;
-  }
-  if (fleet->CurrentState() != FleetState::Repairing) {
-    // Before the repair starts there is nothing to speed up yet; after it ends there is nothing left to do.
-    if (chain.saw_repairing)
-      repair_speedups.reset();
-    return;
-  }
-  chain.saw_repairing = true;
-
-  if (SpeedupPopupShown()) {
-    // A second popup means the speedups did not reach the free time; it is the player's to decide.
-    if (chain.tokens_used || !PressOneClickSpeedup()) {
-      repair_speedups.reset();
-      return;
-    }
-    spdlog::info("[RepairSpeedups] spending speedups on the repair of fleet {}", chain.fleet_id);
-    chain.tokens_used = true;
-    chain.next_step   = now + kRepairSpeedupsStep;
-    chain.deadline    = now + kRepairSpeedupsWindow;
-    return;
-  }
-
-  // The first request takes the free repair or opens the popup; the second takes the free repair after the speedups.
-  if (chain.speedups_requested >= (chain.tokens_used ? 2 : 1)) {
-    repair_speedups.reset();
-    return;
-  }
   // As the game's speedup button does: with RequestConfirmation the repair job opens the speedup popup, or finishes
   // a repair within the free time. A bare Speedup asks to pay the instant price in latinum instead.
   constexpr auto kSpeedup = static_cast<ActionBehaviour>(std::to_underlying(ActionBehaviour::Speedup)
                                                          | std::to_underlying(ActionBehaviour::RequestConfirmation));
-  auto*          fleets    = FleetsManager::Instance();
-  const bool     requested = fleets && fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
-  spdlog::trace("[RepairSpeedups] speedup on fleet {}: {}", chain.fleet_id, requested);
-  if (!requested) {
-    repair_speedups.reset();
-    return;
+  switch (stage) {
+    case RepairStage::kStart:
+      NavigationSectionManager::HideInteraction();
+      return panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::Default);
+    case RepairStage::kAskHelp:
+      return panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::AskHelp);
+    case RepairStage::kSpendSpeedups:
+      if (!PressOneClickSpeedup())
+        return false;
+      spdlog::info("[Hotkeys] spending speedups on the repair of fleet {}", fleet->Id());
+      return true;
+    case RepairStage::kOpenSpeedups:
+    case RepairStage::kFinish: {
+      auto* fleets = FleetsManager::Instance();
+      return fleets && fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
+    }
+    case RepairStage::kNone:
+      break;
   }
-  ++chain.speedups_requested;
-  chain.next_step = now + kRepairSpeedupsStep;
-  chain.deadline  = now + kRepairSpeedupsWindow;
+  return false;
+}
+
+void RepairFleet(FleetLocalViewController* panel, FleetPlayerData* fleet)
+{
+  const auto state     = fleet->CurrentState();
+  const bool repairing = state == FleetState::Repairing;
+  auto*      job       = repairing ? fleet->Job() : nullptr;
+  const auto job_id    = job ? job->Id() : 0;
+  const auto status    = repairing ? fleet->GetActionStatus(ActionType::Repair) : ActionStatus::Unknown;
+  const bool same_job  = last_repair_press.fleet_id == fleet->Id() && last_repair_press.job_id == job_id;
+  const bool asked     = same_job && last_repair_press.asked_help;
+
+  const auto stage = NextRepairStage({
+      .can_start = state == FleetState::Docked || state == FleetState::Destroyed,
+      .repairing = repairing,
+      .free      = status == ActionStatus::InProgress_Free || status == ActionStatus::Complete,
+      .help_open = status == ActionStatus::InProgress_AskForHelp && !asked,
+      .popup     = job && SpeedupPopupJob() == job_id,
+      .speedups  = Config::Get().control.repair_speedups,
+  });
+  const auto now   = RepairPress::Clock::now();
+  // Still waiting for the last request: the same stage again, or a popup that closed before its speedups arrived.
+  const bool waiting =
+      same_job && now - last_repair_press.at < kRepairAnswerTime
+      && (stage == last_repair_press.stage
+          || (stage == RepairStage::kOpenSpeedups && last_repair_press.stage == RepairStage::kSpendSpeedups));
+  if (stage == RepairStage::kNone || waiting)
+    return;
+
+  const bool requested = DoRepairStage(panel, fleet, stage);
+  spdlog::trace("[Hotkeys] repair stage {} on fleet {} with status {}: {}", std::to_underlying(stage), fleet->Id(),
+                std::to_underlying(status), requested);
+  const bool asked_now = stage == RepairStage::kAskHelp;
+  if (requested || asked_now)
+    last_repair_press = {
+        .fleet_id = fleet->Id(), .job_id = job_id, .stage = stage, .at = now, .asked_help = asked || asked_now};
 }
 
 // Acts on a shown pre-scan card. Returns true when the press was used, including when it was deferred to the next
@@ -397,13 +386,10 @@ void ActOnSelectedFleet(const FleetPress& pressed)
 
   static constexpr std::array kRecallable{FleetState::IdleInSpace, FleetState::Impulsing, FleetState::Mining,
                                           FleetState::Capturing};
-  static constexpr std::array kRepairable{FleetState::Docked, FleetState::Destroyed};
   if (pressed.recall && RequestFleetAction(panel, fleet, ActionType::Recall, kRecallable))
     return;
-  if (pressed.repair) {
-    RequestFleetAction(panel, fleet, ActionType::Repair, kRepairable, FleetState::Repairing);
-    StartRepairSpeedups(fleet);
-  }
+  if (pressed.repair)
+    RepairFleet(panel, fleet);
 }
 
 void ViewSelectedFleet(FleetPlayerData* fleet)
@@ -429,7 +415,7 @@ VisibilityController* ShownTargetCargo(PreScanTargetWidget* pre_scan, int64_t ex
     if (!target || target->Id() != expected_fleet)
       return nullptr;
   }
-  auto* cargo   = rewards ? rewards->rewardsController() : nullptr;
+  auto* cargo = rewards ? rewards->rewardsController() : nullptr;
   return cargo && ControllerShown(pre_scan->visibilityController()) ? cargo : nullptr;
 }
 
@@ -891,9 +877,9 @@ void ResetFleetShortcuts()
   ClearOccupiedInspection();
   occupied_auto_open = {};
   pending_replay.reset();
-  repair_speedups.reset();
-  fleet_last_press = {};
-  fleet_last_index = -1;
+  last_repair_press = {};
+  fleet_last_press  = {};
+  fleet_last_index  = -1;
 }
 
 bool SelectShipShortcuts()
@@ -1010,8 +996,6 @@ void InstallFleetActions()
 const Feature kQueueSwitch{"QueueSwitch", &Config::Patches::testpatches, InstallQueueSwitch};
 // Frame work only, installed with the hotkeys it was introduced with.
 const Feature kAbilityButtons{"AbilityButtons", &Config::Patches::hotkeyhooks, nullptr, AbilityButtonsFrame};
-
-const Feature kRepairSpeedups{"RepairSpeedups", &Config::Patches::hotkeyhooks, nullptr, RepairSpeedupsFrame};
 
 const Feature kOccupiedNodeInspection{"OccupiedNodeInspection", &Config::Patches::hotkeyhooks, nullptr,
                                       OccupiedInspectionFrame};

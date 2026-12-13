@@ -79,7 +79,7 @@ namespace
       {Action::kToggleQueue, kFleet, "Turn action queue on or off", "Turn the Kir'Shara action queue on or off."},
       {Action::kActionRecall, kFleet, "Recall ship", "Recall the selected ship."},
       {Action::kActionRecallCancel, kFleet, "Cancel recall", "Stop the selected ship's recall."},
-      {Action::kActionRepair, kFleet, "Repair ship", "Repair the selected ship."},
+      {Action::kActionRepair, kFleet, "Repair ship", "Repair the selected ship, one stage for each press."},
       {Action::kSelectShip1, kFleet, "Select ship 1", kSelectHelp},
       {Action::kSelectShip2, kFleet, "Select ship 2", kSelectHelp},
       {Action::kSelectShip3, kFleet, "Select ship 3", kSelectHelp},

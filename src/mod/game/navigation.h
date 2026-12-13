@@ -272,7 +272,7 @@ struct BookmarksManager : MonoSingleton<BookmarksManager> {
 };
 
 struct ResourcesUtilities {
-  using Class = il2cpp::Class<"Assembly-CSharp", "", "ResourcesUtilities">;
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "", "ResourcesUtilities">;
 
   // `cost` is a List<ResourceCostData>.
   static bool CanAfford(il2cpp::Object* cost)

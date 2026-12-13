@@ -11,6 +11,13 @@
 #include <span>
 #include <string>
 
+struct Job : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "Job">;
+
+  int32_t Id()
+  { return Get<"Id", int32_t>(); }
+};
+
 struct ByteString : il2cpp::Object {
   using Class = il2cpp::Class<"Google.Protobuf", "Google.Protobuf", "ByteString">;
 
