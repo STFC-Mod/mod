@@ -45,7 +45,8 @@ namespace
   bool InputFocused(EventSystem* event_system)
   {
     auto* selected = event_system ? event_system->currentSelectedGameObject() : nullptr;
-    auto* field    = selected ? selected->GetComponent<TMP_InputField>() : nullptr;
+    // A closed dialog's button can stay selected after it is destroyed.
+    auto* field = Alive(selected) ? selected->GetComponent<TMP_InputField>() : nullptr;
     return field && field->isFocused();
   }
 } // namespace

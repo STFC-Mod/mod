@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
 struct NavigationZoom;
 enum class NodeDepth : int32_t;
@@ -111,7 +112,6 @@ bool SelectManagedDock(int32_t index);
 extern const Feature kQueueSwitch;
 extern const Feature kAbilityButtons;
 extern const Feature kOccupiedNodeInspection;
-extern const Feature kRepairSpeedups;
 // The pre-scan cargo hooks; installed with the hotkeys.
 void InstallFleetActions();
 // A target or object viewer card is open in space.
@@ -214,8 +214,8 @@ extern const Feature kSkipRevealSequence;
 extern const Feature kArtifactExchange;
 // The primary action presses the speedup popup's one-click button. True when the key must not reach the game.
 bool SpeedupShortcuts();
-// A speedup popup with its one-click button is showing.
-bool SpeedupPopupShown();
+// The id of the job the shown speedup popup is for, when it has its one-click button.
+std::optional<int32_t> SpeedupPopupJob();
 // Presses the speedup popup's one-click button, which spends the speedups the game picks. True when pressed.
 bool PressOneClickSpeedup();
 

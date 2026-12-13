@@ -5,6 +5,7 @@
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
+#include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
 #include "features/toast_text.h"
 #include "reload.h"
@@ -992,6 +993,37 @@ void InstantWarpChoices()
   }
 }
 
+void RepairStages()
+{
+  using enum RepairStage;
+  Check(NextRepairStage({.speedups = true}) == kNone, "a ship in space has nothing to repair");
+  RepairProgress repair{.can_start = true, .speedups = true};
+  Check(NextRepairStage(repair) == kStart, "the first press only starts the repair");
+  repair = {.repairing = true, .help_open = true, .speedups = true};
+  Check(NextRepairStage(repair) == kAskHelp, "help comes before speedups");
+  repair.help_open = false;
+  Check(NextRepairStage(repair) == kOpenSpeedups, "a repair past the free time opens the speedups");
+  repair.popup = true;
+  Check(NextRepairStage(repair) == kSpendSpeedups, "an open popup spends its speedups");
+  repair.free = true;
+  Check(NextRepairStage(repair) == kFinish, "a repair in the free time never spends speedups");
+  repair.popup = false;
+  Check(NextRepairStage(repair) == kFinish, "help alone can reach the free time");
+  repair = {.repairing = true, .help_open = true};
+  Check(NextRepairStage(repair) == kAskHelp, "help does not need the speedup setting");
+  repair = {.repairing = true, .free = true, .popup = true};
+  Check(NextRepairStage(repair) == kNone, "without the setting, a press never speeds a repair up");
+
+  using namespace std::chrono_literals;
+  Check(RepairWait(kStart, kStart) >= 3s, "a second press waits for the server to start the repair");
+  Check(RepairWait(kSpendSpeedups, kOpenSpeedups) >= 3s, "speedups on their way are not asked for again");
+  Check(RepairWait(kFinish, kFinish) >= 3s && RepairWait(kFinish, kStart) >= 3s, "a finish is asked for once");
+  Check(RepairWait(kOpenSpeedups, kOpenSpeedups) < 2s, "a closed popup can be opened again");
+  Check(RepairWait(kStart, kAskHelp) == 0s && RepairWait(kOpenSpeedups, kSpendSpeedups) == 0s
+            && RepairWait(kSpendSpeedups, kFinish) == 0s,
+        "the next stage never waits");
+}
+
 int main()
 {
   ShipHints();
@@ -1018,6 +1050,7 @@ int main()
   ReloadGate();
   MouseNavigationGestures();
   InstantWarpChoices();
+  RepairStages();
   ShortcutEditing();
   ModSettingsCatalog();
   if (failures)

@@ -297,7 +297,8 @@ namespace
         TOGGLE(kControls, control, primary_requires_visible_target, "Require a visible primary target", kLive,
                "Only allow the primary action when the selected target is visible in the current view."),
         TOGGLE(kControls, control, repair_speedups, "Repair shortcut uses speedups", kLive,
-               "The repair shortcut also claims free repair speedups and spends speedups down to the free time."),
+               "After starting a repair and asking for help, further presses of the repair shortcut open the speedups, "
+               "spend them down to the free time, and take the free repair."),
         NUMBER(kControls, control, select_timer, "Ship selection double-tap", kLive, "ms", 100.0f, 1500.0f, 50.0f,
                "Pressing a ship's number again within this time flies the camera to it."),
 #if __APPLE__
