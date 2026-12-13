@@ -191,8 +191,8 @@ void KeyboardConfirmHandler_OnConfirmPerformed_Hook(auto original, KeyboardConfi
                                                     unity::InputActionCallbackContext context)
 {
   const int32_t frame = unity::Time::frameCount();
-  // The original invokes the popup click. Leave it alone if text owns the key or focus cannot be read.
-  if (frame != chat_submit_frame && !unity::Key::CheckInputFocus(frame).value_or(true))
+  // The original invokes the popup click. A chat submit still owns its Enter after TMP clears focus.
+  if (frame >= 0 && frame != chat_submit_frame && !unity::Key::IsInputFocused(frame))
     original(_this, context);
 }
 

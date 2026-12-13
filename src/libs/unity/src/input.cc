@@ -42,35 +42,11 @@ namespace
     }
   } frame;
 
-  // Use checked calls only when a callback needs to distinguish failed reads from empty selection.
-  enum class FocusRead { Native, Checked };
-  std::optional<bool> ReadInputFocus(EventSystem* event_system, FocusRead read = FocusRead::Native)
+  bool InputFocused(EventSystem* event_system)
   {
-    if (!event_system)
-      return std::nullopt;
-    const auto selected = read == FocusRead::Checked
-                              ? event_system->TryCall<"get_currentSelectedGameObject", GameObject*>()
-                              : il2cpp::CallResult<GameObject*>{true, event_system->currentSelectedGameObject()};
-    if (!selected)
-      return std::nullopt;
-    if (!selected.value)
-      return false;
-
-    if (read == FocusRead::Native) {
-      auto* field = selected.value->GetComponent<TMP_InputField>();
-      return field && field->isFocused();
-    }
-
-    auto* type = TMP_InputField::Class::TypeObject();
-    if (!type)
-      return std::nullopt;
-    const auto field = selected.value->TryCall<"GetComponent", TMP_InputField*>(type);
-    if (!field)
-      return std::nullopt;
-    if (!field.value)
-      return false;
-    const auto focused = field.value->TryCall<"get_isFocused", bool>();
-    return focused ? std::optional{focused.value} : std::nullopt;
+    auto* selected = event_system ? event_system->currentSelectedGameObject() : nullptr;
+    auto* field    = selected ? selected->GetComponent<TMP_InputField>() : nullptr;
+    return field && field->isFocused();
   }
 } // namespace
 
@@ -129,21 +105,19 @@ namespace Key
     if (input_held)
       return true;
     if (!frame.focused) {
-      frame.focused = ReadInputFocus(EventSystem::current()).value_or(false);
+      frame.focused = InputFocused(EventSystem::current());
       if (*frame.focused)
         text_focus_frame = frame.number;
     }
     return *frame.focused;
   }
 
-  std::optional<bool> CheckInputFocus(int32_t frame_number)
+  bool IsInputFocused(int32_t frame_number)
   {
-    if (frame_number < 0)
-      return std::nullopt;
     if (input_held || text_focus_frame == frame_number)
       return true;
-    const auto focused = ReadInputFocus(EventSystem::current(), FocusRead::Checked);
-    if (focused.value_or(false))
+    const bool focused = InputFocused(EventSystem::current());
+    if (focused)
       text_focus_frame = frame_number;
     return focused;
   }
@@ -151,7 +125,7 @@ namespace Key
   void ClearInputFocus()
   {
     auto* event_system = EventSystem::current();
-    if (ReadInputFocus(event_system).value_or(false)) {
+    if (InputFocused(event_system)) {
       text_focus_frame = Time::frameCount();
       event_system->SetSelectedGameObject(nullptr);
     }
