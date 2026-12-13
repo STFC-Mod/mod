@@ -184,20 +184,22 @@ bool SwallowEscape()
 
 // --- Popup confirmation ---
 
+int32_t chat_submit_frame = -1;
+
 // Popup confirmation has its own input action, independent of the game's configurable shortcuts.
 void KeyboardConfirmHandler_OnConfirmPerformed_Hook(auto original, KeyboardConfirmHandler* _this,
                                                     unity::InputActionCallbackContext context)
 {
-  unity::Key::Poll();
-  if (unity::Key::CanConfirm())
+  const int32_t frame = unity::Time::frameCount();
+  if (frame >= 0 && frame != chat_submit_frame && !unity::Key::IsInputFocused(/*refresh=*/true))
     original(_this, context);
 }
 
 void ChatMessageListLocalViewController_OnSubmit_Hook(auto original, ChatMessageListLocalViewController* _this,
                                                       Il2CppString* text)
 {
-  unity::Key::Poll();
-  unity::Key::TextSubmitted();
+  // TMP deactivates the field after emitting submit. The popup can receive the same Enter after that.
+  chat_submit_frame = unity::Time::frameCount();
   original(_this, text);
 }
 

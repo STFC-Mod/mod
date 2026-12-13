@@ -446,10 +446,8 @@ namespace Key
   void HoldInput(bool held);
   bool IsInputHeld();
   // A TextMeshPro input field has keyboard focus, so typing must not trigger shortcuts.
-  bool IsInputFocused();
-  // Chat can lose focus as it submits. Reserve keyboard confirmation for the rest of that frame.
-  void TextSubmitted();
-  bool CanConfirm();
+  // A fresh read bypasses the shortcut snapshot for callbacks with their own input timing.
+  bool IsInputFocused(bool refresh = false);
   // Takes keyboard focus away from the focused input field. Unity UI only does this on a click elsewhere.
   void ClearInputFocus();
 } // namespace Key
