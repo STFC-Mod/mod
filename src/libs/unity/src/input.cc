@@ -14,7 +14,8 @@ namespace unity
 namespace
 {
   std::array<bool, 2> pending_navigation_mouse{};
-  bool                input_held = false;
+  bool                input_held       = false;
+  int32_t             text_focus_frame = -1;
   // On an idle frame anyKey is false and no key is asked about at all; otherwise each key is one internal call.
   // The optional members cache a read for the rest of the frame.
   struct Frame {
@@ -104,16 +105,31 @@ namespace Key
   {
     if (input_held)
       return true;
-    if (!frame.focused)
+    if (!frame.focused) {
       frame.focused = InputFocused(EventSystem::current());
+      if (*frame.focused)
+        text_focus_frame = frame.number;
+    }
     return *frame.focused;
+  }
+
+  bool IsInputFocused(int32_t frame_number)
+  {
+    if (input_held || text_focus_frame == frame_number)
+      return true;
+    const bool focused = InputFocused(EventSystem::current());
+    if (focused)
+      text_focus_frame = frame_number;
+    return focused;
   }
 
   void ClearInputFocus()
   {
     auto* event_system = EventSystem::current();
-    if (InputFocused(event_system))
+    if (InputFocused(event_system)) {
+      text_focus_frame = Time::frameCount();
       event_system->SetSelectedGameObject(nullptr);
+    }
     // Selection callbacks can focus another field. Re-read the actual focus on the next query this frame.
     frame.focused.reset();
   }

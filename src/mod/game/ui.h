@@ -393,6 +393,10 @@ struct ScreenManager : MonoSingleton<ScreenManager> {
   }
 };
 
+struct KeyboardConfirmHandler : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "KeyboardConfirmHandler">;
+};
+
 struct ShortcutsManager : MonoSingleton<ShortcutsManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameInput", "ShortcutsManager">;
 

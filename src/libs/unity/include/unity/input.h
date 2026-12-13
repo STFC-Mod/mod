@@ -447,6 +447,8 @@ namespace Key
   bool IsInputHeld();
   // A TextMeshPro input field has keyboard focus, so typing must not trigger shortcuts.
   bool IsInputFocused();
+  // Recheck focus for a callback outside the keyboard poll. Text already seen focused owns the current frame.
+  bool IsInputFocused(int32_t frame_number);
   // Takes keyboard focus away from the focused input field. Unity UI only does this on a click elsewhere.
   void ClearInputFocus();
 } // namespace Key
