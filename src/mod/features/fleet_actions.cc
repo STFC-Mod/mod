@@ -170,9 +170,8 @@ struct RepairPress {
 
 RepairPress last_repair_press;
 
-// The game answers through the server. The same stage again within this time is the same request.
-constexpr auto kRepairAnswerTime = std::chrono::milliseconds(1500);
-
+// Whether the stage was done. RequestAction's answer does not say: it is false for repair requests it did send, and
+// asking again sends them again. Only the speedup button can be too early to press.
 bool DoRepairStage(FleetLocalViewController* panel, FleetPlayerData* fleet, RepairStage stage)
 {
   // As the game's speedup button does: with RequestConfirmation the repair job opens the speedup popup, or finishes
@@ -182,9 +181,11 @@ bool DoRepairStage(FleetLocalViewController* panel, FleetPlayerData* fleet, Repa
   switch (stage) {
     case RepairStage::kStart:
       NavigationSectionManager::HideInteraction();
-      return panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::Default);
+      panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::Default);
+      return true;
     case RepairStage::kAskHelp:
-      return panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::AskHelp);
+      panel->RequestAction(fleet, ActionType::Repair, 0, ActionBehaviour::AskHelp);
+      return true;
     case RepairStage::kSpendSpeedups:
       if (!PressOneClickSpeedup())
         return false;
@@ -193,13 +194,20 @@ bool DoRepairStage(FleetLocalViewController* panel, FleetPlayerData* fleet, Repa
     case RepairStage::kOpenSpeedups:
     case RepairStage::kFinish: {
       auto* fleets = FleetsManager::Instance();
-      return fleets && fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
+      if (!fleets)
+        return false;
+      fleets->RequestAction(fleet, ActionType::Repair, 0, kSpeedup);
+      return true;
     }
     case RepairStage::kNone:
       break;
   }
   return false;
 }
+
+// The server answers a repair of an undamaged ship with an error window.
+bool CanStartRepair(FleetPlayerData* fleet, FleetState state)
+{ return state == FleetState::Destroyed || (state == FleetState::Docked && fleet->IsDamaged()); }
 
 void RepairFleet(FleetLocalViewController* panel, FleetPlayerData* fleet)
 {
@@ -211,8 +219,12 @@ void RepairFleet(FleetLocalViewController* panel, FleetPlayerData* fleet)
   const bool same_job  = last_repair_press.fleet_id == fleet->Id() && last_repair_press.job_id == job_id;
   const bool asked     = same_job && last_repair_press.asked_help;
 
+  // A repair whose job has yet to arrive can be neither helped nor sped up.
+  if (repairing && !job)
+    return;
+
   const auto stage = NextRepairStage({
-      .can_start = state == FleetState::Docked || state == FleetState::Destroyed,
+      .can_start = CanStartRepair(fleet, state),
       .repairing = repairing,
       .free      = status == ActionStatus::InProgress_Free || status == ActionStatus::Complete,
       .help_open = status == ActionStatus::InProgress_AskForHelp && !asked,
@@ -220,21 +232,21 @@ void RepairFleet(FleetLocalViewController* panel, FleetPlayerData* fleet)
       .speedups  = Config::Get().control.repair_speedups,
   });
   const auto now   = RepairPress::Clock::now();
-  // Still waiting for the last request: the same stage again, or a popup that closed before its speedups arrived.
-  const bool waiting =
-      same_job && now - last_repair_press.at < kRepairAnswerTime
-      && (stage == last_repair_press.stage
-          || (stage == RepairStage::kOpenSpeedups && last_repair_press.stage == RepairStage::kSpendSpeedups));
+  // A start has no job to compare yet, or no longer has one.
+  const bool same_repair = stage == RepairStage::kStart ? last_repair_press.fleet_id == fleet->Id() : same_job;
+  const bool waiting     = same_repair && now - last_repair_press.at < RepairWait(last_repair_press.stage, stage);
   if (stage == RepairStage::kNone || waiting)
     return;
 
-  const bool requested = DoRepairStage(panel, fleet, stage);
+  const bool done = DoRepairStage(panel, fleet, stage);
   spdlog::trace("[Hotkeys] repair stage {} on fleet {} with status {}: {}", std::to_underlying(stage), fleet->Id(),
-                std::to_underlying(status), requested);
-  const bool asked_now = stage == RepairStage::kAskHelp;
-  if (requested || asked_now)
-    last_repair_press = {
-        .fleet_id = fleet->Id(), .job_id = job_id, .stage = stage, .at = now, .asked_help = asked || asked_now};
+                std::to_underlying(status), done);
+  if (done)
+    last_repair_press = {.fleet_id   = fleet->Id(),
+                         .job_id     = job_id,
+                         .stage      = stage,
+                         .at         = now,
+                         .asked_help = asked || stage == RepairStage::kAskHelp};
 }
 
 // Acts on a shown pre-scan card. Returns true when the press was used, including when it was deferred to the next

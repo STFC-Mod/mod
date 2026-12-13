@@ -204,6 +204,7 @@ FakeClass& action_class  = Define("System", "Action", IL2CPP_TYPE_CLASS, &delega
 FakeClass& intptr_class  = Define("System", "IntPtr", IL2CPP_TYPE_I, nullptr, sizeof(void*));
 
 FakeClass& event_system_class = Define("UnityEngine.EventSystems", "EventSystem", IL2CPP_TYPE_CLASS, &object_class);
+FakeClass& unity_object_class = Define("UnityEngine", "Object", IL2CPP_TYPE_CLASS, &object_class);
 FakeClass& game_object_class  = Define("UnityEngine", "GameObject", IL2CPP_TYPE_CLASS, &object_class);
 FakeClass& input_field_class  = Define("TMPro", "TMP_InputField", IL2CPP_TYPE_CLASS, &object_class);
 
@@ -213,6 +214,7 @@ unity::TMP_InputField input_field{};
 unity::GameObject*    selected         = &selected_object;
 bool                  has_event_system = true, has_input_field = true, redirect_selection = false;
 int                   event_system_reads = 0;
+bool                  selected_destroyed = false;
 
 unity::EventSystem* EventSystem_get_current(const MethodInfo*)
 {
@@ -224,7 +226,12 @@ unity::GameObject* EventSystem_get_selected(unity::EventSystem*, const MethodInf
 void EventSystem_set_selected(unity::EventSystem*, unity::GameObject* value, const MethodInfo*)
 { selected = redirect_selection ? &selected_object : value; }
 unity::TMP_InputField* GameObject_get_component(unity::GameObject*, Il2CppObject*, const MethodInfo*)
-{ return has_input_field ? &input_field : nullptr; }
+{
+  Require(!selected_destroyed, "a destroyed object is not asked for components");
+  return has_input_field ? &input_field : nullptr;
+}
+bool UnityObject_alive(Il2CppObject* object, const MethodInfo*)
+{ return object && !selected_destroyed; }
 bool InputField_get_focused(unity::TMP_InputField*, const MethodInfo*)
 { return true; }
 
@@ -245,6 +252,12 @@ void InputFocus()
   Key::ClearInputFocus();
   Require(Key::IsInputFocused(), "selection callbacks can focus another field when focus is cleared");
   redirect_selection = false;
+
+  selected_destroyed = true;
+  ++input_frame;
+  Key::Poll();
+  Require(!Key::IsInputFocused(), "a destroyed object that stays selected is not text focus");
+  selected_destroyed = false;
 
   has_input_field = false;
   ++input_frame;
@@ -420,6 +433,8 @@ void BuildRuntime()
   AddProperty(event_system_class, "currentSelectedGameObject", &selected_getter);
   AddMethod(event_system_class, "SetSelectedGameObject", reinterpret_cast<void*>(&EventSystem_set_selected),
             T(void_class), {T(game_object_class)});
+  AddMethod(unity_object_class, "op_Implicit", reinterpret_cast<void*>(&UnityObject_alive), T(bool_class),
+            {T(unity_object_class)}, METHOD_ATTRIBUTE_PUBLIC | METHOD_ATTRIBUTE_STATIC);
   AddMethod(game_object_class, "GetComponent", reinterpret_cast<void*>(&GameObject_get_component), T(input_field_class),
             {T(type_class)});
   auto& focused = AddMethod(input_field_class, "get_isFocused", reinterpret_cast<void*>(&InputField_get_focused),

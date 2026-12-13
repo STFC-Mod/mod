@@ -1013,6 +1013,15 @@ void RepairStages()
   Check(NextRepairStage(repair) == kAskHelp, "help does not need the speedup setting");
   repair = {.repairing = true, .free = true, .popup = true};
   Check(NextRepairStage(repair) == kNone, "without the setting, a press never speeds a repair up");
+
+  using namespace std::chrono_literals;
+  Check(RepairWait(kStart, kStart) >= 3s, "a second press waits for the server to start the repair");
+  Check(RepairWait(kSpendSpeedups, kOpenSpeedups) >= 3s, "speedups on their way are not asked for again");
+  Check(RepairWait(kFinish, kFinish) >= 3s && RepairWait(kFinish, kStart) >= 3s, "a finish is asked for once");
+  Check(RepairWait(kOpenSpeedups, kOpenSpeedups) < 2s, "a closed popup can be opened again");
+  Check(RepairWait(kStart, kAskHelp) == 0s && RepairWait(kOpenSpeedups, kSpendSpeedups) == 0s
+            && RepairWait(kSpendSpeedups, kFinish) == 0s,
+        "the next stage never waits");
 }
 
 int main()
