@@ -8,6 +8,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <optional>
 
 namespace unity
 {
@@ -446,8 +447,10 @@ namespace Key
   void HoldInput(bool held);
   bool IsInputHeld();
   // A TextMeshPro input field has keyboard focus, so typing must not trigger shortcuts.
-  // A fresh read bypasses the shortcut snapshot for callbacks with their own input timing.
-  bool IsInputFocused(bool refresh = false);
+  bool IsInputFocused();
+  // Read current focus for an input callback. A field already seen focused still owns this frame.
+  // An unavailable observation is distinct from a known unfocused state.
+  std::optional<bool> CheckInputFocus(int32_t frame_number);
   // Takes keyboard focus away from the focused input field. Unity UI only does this on a click elsewhere.
   void ClearInputFocus();
 } // namespace Key

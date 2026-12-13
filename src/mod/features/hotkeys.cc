@@ -191,7 +191,8 @@ void KeyboardConfirmHandler_OnConfirmPerformed_Hook(auto original, KeyboardConfi
                                                     unity::InputActionCallbackContext context)
 {
   const int32_t frame = unity::Time::frameCount();
-  if (frame >= 0 && frame != chat_submit_frame && !unity::Key::IsInputFocused(/*refresh=*/true))
+  // The original invokes the popup click. Leave it alone if text owns the key or focus cannot be read.
+  if (frame != chat_submit_frame && !unity::Key::CheckInputFocus(frame).value_or(true))
     original(_this, context);
 }
 

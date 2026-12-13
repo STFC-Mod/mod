@@ -14,7 +14,8 @@ namespace unity
 namespace
 {
   std::array<bool, 2> pending_navigation_mouse{};
-  bool                input_held = false;
+  bool                input_held       = false;
+  int32_t             text_focus_frame = -1;
   // On an idle frame anyKey is false and no key is asked about at all; otherwise each key is one internal call.
   // The optional members cache a read for the rest of the frame.
   struct Frame {
@@ -41,11 +42,35 @@ namespace
     }
   } frame;
 
-  bool InputFocused(EventSystem* event_system)
+  // Use checked calls only when a callback needs to distinguish failed reads from empty selection.
+  enum class FocusRead { Native, Checked };
+  std::optional<bool> ReadInputFocus(EventSystem* event_system, FocusRead read = FocusRead::Native)
   {
-    auto* selected = event_system ? event_system->currentSelectedGameObject() : nullptr;
-    auto* field    = selected ? selected->GetComponent<TMP_InputField>() : nullptr;
-    return field && field->isFocused();
+    if (!event_system)
+      return std::nullopt;
+    const auto selected = read == FocusRead::Checked
+                              ? event_system->TryCall<"get_currentSelectedGameObject", GameObject*>()
+                              : il2cpp::CallResult<GameObject*>{true, event_system->currentSelectedGameObject()};
+    if (!selected)
+      return std::nullopt;
+    if (!selected.value)
+      return false;
+
+    if (read == FocusRead::Native) {
+      auto* field = selected.value->GetComponent<TMP_InputField>();
+      return field && field->isFocused();
+    }
+
+    auto* type = TMP_InputField::Class::TypeObject();
+    if (!type)
+      return std::nullopt;
+    const auto field = selected.value->TryCall<"GetComponent", TMP_InputField*>(type);
+    if (!field)
+      return std::nullopt;
+    if (!field.value)
+      return false;
+    const auto focused = field.value->TryCall<"get_isFocused", bool>();
+    return focused ? std::optional{focused.value} : std::nullopt;
   }
 } // namespace
 
@@ -99,22 +124,37 @@ namespace Key
   bool IsInputHeld()
   { return input_held; }
 
-  bool IsInputFocused(bool refresh)
+  bool IsInputFocused()
   {
     if (input_held)
       return true;
-    if (refresh)
-      return InputFocused(EventSystem::current());
-    if (!frame.focused)
-      frame.focused = InputFocused(EventSystem::current());
+    if (!frame.focused) {
+      frame.focused = ReadInputFocus(EventSystem::current()).value_or(false);
+      if (*frame.focused)
+        text_focus_frame = frame.number;
+    }
     return *frame.focused;
+  }
+
+  std::optional<bool> CheckInputFocus(int32_t frame_number)
+  {
+    if (frame_number < 0)
+      return std::nullopt;
+    if (input_held || text_focus_frame == frame_number)
+      return true;
+    const auto focused = ReadInputFocus(EventSystem::current(), FocusRead::Checked);
+    if (focused.value_or(false))
+      text_focus_frame = frame_number;
+    return focused;
   }
 
   void ClearInputFocus()
   {
     auto* event_system = EventSystem::current();
-    if (InputFocused(event_system))
+    if (ReadInputFocus(event_system).value_or(false)) {
+      text_focus_frame = Time::frameCount();
       event_system->SetSelectedGameObject(nullptr);
+    }
     // Selection callbacks can focus another field. Re-read the actual focus on the next query this frame.
     frame.focused.reset();
   }
