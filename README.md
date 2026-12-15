@@ -1,3 +1,5 @@
+> 🇰🇷 [한국어 설정 안내](docs/KOREAN.md)
+
 # STFC Community Mod
 
 <p align="center">
