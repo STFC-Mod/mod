@@ -21,7 +21,9 @@ namespace
     http->SetUserAgent("stfc community mod " VER_FILE_VERSION_STR " (libcurl/" LIBCURL_VERSION ")");
     http->SetAcceptEncoding(cpr::AcceptEncoding{});
     http->SetHttpVersion(cpr::HttpVersion{cpr::HttpVersionCode::VERSION_1_1});
-    http->SetRedirect(cpr::Redirect{3, true, false, cpr::PostRedirectFlags::POST_ALL});
+    // Not followed: curl would send the stfc-sync-token header to whatever host or scheme the redirect names. A
+    // redirect fails the upload and logs its location, so the target's url can be updated.
+    http->SetRedirect(cpr::Redirect{false});
 #ifndef _MODDBG
     http->SetConnectTimeout(cpr::ConnectTimeout{3'000});
     http->SetTimeout(cpr::Timeout{10'000});
@@ -83,8 +85,12 @@ void UploadTarget(std::weak_ptr<Delivery> target, std::string name)
       http->SetBody(cpr::Body{records.dump(-1, ' ', false, json::error_handler_t::replace)});
       const auto response = http->Post();
       success             = response.status_code >= 200 && response.status_code < 300;
+      const auto location = response.header.find("Location");
       if (success)
         logging::Debug("upload", label, "sent {} records in {:.0f} ms", records.size(), response.elapsed * 1'000);
+      else if (location != response.header.end())
+        logging::Error("upload", label, "failed ({}): the target redirects to {}; update its url; kept for retry",
+                       response.status_code, location->second);
       else
         logging::Error("upload", label, "failed ({}): {}; kept for retry", response.status_code,
                        response.error.message);
