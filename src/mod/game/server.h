@@ -531,6 +531,8 @@ enum class BattleType : int32_t {
   PvpCuttingBeam              = 14,
   PveChainShot                = 15,
   PvpChainShot                = 16,
+  ArmadaOutpost               = 17,
+  DefensiveOutpost            = 18,
 };
 
 // What a battle toast's Data is.
