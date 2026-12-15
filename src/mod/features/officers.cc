@@ -265,6 +265,7 @@ constexpr BattleType kBelowDeckHostileBattles[] = {
     BattleType::PassiveMarauder,           BattleType::NpcInstantiated, BattleType::ActiveMarauder_MarauderInit,
     BattleType::ActiveMarauder_PlayerInit, BattleType::ArmadaMarauder,  BattleType::PveDockingPoint,
     BattleType::Hazard,                    BattleType::PveCuttingBeam,  BattleType::PveChainShot,
+    BattleType::ArmadaOutpost,             BattleType::DefensiveOutpost,
 };
 
 // The below decks seats of a scan or report side; none for a hostile.
