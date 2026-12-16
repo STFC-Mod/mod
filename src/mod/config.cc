@@ -629,6 +629,9 @@ std::shared_ptr<const Config::Sync> Config::Sync::Get()
 
 void Config::Activate(std::unique_ptr<Config> next)
 {
+  // -streamer holds streamer mode on through every reload.
+  if (File::Streamer())
+    next->ui.streamer_mode = true;
   Shortcut::Set(std::move(next->shortcuts_));
   std::atomic_store_explicit(&sync_config, next->sync_, std::memory_order_release);
   current_config = std::move(next);
@@ -646,6 +649,8 @@ Config& Config::Get()
     const auto  create_settings = !file && !std::filesystem::exists(File::Path(File::Config()));
     const auto  raw             = std::move(file).value_or(toml::table{});
     auto        config          = Parse(raw, effective, loaded);
+    if (File::Streamer())
+      spdlog::info("streamer mode is on: the game was started with -streamer");
     SaveEffective(effective, create_settings);
     applied_file = create_settings ? effective : raw;
     Activate(std::move(config));
@@ -789,6 +794,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
       {"exocompsearchhooks", &Patches::exocompsearchhooks},
       {"storesearchhooks", &Patches::storesearchhooks},
+      {"streamermodehooks", &Patches::streamermodehooks},
       {"canbuildfilterhooks", &Patches::canbuildfilterhooks},
       {"techsearchhooks", &Patches::techsearchhooks},
       {"forbiddentechconfirmhooks", &Patches::forbiddentechconfirmhooks},
@@ -955,6 +961,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_galaxy_chat", u.disable_galaxy_chat);
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "show_player_title", u.show_player_title);
+  r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);

@@ -213,6 +213,8 @@ struct ButtonAndTextOptionWidget : OptionWidget<ButtonAndTextOptionContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "ButtonAndTextOptionWidget">;
   GenericButtonWidget* button()
   { return Field<"_button", GenericButtonWidget*>(); }
+  TextLocalizer* valueLabel()
+  { return Field<"_valueLabel", TextLocalizer*>(); }
 };
 
 struct TextOptionWidget : OptionWidget<TextOptionContext> {

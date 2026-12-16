@@ -7,6 +7,7 @@
 #include "features/private_message_audio.h"
 #include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
+#include "features/streamer_text.h"
 #include "features/toast_text.h"
 #include "reload.h"
 #include "settings/catalog.h"
@@ -1024,6 +1025,16 @@ void RepairStages()
         "the next stage never waits");
 }
 
+void StreamerText()
+{
+  Check(MaskId("0123456789abcdef") == "0123********cdef", "an id keeps its first and last four characters");
+  Check(MaskId("12345678") == "********" && MaskId("").empty(), "a short id is all stars");
+  Check(FirstLetter("Dlith") == "D" && FirstLetter("") == "", "a name shortens to its first letter");
+  Check(FirstLetter("\xC3\x89tat") == "\xC3\x89", "a first letter of two bytes stays whole");
+  Check(ReplaceAll("Dlith [Dlith]", "Dlith", "D") == "D [D]", "every copy of the name is replaced");
+  Check(ReplaceAll("text", "", "x") == "text", "an empty name changes nothing");
+}
+
 int main()
 {
   ShipHints();
@@ -1051,6 +1062,7 @@ int main()
   MouseNavigationGestures();
   InstantWarpChoices();
   RepairStages();
+  StreamerText();
   ShortcutEditing();
   ModSettingsCatalog();
   if (failures)

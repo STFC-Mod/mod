@@ -189,6 +189,7 @@ public:
     bool doubleclickassignshiphooks = true;
     bool exocompsearchhooks         = true;
     bool storesearchhooks           = true;
+    bool streamermodehooks          = true;
     bool canbuildfilterhooks        = true;
     bool techsearchhooks            = true;
     bool forbiddentechconfirmhooks  = true;
@@ -322,6 +323,9 @@ public:
     bool disable_galaxy_chat       = false;
     bool disable_veil_chat         = false;
     bool show_player_title         = true;
+    // Hides the system name, the player id and the names of bookmarks shared in chat, and keeps side chat from opening
+    // on login. -streamer on the command line turns it on.
+    bool streamer_mode = false;
 
     // Side chat: its initial width in canvas units (0 keeps the game's), and opening it once per login.
     float default_chat_width = 0.0f;

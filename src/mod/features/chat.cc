@@ -1,7 +1,7 @@
 // Chat: the shortcuts that open it and switch channel; [ui] disable_galaxy_chat and disable_veil_chat, which grey
 // out those tabs in full-screen chat, keep the chat preview off them, and drop their messages from the preview;
 // [ui] show_player_title, which can hide the title row under each sender's name; and [ui] default_chat_width and
-// auto_open_chat, which size side chat and open alliance side chat once per login.
+// auto_open_chat, which size side chat and open alliance side chat once per login, except in [ui] streamer_mode.
 // [audio] alert_private_message plays an optional sound for new incoming private messages.
 
 #include "config.h"
@@ -103,9 +103,13 @@ void ResetChat()
   chat_width_applied = false;
 }
 
+// Streamer mode keeps side chat closed: it would show the alliance's messages on stream.
+bool AutoOpenChat(const Config::Ui& ui)
+{ return ui.auto_open_chat && !ui.streamer_mode; }
+
 void ObserveChatPreview(ChatPreviewController* preview)
 {
-  if (!Config::Get().ui.auto_open_chat || chat_preview.Get() == preview)
+  if (!AutoOpenChat(Config::Get().ui) || chat_preview.Get() == preview)
     return;
   chat_preview             = il2cpp::GcHandle::Weak(preview);
   chat_startup.ready_since = -1;
@@ -115,7 +119,7 @@ void ChatFrame()
 {
   const auto& ui           = Config::Get().ui;
   const bool  custom_width = ui.default_chat_width > 0;
-  if (!ui.auto_open_chat && !custom_width)
+  if (!AutoOpenChat(ui) && !custom_width)
     return;
   auto* sections = Hub::Sections();
   if (!sections)
@@ -128,7 +132,7 @@ void ChatFrame()
     // here can lose the only AboutToShow it gets. A destroyed preview reads as null.
     return;
   }
-  if ((!ui.auto_open_chat || chat_startup.completed) && (!custom_width || chat_width_applied))
+  if ((!AutoOpenChat(ui) || chat_startup.completed) && (!custom_width || chat_width_applied))
     return;
   auto* chat = ChatManager::Existing();
   if (!chat)
@@ -142,7 +146,7 @@ void ChatFrame()
       chat_width_applied = true;
     }
   }
-  if (!ui.auto_open_chat || chat_startup.completed)
+  if (!AutoOpenChat(ui) || chat_startup.completed)
     return;
   auto*      preview = chat_preview.Get<ChatPreviewController>();
   const bool station = section == SectionID::Starbase_Interior || section == SectionID::Starbase_Exterior;

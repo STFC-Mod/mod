@@ -1,7 +1,8 @@
 #pragma once
 
 // Where the mod's settings, runtime vars, log, and acknowledged-battle record live, and the command-line flags that
-// change them. `-ccm <path>` selects a profile: every file is named after it instead of the defaults.
+// change them. `-ccm <path>` selects a profile: every file is named after it instead of the defaults. `-streamer` turns
+// on [ui] streamer_mode whatever the settings say.
 
 #include <filesystem>
 #include <string>
@@ -26,6 +27,8 @@ const std::string& Profile();
 // -debug and -trace set the starting log level; _MODDBG builds start at debug.
 bool Debug();
 bool Trace();
+// -streamer starts in streamer mode.
+bool Streamer();
 
 // Full path of a mod file. On macOS this is ~/Library/Preferences/com.stfcmod.startrekpatch unless -ccm points
 // elsewhere; on Windows it is the game's working directory.

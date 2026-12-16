@@ -2,7 +2,8 @@
 // in settings/catalog.cc and a box that filters them all, and leaves out the game's Modify Shortcuts entry unless
 // [control] show_modify_shortcuts, or the game's own shortcuts being in use, calls for it. Every row that opens a
 // drawer of choices, the game's own included, also shows its current choice, and the General page shows the mod's
-// version below the game's, with a button that opens the popup about the mod.
+// version below the game's, with a button that opens the popup about the mod. Its player id row is masked by
+// streamer.cc.
 #include "config.h"
 #include "features/features.h"
 #include "features/search_box.h"
@@ -1246,7 +1247,9 @@ void ModVersionLogosFrame()
 
 void ButtonAndTextOptionWidget_SetWidgetData_Hook(auto original, ButtonAndTextOptionWidget* _this)
 {
+  StreamerReleaseSettingsValue(_this);
   original(_this);
+  StreamerMaskSettingsValue(_this);
   auto* context = _this->Context();
   ShowModVersionLogo(_this, context && context->HasLabel(kModVersionLabel));
 }
