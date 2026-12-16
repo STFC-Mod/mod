@@ -6,12 +6,23 @@
 #include <cpr/cpr.h>
 #include <curl/curl.h>
 
+#include <algorithm>
+#include <cctype>
 #include <memory>
+#include <string_view>
 
 namespace data_sync
 {
 namespace
 {
+  bool IsHttps(std::string_view url)
+  {
+    constexpr std::string_view scheme = "https://";
+    return url.size() >= scheme.size() && std::ranges::equal(url.substr(0, scheme.size()), scheme, [](char a, char b) {
+             return std::tolower(static_cast<unsigned char>(a)) == b;
+           });
+  }
+
   // Set up once per target configuration; a reload that changes the target makes a new one. Owned by the target's
   // thread alone.
   std::unique_ptr<cpr::Session> NewTargetSession(const SyncTargetConfig& config)
@@ -21,9 +32,12 @@ namespace
     http->SetUserAgent("stfc community mod " VER_FILE_VERSION_STR " (libcurl/" LIBCURL_VERSION ")");
     http->SetAcceptEncoding(cpr::AcceptEncoding{});
     http->SetHttpVersion(cpr::HttpVersion{cpr::HttpVersionCode::VERSION_1_1});
-    // Not followed: curl would send the stfc-sync-token header to whatever host or scheme the redirect names. A
-    // redirect fails the upload and logs its location, so the target's url can be updated.
-    http->SetRedirect(cpr::Redirect{false});
+    // curl resends the stfc-sync-token header on every redirect, so an https target follows only redirects to https:
+    // one to http would send the token and records in the clear. An http target, such as a local server, may still
+    // redirect to http. A refused redirect fails the upload and logs its location.
+    http->SetRedirect(cpr::Redirect{3, true, false, cpr::PostRedirectFlags::POST_ALL});
+    curl_easy_setopt(http->GetCurlHolder()->handle, CURLOPT_REDIR_PROTOCOLS_STR,
+                     IsHttps(config.url) ? "https" : "http,https");
 #ifndef _MODDBG
     http->SetConnectTimeout(cpr::ConnectTimeout{3'000});
     http->SetTimeout(cpr::Timeout{10'000});
@@ -89,8 +103,8 @@ void UploadTarget(std::weak_ptr<Delivery> target, std::string name)
       if (success)
         logging::Debug("upload", label, "sent {} records in {:.0f} ms", records.size(), response.elapsed * 1'000);
       else if (location != response.header.end())
-        logging::Error("upload", label, "failed ({}): the target redirects to {}; update its url; kept for retry",
-                       response.status_code, location->second);
+        logging::Error("upload", label, "failed ({}): did not follow the redirect to {}: {}; kept for retry",
+                       response.status_code, location->second, response.error.message);
       else
         logging::Error("upload", label, "failed ({}): {}; kept for retry", response.status_code,
                        response.error.message);
