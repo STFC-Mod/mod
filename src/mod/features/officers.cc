@@ -3,7 +3,7 @@
 // [ui] lower_decks: the scan screen, and the battle report summary built on it, show only each ship's captain
 // and bridge officers, though they list the below decks officers' abilities; this adds a row of smaller tiles under
 // them for every below decks seat the hull has, empty ones included, and a padlock with the unlock level on a seat
-// the ship's level has yet to unlock; a hostile's side gets none. The ship screen gets the same row under its bridge
+// the ship's level has yet to unlock; only a player's ship gets one. The ship screen gets the same row under its bridge
 // officers, which move up and centre over the screen's buttons, with the tech slots set apart to their right; a click
 // on the row opens the officer assignment screen, as a click on the bridge does. A battle report
 // also leaves off each side's forbidden and chaos tech slots; this adds them back, with the tech found from the
@@ -259,16 +259,28 @@ std::vector<BelowDeckSeat> BelowDeckSeats(il2cpp::List<Officer*>* crew, HullSpec
   return seats;
 }
 
-// Battles with hostiles, where the side that is not the player's is hostile. Every other battle, docking points
-// included, is between players.
-constexpr BattleType kBelowDeckHostileBattles[] = {
-    BattleType::PassiveMarauder,           BattleType::NpcInstantiated, BattleType::ActiveMarauder_MarauderInit,
-    BattleType::ActiveMarauder_PlayerInit, BattleType::ArmadaMarauder,  BattleType::PveDockingPoint,
-    BattleType::Hazard,                    BattleType::PveCuttingBeam,  BattleType::PveChainShot,
-    BattleType::ArmadaOutpost,             BattleType::DefensiveOutpost,
+// Battles between players, where the side that is not the player's is another player's ship. A battle that is not
+// listed, a new kind included, is taken to be with a hostile: hostile hulls can list below decks seats too.
+constexpr BattleType kBelowDeckPlayerBattles[] = {
+    BattleType::Fleet,      BattleType::Base,           BattleType::DockingPoint,
+    BattleType::ArmadaBase, BattleType::PvpCuttingBeam, BattleType::PvpChainShot,
 };
 
-// The below decks seats of a scan or report side; none for a hostile.
+// Whether a scan or report side is a player's ship: the player's own, a deployed player fleet, or the other side of
+// a battle between players. Every other side gets no row.
+bool BelowDeckPlayerShip(TargetData* target, BattleType battle)
+{
+  if (target->isPlayer())
+    return true;
+  // A scanned fleet says what it is; a report's side may carry none, or one with no type.
+  auto*      fleet = target->FleetDeployedData();
+  const auto type  = fleet ? fleet->FleetType() : DeployedFleetType::Nonexistent;
+  if (type != DeployedFleetType::Nonexistent)
+    return type == DeployedFleetType::Player;
+  return std::ranges::contains(kBelowDeckPlayerBattles, battle);
+}
+
+// The below decks seats of a scan or report side; none unless it is a player's ship.
 std::vector<BelowDeckSeat> BelowDeckOfficers(TargetInfoWidget* side)
 {
   auto* context = side->Context();
@@ -277,7 +289,7 @@ std::vector<BelowDeckSeat> BelowDeckOfficers(TargetInfoWidget* side)
     return {};
   auto*      report = target->battleResult();
   const auto battle = report ? report->Type() : context->battleType();
-  if (!target->isPlayer() && std::ranges::contains(kBelowDeckHostileBattles, battle))
+  if (!BelowDeckPlayerShip(target, battle))
     return {};
   return BelowDeckSeats(target->Officers(), target->Hull(), BelowDeckShipLevel(target));
 }
