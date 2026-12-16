@@ -489,6 +489,8 @@ namespace
 
         // Chat
         TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
+        TOGGLE(kChat, ui, streamer_mode, "Streamer mode", kReopen,
+               "Hide the system name, most of the player ID and bookmark names in chat, and keep side chat closed on login."),
         TOGGLE(kChat, ui, auto_open_chat, "Open alliance chat on login", kLive,
                "Open the alliance side chat once per login."),
         NUMBER(kChat, ui, default_chat_width, "Side chat width", kReopen, "", 0.0f, 1500.0f, 25.0f,

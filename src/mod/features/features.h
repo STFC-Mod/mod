@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 
+struct ButtonAndTextOptionWidget;
 struct NavigationZoom;
 enum class NodeDepth : int32_t;
 
@@ -221,6 +222,13 @@ bool PressOneClickSpeedup();
 
 // toasts.cc
 extern const Feature kToasts;
+
+// streamer.cc
+extern const Feature kStreamerMode;
+// Called around settings.cc's drawing of a General page row: before, to give back a label it masked; after, to mask
+// the player id.
+void StreamerReleaseSettingsValue(ButtonAndTextOptionWidget* widget);
+void StreamerMaskSettingsValue(ButtonAndTextOptionWidget* widget);
 
 // tracked_objects.cc
 extern const Feature kObjectTracker;

@@ -4,6 +4,7 @@
 // server models and services the mod reads, such as battle results, hull specs, buffs and events.
 
 #include "app.h"
+#include "ui.h"
 
 #include <il2cpp/il2cpp.h>
 
@@ -511,6 +512,14 @@ struct UserProfileManager : MonoSingleton<UserProfileManager> {
 
   UserProfile* GetLocalUserProfile()
   { return Call<"GetLocalUserProfile", UserProfile*>(); }
+};
+
+// Shows the local player's id; SetPlayerIdToText(enabled) fills its label.
+struct PlayerIdViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.UI", "PlayerIdViewController">;
+
+  TextLocalizer* textLocalizer()
+  { return Field<"_textLocalizer", TextLocalizer*>(); }
 };
 
 enum class BattleType : int32_t {

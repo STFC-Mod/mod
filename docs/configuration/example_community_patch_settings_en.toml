@@ -396,6 +396,9 @@ revealconfirmhooks = true
 
 # Enable searching store offers by name.
 storesearchhooks = true
+
+# Enable streamer mode's hooks.
+streamermodehooks = true
 syncpatches = true
 
 # Enable searching Forbidden Tech and Chaos Tech by name.
@@ -863,6 +866,9 @@ disable_veil_chat = false
 
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Hide the system name and level in the HUD, most of the player ID (Copy still copies all of it) and the names of bookmarks shared in chat, which keep their first letter, and keep alliance side chat from opening on login. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
+streamer_mode = false
 
 # Subgroup: Chest Purchases
 # -------------------------

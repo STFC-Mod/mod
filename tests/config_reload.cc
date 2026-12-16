@@ -56,6 +56,8 @@ std::filesystem::path Path(std::string_view name, bool)
 void                  MigrateLegacyFiles() {}
 std::filesystem::path FromUtf8(std::string_view text)
 { return std::filesystem::path(text); }
+bool Streamer()
+{ return false; }
 } // namespace File
 
 namespace unity::Key
