@@ -190,6 +190,8 @@ auto& haven_name_label = *new il2cpp::GcHandle;
 int64_t haven_named_building = 0;
 // The localized name's identifier, such as "x_name_{0}", and category, read once from Haven's locale settings.
 std::string haven_name_identifier, haven_name_category;
+// Which text of the arc the label's font was taken from, for the log.
+std::string_view haven_name_font_source;
 
 // The building's name as Haven's screens show it, in the player's language, or its spec's English name when that
 // cannot be built.
@@ -220,8 +222,8 @@ std::string HavenBuildingName(PlanetaryBaseBuildingData* building)
       if (!name.empty() && name != key) {
         static bool shown = false;
         if (!std::exchange(shown, true))
-          spdlog::info("[HavenBuildingName] showing \"{}\" from \"{}\" in \"{}\" with {}", name, haven_name_identifier,
-                       haven_name_category, text);
+          spdlog::info("[HavenBuildingName] showing \"{}\" from \"{}\" in \"{}\" with {}, font from {}", name,
+                       haven_name_identifier, haven_name_category, text, haven_name_font_source);
         return name;
       }
     }
@@ -254,19 +256,58 @@ void HideHavenBuildingName()
   haven_named_building = 0;
 }
 
-// The name's text, under the arc so it follows the building and the arc's own fading, drawn like the Details
-// button's text a size larger. Null while that text is not up yet; the next frame tries again.
-unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
+// The first text with a font under a part of the arc, inactive ones included.
+unity::TMP_Text* HavenTextWithFont(unity::GameObject* object)
+{
+  for (auto* text : il2cpp::Items(object ? object->GetComponentsInChildren<unity::TMP_Text>(true) : nullptr))
+    if (text && text->font())
+      return text;
+  return nullptr;
+}
+
+// The text whose look the name copies: the Details button's own text, else any text under the arc's buttons or the
+// arc itself. Sets the source for the log.
+unity::TMP_Text* HavenNameStyle(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
 {
   auto* detail = widget->buttonDetail();
   auto* source = detail ? detail->mainText() : nullptr;
   auto* target = unity::Alive(source) ? source->Target() : nullptr;
   auto* style  = target ? target->As<unity::TMP_Text>() : nullptr;
-  auto* font   = style ? style->font() : nullptr;
+  if (style && style->font()) {
+    haven_name_font_source = "Details text";
+    return style;
+  }
+  const std::pair<GenericButtonWidget*, std::string_view> buttons[] = {
+      {detail, "Details children"},
+      {widget->buttonUpgrade(), "Upgrade children"},
+      {widget->buttonRetrieve(), "Retrieve children"},
+      {widget->buttonDismantle(), "Dismantle children"},
+      {widget->buttonHelpHistory(), "History children"}};
+  for (const auto& [button, name] : buttons) {
+    auto* transform = HavenTransformOf(button);
+    if (auto* text = HavenTextWithFont(transform ? transform->gameObject() : nullptr)) {
+      haven_name_font_source = name;
+      return text;
+    }
+  }
+  if (auto* text = HavenTextWithFont(menu->gameObject())) {
+    haven_name_font_source = "menu children";
+    return text;
+  }
+  return nullptr;
+}
+
+// The name's text, under the arc so it follows the building and the arc's own fading, drawn like the arc's button
+// text a size larger. Null while that text is not up yet; the next frame tries again.
+unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
+{
+  auto* style = HavenNameStyle(widget, menu);
+  auto* font  = style ? style->font() : nullptr;
   if (!font) {
     static bool reported = false;
     if (!std::exchange(reported, true))
-      spdlog::info("[HavenBuildingName] the Details button's text has no font yet; no name shown");
+      spdlog::info("[HavenBuildingName] no text with a font under the Details, Upgrade, Retrieve, Dismantle or "
+                   "History buttons, or the arc itself; no name shown");
     return nullptr;
   }
 
