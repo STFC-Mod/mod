@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 struct ButtonAndTextOptionWidget;
 struct NavigationZoom;
@@ -192,6 +193,7 @@ void ResetScreenShortcuts();
 
 // search_boxes.cc
 extern const Feature kArtifactSearch;
+extern const Feature kBattleLogSearch;
 extern const Feature kExocompSearch;
 extern const Feature kStoreSearch;
 extern const Feature kCanBuildFilter;
@@ -223,6 +225,11 @@ bool PressOneClickSpeedup();
 
 // toasts.cc
 extern const Feature kToasts;
+// A battle's names as its toast shows them: an NPC or marauder's name from its localization id, and a hull's name.
+// Empty for an id of 0.
+struct BattleResultHeader;
+std::string BattleEnemyName(int64_t loca_id);
+std::string BattleHullName(BattleResultHeader* header, int64_t hull_id);
 
 // station.cc
 extern const Feature kDockLetters;

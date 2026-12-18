@@ -544,7 +544,16 @@ enum class BattleType : int32_t {
   DefensiveOutpost            = 18,
 };
 
-// What a battle toast's Data is.
+struct AllianceProfile : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "AllianceProfile">;
+
+  Il2CppString* name()
+  { return Field<"name_", Il2CppString*>(); }
+  Il2CppString* tag()
+  { return Field<"tag_", Il2CppString*>(); }
+};
+
+// What a battle toast's Data is, and what the Inbox lists battle reports by.
 struct BattleResultHeader : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BattleResultHeader">;
 
@@ -553,6 +562,11 @@ struct BattleResultHeader : il2cpp::Object {
   { return static_cast<UserProfile*>(Get<"PlayerUserProfile", Il2CppObject*>()); }
   UserProfile* EnemyUserProfile()
   { return static_cast<UserProfile*>(Get<"EnemyUserProfile", Il2CppObject*>()); }
+  // Null when the enemy has no alliance.
+  AllianceProfile* EnemyAllianceProfile()
+  { return static_cast<AllianceProfile*>(Get<"EnemyAllianceProfile", Il2CppObject*>()); }
+  int64_t ID()
+  { return Get<"ID", int64_t>(); }
   SpecService* specService()
   { return static_cast<SpecService*>(Field<"_specService", Il2CppObject*>()); }
   // The BattleType property; named Type so it does not hide the enum.

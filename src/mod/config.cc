@@ -784,6 +784,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"artifactexchangehooks", &Patches::artifactexchangehooks},
       {"artifactsearchhooks", &Patches::artifactsearchhooks},
       {"audioeventhooks", &Patches::audioeventhooks},
+      {"battlelogsearchhooks", &Patches::battlelogsearchhooks},
       {"bufffixhooks", &Patches::bufffixhooks},
       {"cargoformathooks", &Patches::cargoformathooks},
       {"opcindicatorhooks", &Patches::opcindicatorhooks},
@@ -979,6 +980,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "show_dock_letters", u.show_dock_letters);
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
+  r.Read("ui", "battlelog_search", u.battlelog_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);
