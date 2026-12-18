@@ -351,6 +351,9 @@ galacticanomalytimerhooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
+# Enable the hooks that find the selected Haven building's action arc.
+havenbuildingnamehooks = true
+
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
 
@@ -807,6 +810,9 @@ only_show_first_popup = false
 
 # Show the newest Haven help-history entries first.
 reverse_haven_history = true
+
+# Show the selected Haven building's name above its arc of actions
+show_haven_building_name = true
 
 # Subgroup: Auto Confirm
 # ----------------------

@@ -145,6 +145,7 @@ extern const Feature kGameConfigOverrides;
 // haven.cc
 extern const Feature kHavenZoom;
 extern const Feature kHavenHistory;
+extern const Feature kHavenBuildingName;
 
 // hotkeys.cc
 extern const Feature kHotkeys;
