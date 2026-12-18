@@ -44,6 +44,14 @@ struct PlanetaryBaseLocaleSettings : il2cpp::Object {
   { return Get<"PlanetaryBaseModuleNameContext", LocaleTextContext*>(); }
 };
 
+// What a Haven building's level badge (a StationFloatyDetailsWidget, in starbase.h) is bound to.
+struct PlanetaryFloatyDetailsContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Prime.Starbase.Scripts.UI", "PlanetaryFloatyDetailsContext">;
+
+  int64_t BuildingId()
+  { return Get<"BuildingId", int64_t>(); }
+};
+
 // What the action arc offers: a selected building's actions, or Confirm and Cancel while one is being placed.
 enum class PlanetaryActionMenuMode : int32_t {
   Selection             = 0,

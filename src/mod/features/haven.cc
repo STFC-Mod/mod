@@ -8,12 +8,14 @@
 
 #include "game/camera.h"
 #include "game/haven.h"
+#include "game/starbase.h"
 #include "game/ui.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
 #include <unity/core.h>
+#include <unity/tracker.h>
 #include <unity/ui.h>
 
 #include <algorithm>
@@ -183,6 +185,9 @@ void PlanetaryHelpHistoryContext_ApplyRecords_Hook(auto original, PlanetaryHelpH
 // The action arc while it shows a selected building's actions, not Confirm and Cancel for one being placed. Weak:
 // Unity owns the widget.
 auto& haven_actions_widget = *new il2cpp::GcHandle;
+// The selected building's level badge, and the building it was found for. Weak: Unity pools the badges.
+auto&   haven_level_badge          = *new il2cpp::GcHandle;
+int64_t haven_level_badge_building = 0;
 // The label added to the action arc. Unity destroys it with the arc; it is then built again. Never destroyed here:
 // freeing a GC handle in a static destructor can run after the runtime has shut down.
 auto& haven_name_label = *new il2cpp::GcHandle;
@@ -397,6 +402,89 @@ unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::Rec
   return label;
 }
 
+// --- Level badge ---
+
+// The level badge shown for `building`, or null. Remembered between frames; looked up again when the building changes
+// or the pooled badge is bound to another one.
+StationFloatyDetailsWidget* HavenLevelBadge(int64_t building)
+{
+  auto* badge = haven_level_badge_building == building ? haven_level_badge.Get<StationFloatyDetailsWidget>() : nullptr;
+  auto* context = unity::Alive(badge) ? badge->Context() : nullptr;
+  auto* details = context ? context->As<PlanetaryFloatyDetailsContext>() : nullptr;
+  if (details && details->BuildingId() == building && badge->isActiveAndEnabled())
+    return badge;
+
+  haven_level_badge.Reset();
+  haven_level_badge_building = building;
+  for (auto* widget : unity::Instances<StationFloatyDetailsWidget>()) {
+    auto* bound     = widget->Context();
+    auto* planetary = bound ? bound->As<PlanetaryFloatyDetailsContext>() : nullptr;
+    if (planetary && planetary->BuildingId() == building && widget->isActiveAndEnabled()) {
+      haven_level_badge = il2cpp::GcHandle::Weak(widget);
+      return widget;
+    }
+  }
+  return nullptr;
+}
+
+// The badge's rectangle in `menu`'s local space, from its pivot, as {left, bottom, right, top}. The badge and the arc
+// can be on different canvases, so those points go through the screen.
+std::optional<std::array<float, 4>> HavenBadgeBox(StationFloatyDetailsWidget* badge, unity::RectTransform* menu)
+{
+  auto* own  = HavenTransformOf(badge);
+  auto* rect = own ? own->As<unity::RectTransform>() : nullptr;
+  if (!rect)
+    return std::nullopt;
+  auto bounds = rect->rect();
+  // A badge laid out by its children has no size of its own; its level text has.
+  if (bounds.width < 1 || bounds.height < 1) {
+    auto* label  = badge->levelLabel();
+    auto* target = unity::Alive(label) ? label->Target() : nullptr;
+    auto* text   = HavenTransformOf(target);
+    if (auto* text_rect = text ? text->As<unity::RectTransform>() : nullptr) {
+      rect   = text_rect;
+      bounds = rect->rect();
+    }
+  }
+  auto*       badge_canvas = unity::RootCanvasOf(rect);
+  auto*       menu_canvas  = unity::RootCanvasOf(menu);
+  const bool  same_canvas  = badge_canvas == menu_canvas;
+  static bool reported     = false;
+  if (!std::exchange(reported, true))
+    spdlog::info("[HavenBuildingName] found the level badge ({}x{}) {}", bounds.width, bounds.height,
+                 same_canvas ? "on the arc's canvas"
+                             : fmt::format("on another canvas (mode {}, arc's mode {}); converting through the screen",
+                                           badge_canvas ? static_cast<int32_t>(badge_canvas->renderMode()) : -1,
+                                           menu_canvas ? static_cast<int32_t>(menu_canvas->renderMode()) : -1));
+  auto* badge_camera = unity::CanvasCamera(badge_canvas);
+  auto* menu_camera  = unity::CanvasCamera(menu_canvas);
+
+  std::array<float, 4> box{};
+  bool                 first = true;
+  for (const auto [x, y] :
+       {std::pair{bounds.x, bounds.y}, std::pair{bounds.x + bounds.width, bounds.y},
+        std::pair{bounds.x, bounds.y + bounds.height}, std::pair{bounds.x + bounds.width, bounds.y + bounds.height}}) {
+    const auto     world = rect->TransformPoint({x, y, 0});
+    unity::Vector2 at;
+    if (same_canvas) {
+      const auto local = menu->InverseTransformPoint(world);
+      at               = {local.x, local.y};
+    } else if (const auto local = unity::RectTransformUtility::ScreenPointToLocalPointInRectangle(
+                   menu, unity::RectTransformUtility::WorldToScreenPoint(badge_camera, world), menu_camera)) {
+      at = *local;
+    } else {
+      return std::nullopt;
+    }
+    box   = first ? std::array{at.x, at.y, at.x, at.y}
+                  : std::array{std::min(box[0], at.x), std::min(box[1], at.y), std::max(box[2], at.x),
+                               std::max(box[3], at.y)};
+    first = false;
+  }
+  return box;
+}
+
+// --- Frame ---
+
 void HavenBuildingNameFrame()
 {
   auto* widget =
@@ -454,10 +542,28 @@ void HavenBuildingNameFrame()
   // its bottom centre, a small gap above the highest button's top edge, so it grows upward. It fits the name with
   // some padding, on one line.
   const auto font_size = label->fontSize();
-  const auto bounds    = menu->rect();
-  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}, {label->preferredWidth() + 0.8f * font_size, 1.5f * font_size},
-              {(left + right) / 2 - (bounds.x + bounds.width / 2),
-               top + button_height / 2 + 0.25f * font_size - (bounds.y + bounds.height / 2)});
+  const auto gap       = 0.25f * font_size;
+  const auto width     = label->preferredWidth() + 0.8f * font_size;
+  const auto height    = 1.5f * font_size;
+  const auto centre    = (left + right) / 2;
+  auto       bottom    = top + button_height / 2 + gap;
+  // Above the building's level badge too, where the two would overlap.
+  auto* badge = HavenLevelBadge(building->BuildingId());
+  if (const auto box = badge ? HavenBadgeBox(badge, menu) : std::nullopt) {
+    const auto [badge_left, badge_bottom, badge_right, badge_top] = *box;
+    if (badge_left < centre + width / 2 && badge_right > centre - width / 2 && badge_bottom < bottom + height
+        && badge_top > bottom)
+      bottom = badge_top + gap;
+  } else {
+    static bool reported = false;
+    if (!std::exchange(reported, true))
+      spdlog::info("[HavenBuildingName] {}; the name may cover it",
+                   badge ? "could not place the level badge on the arc's canvas"
+                         : "found no active level badge for the selected building");
+  }
+  const auto bounds = menu->rect();
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}, {width, height},
+              {centre - (bounds.x + bounds.width / 2), bottom - (bounds.y + bounds.height / 2)});
 }
 
 void PlanetaryActionsWidget_ShowActionMenu_Hook(auto original, PlanetaryActionsWidget* _this,

@@ -393,6 +393,20 @@ struct Renderer : Component {
 
 struct Canvas : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UIModule", "UnityEngine", "Canvas">;
+
+  enum class RenderMode : int32_t {
+    ScreenSpaceOverlay = 0,
+    ScreenSpaceCamera  = 1,
+    WorldSpace         = 2,
+  };
+
+  RenderMode renderMode()
+  { return Get<"renderMode", RenderMode>(); }
+  Camera* worldCamera()
+  { return Get<"worldCamera", Camera*>(); }
+  // The top canvas of a nested hierarchy; itself when it is not nested.
+  Canvas* rootCanvas()
+  { return Get<"rootCanvas", Canvas*>(); }
 };
 
 struct Screen {
