@@ -462,7 +462,8 @@ std::vector<BelowDeckTechSlot> BelowDeckReportTech(TargetData* target, BattleRes
 
 // On a battle report, adds a copy of each of the side's tech slot widgets beside the one the report leaves off, so
 // the copies sit where the scan screen shows its slots. Only when the side had tech fitted or is the player's own
-// ship. True when added: the officer row is laid out again before the below decks row is placed.
+// ship. A station has no tech slots, and the battle log would lend it the tech of the ships that fought beside it.
+// True when added: the officer row is laid out again before the below decks row is placed.
 bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
 {
   auto*      context = side->Context();
@@ -474,7 +475,7 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
     auto* rect = unity::Alive(slot) ? BelowDeckRectOf(slot) : nullptr;
     return rect && rect->gameObject()->activeSelf();
   };
-  if (!battle || std::ranges::any_of(widgets, shown))
+  if (!battle || target->IsStarbase() || target->IsAllianceStarbase() || std::ranges::any_of(widgets, shown))
     return false;
   bool       own_ship = false;
   const auto slots    = BelowDeckReportTech(target, battle, own_ship);
@@ -512,8 +513,23 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
   return !row.tech_slots.empty();
 }
 
-// Adds the row under the side's bridge officers, with a copy of the captain's tile for each below decks seat.
-// The copies are bound once they have started. Null when added or not needed, otherwise what failed.
+// Whether a side is laid out mirrored, as the right-hand side of a scan or report is: its captain's tile, which
+// leads the bridge row, sits right of the side's centre.
+bool BelowDeckMirrored(TargetInfoWidget* side, unity::RectTransform* captain)
+{
+  auto* space = BelowDeckRectOf(side);
+  if (!space)
+    return false;
+  const auto area = space->rect();
+  const auto tile = captain->rect();
+  const auto at   = space->InverseTransformPoint(
+      captain->TransformPoint({tile.x + tile.width / 2, tile.y + tile.height / 2, 0}));
+  return at.x > area.x + area.width / 2;
+}
+
+// Adds the row under the side's bridge officers, with a copy of the captain's tile for each below decks seat. The row
+// starts under the captain and grows away from it, to the right, or to the left on a mirrored side. The copies are
+// bound once they have started. Null when added or not needed, otherwise what failed.
 const char* AddBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
 {
   const auto officers = BelowDeckOfficers(side);
@@ -532,34 +548,42 @@ const char* AddBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
   auto size = tile_rect->sizeDelta();
   if (size.x <= 1 || size.y <= 1)
     size = {100, 100};
-  // The row starts under the first bridge tile shown.
-  float first_tile_x = 1e9f;
+  // The outer edges of the bridge tiles shown.
+  float first_tile_x = 1e9f, last_tile_x = -1e9f;
   for (auto* each : il2cpp::Items(bridge)) {
     auto* rect   = unity::Alive(each) ? BelowDeckRectOf(each) : nullptr;
     auto* object = rect ? rect->gameObject() : nullptr;
-    if (object && object->activeSelf())
-      first_tile_x = std::min(first_tile_x, rect->anchoredPosition().x - rect->pivot().x * size.x);
+    if (!object || !object->activeSelf())
+      continue;
+    const float left = rect->anchoredPosition().x - rect->pivot().x * size.x;
+    first_tile_x     = std::min(first_tile_x, left);
+    last_tile_x      = std::max(last_tile_x, left + size.x);
   }
   if (first_tile_x == 1e9f)
     return nullptr;
 
+  const bool  mirrored = BelowDeckMirrored(side, tile_rect);
   const float step     = size.x * kBelowDeckTileScale + kBelowDeckTileGap;
   const auto  row_pos  = officers_row->anchoredPosition();
   const auto  row_size = officers_row->sizeDelta();
   const auto  row_piv  = officers_row->pivot();
-  auto*       holder   = unity::CreateUiObject("ModBelowDecks", holder_parent, row.holder);
+  // The corner the row and its tiles hang from: top left, or top right on a mirrored side.
+  const unity::Vector2 corner = {mirrored ? 1.0f : 0.0f, 1};
+  auto*                holder = unity::CreateUiObject("ModBelowDecks", holder_parent, row.holder);
   if (!holder)
     return "the below decks row could not be created";
-  holder->Place(officers_row->anchorMin(), officers_row->anchorMax(), {0, 1},
+  holder->Place(officers_row->anchorMin(), officers_row->anchorMax(), corner,
                 {step * kBelowDeckSeats, size.y * kBelowDeckTileScale},
-                {row_pos.x - row_piv.x * row_size.x + first_tile_x, row_pos.y - row_size.y - kBelowDeckTileGap});
+                {row_pos.x - row_piv.x * row_size.x + (mirrored ? last_tile_x : first_tile_x),
+                 row_pos.y - row_size.y - kBelowDeckTileGap});
   holder->gameObject()->SetActive(true);
   for (size_t i = 0; i < officers.size(); ++i) {
     auto* copy = unity::Instantiate(tile, holder);
     auto* spot = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!spot)
       return "a below decks officer tile could not be created";
-    spot->Place({0, 1}, {0, 1}, {0, 1}, size, {static_cast<float>(i) * step, 0});
+    const float x = static_cast<float>(i) * step;
+    spot->Place(corner, corner, corner, size, {mirrored ? -x : x, 0});
     spot->SetLocalScale({kBelowDeckTileScale, kBelowDeckTileScale, 1.0f});
     spot->gameObject()->SetActive(true);
     row.tiles.push_back(il2cpp::GcHandle::Weak(copy));
