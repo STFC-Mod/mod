@@ -201,6 +201,11 @@ struct TMP_Text : Behaviour {
   { return Get<"font", il2cpp::Object*>(); }
   void SetFont(il2cpp::Object* value)
   { Set<"font">(value); }
+  // The Material the text draws with, which carries its outline and shadow. Shared by other text in it.
+  il2cpp::Object* fontSharedMaterial()
+  { return Get<"fontSharedMaterial", il2cpp::Object*>(); }
+  void SetFontSharedMaterial(il2cpp::Object* value)
+  { Set<"fontSharedMaterial">(value); }
   float fontSize()
   { return Get<"fontSize", float>(); }
   // The width the text needs on one line, in its own units.

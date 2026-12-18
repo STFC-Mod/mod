@@ -1,22 +1,27 @@
 // Haven, the planetary base: [graphics] haven_zoom, which extends the camera's zoom-out and keeps the roads drawn
-// above the ground at that distance, and [ui] reverse_haven_history, which lists help history newest first.
+// above the ground at that distance, [ui] reverse_haven_history, which lists help history newest first, and
+// [ui] show_haven_building_name, which names the selected building in the gap at the top of its arc of actions.
 
 #include "config.h"
 #include "features/features.h"
 
 #include "game/camera.h"
 #include "game/haven.h"
+#include "game/ui.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
 #include <unity/core.h>
+#include <unity/tracker.h>
+#include <unity/ui.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -173,6 +178,159 @@ void PlanetaryHelpHistoryContext_ApplyRecords_Hook(auto original, PlanetaryHelpH
   original(_this, records);
 }
 
+// --- Building name ---
+
+// The label added to the action arc. Unity destroys it with the arc; it is then built again. Never destroyed here:
+// freeing a GC handle in a static destructor can run after the runtime has shut down.
+auto& haven_name_label = *new il2cpp::GcHandle;
+// The building the label names, or 0 while it is hidden.
+int64_t haven_named_building = 0;
+// The localized name's identifier, such as "x_name_{0}", and category, read once from Haven's locale settings.
+std::string haven_name_identifier, haven_name_category;
+
+// The building's name as Haven's screens show it, in the player's language, or its spec's English name when that
+// cannot be built.
+std::string HavenBuildingName(PlanetaryBaseBuildingData* building)
+{
+  if (haven_name_identifier.empty())
+    for (auto* settings : il2cpp::Items(unity::FindObjectsOfTypeAll<PlanetaryBaseLocaleSettings>()))
+      if (auto* name = settings ? settings->PlanetaryBaseModuleNameContext() : nullptr) {
+        haven_name_identifier = name->Identifier();
+        haven_name_category   = name->Category();
+        break;
+      }
+  auto*      spec     = building->Spec();
+  const auto fallback = spec ? spec->BuildingName() : std::string();
+  if (const auto slot = haven_name_identifier.find("{0}"); slot != std::string::npos) {
+    // The template is filled with the building's spec id, or with its internal name.
+    const auto                                  spec_id      = building->SpecId();
+    const std::pair<Il2CppObject*, std::string> candidates[] = {
+        {il2cpp::Box(spec_id), std::to_string(spec_id)},
+        {fallback.empty() ? nullptr : reinterpret_cast<Il2CppObject*>(il2cpp::NewString(fallback)), fallback}};
+    for (const auto& [parameter, text] : candidates) {
+      if (!parameter)
+        continue;
+      auto name = LocaleUtilities::Localize(haven_name_identifier, haven_name_category, parameter);
+      // An unknown identifier localizes to itself.
+      auto key = haven_name_identifier;
+      key.replace(slot, 3, text);
+      if (!name.empty() && name != key)
+        return name;
+    }
+  }
+  static bool reported = false;
+  if (!std::exchange(reported, true))
+    spdlog::info("[HavenBuildingName] could not localize names from \"{}\" in \"{}\"; showing internal names",
+                 haven_name_identifier, haven_name_category);
+  return fallback;
+}
+
+unity::Transform* HavenTransformOf(il2cpp::Object* component)
+{
+  auto* as_component = component ? component->As<unity::Component>() : nullptr;
+  return as_component ? as_component->transform() : nullptr;
+}
+
+unity::TMP_Text* HavenNameLabel()
+{
+  auto* label = haven_name_label.Get<unity::TMP_Text>();
+  return unity::Alive(label) ? label : nullptr;
+}
+
+void HideHavenBuildingName()
+{
+  auto* label  = HavenNameLabel();
+  auto* object = label ? label->gameObject() : nullptr;
+  if (object && object->activeSelf())
+    object->SetActive(false);
+  haven_named_building = 0;
+}
+
+// The name's text, under the arc so it follows the building and the arc's own fading, drawn like the Details
+// button's text a size larger. Null while that text is not up yet; the next frame tries again.
+unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
+{
+  auto* detail = widget->buttonDetail();
+  auto* source = detail ? detail->mainText() : nullptr;
+  auto* target = unity::Alive(source) ? source->Target() : nullptr;
+  auto* style  = target ? target->As<unity::TMP_Text>() : nullptr;
+  auto* font   = style ? style->font() : nullptr;
+  if (!font)
+    return nullptr;
+
+  il2cpp::GcHandle part;
+  auto*            rect  = unity::CreateUiObject("CommunityMod_HavenBuildingName", menu, part);
+  auto*            label = rect ? part.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!label)
+    return nullptr;
+  label->SetFont(font);
+  // The material carries the outline that keeps the text readable over the map.
+  if (auto* material = style->fontSharedMaterial())
+    label->SetFontSharedMaterial(material);
+  label->SetFontSize(style->fontSize() * 1.25f);
+  label->SetColor(style->color());
+  label->SetAlignment(unity::TMP_Text::Alignment::Center);
+  label->SetEnableWordWrapping(true);
+  label->SetRaycastTarget(false);
+  haven_name_label     = il2cpp::GcHandle::Strong(label);
+  haven_named_building = 0;
+  return label;
+}
+
+void HavenBuildingNameFrame()
+{
+  auto* widget   = Config::Get().ui.show_haven_building_name ? unity::Newest<PlanetaryActionsWidget>() : nullptr;
+  auto* building = widget && widget->isShowing() ? widget->cachedBuildingData() : nullptr;
+  // While a building is being placed, the arc holds Confirm and Cancel instead.
+  auto* confirm       = building ? HavenTransformOf(widget->buttonConfirm()) : nullptr;
+  auto* confirm_shown = confirm ? confirm->gameObject() : nullptr;
+  auto* menu          = building ? widget->transformActionMenu() : nullptr;
+  if (!building || !unity::Alive(menu) || (confirm_shown && confirm_shown->activeInHierarchy())) {
+    HideHavenBuildingName();
+    return;
+  }
+
+  // The arc opens upward: its ends are the highest buttons, and the name goes between them.
+  float left = 0, right = 0, top = 0, button_width = 0;
+  bool  found = false;
+  for (auto* button : {widget->buttonUpgrade(), widget->buttonRetrieve(), widget->buttonDismantle(),
+                       widget->buttonDetail(), widget->buttonHelpHistory()}) {
+    auto* transform = HavenTransformOf(button);
+    auto* object    = transform ? transform->gameObject() : nullptr;
+    if (!object || !object->activeInHierarchy())
+      continue;
+    const auto at = menu->InverseTransformPoint(transform->TransformPoint({0, 0, 0}));
+    if (auto* rect = transform->As<unity::RectTransform>())
+      button_width = std::max(button_width, rect->rect().width);
+    left  = found ? std::min(left, at.x) : at.x;
+    right = found ? std::max(right, at.x) : at.x;
+    top   = found ? std::max(top, at.y) : at.y;
+    found = true;
+  }
+  auto* label = found ? HavenNameLabel() : nullptr;
+  if (found && !label)
+    label = CreateHavenNameLabel(widget, menu);
+  auto* object = label ? label->gameObject() : nullptr;
+  auto* own    = label ? label->transform() : nullptr;
+  auto* rect   = own ? own->As<unity::RectTransform>() : nullptr;
+  if (!object || !rect) {
+    HideHavenBuildingName();
+    return;
+  }
+
+  // Anchored to the middle of the arc's rectangle; the points above are from its pivot. Room for two lines.
+  const auto  bounds = menu->rect();
+  const float width  = std::max(right - left - button_width, 2 * button_width);
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {width, 2.5f * label->fontSize()},
+              {(left + right) / 2 - (bounds.x + bounds.width / 2), top - (bounds.y + bounds.height / 2)});
+  if (const auto id = building->BuildingId(); id != haven_named_building) {
+    haven_named_building = id;
+    const auto name      = HavenBuildingName(building);
+    label->SetText(name);
+    object->SetActive(!name.empty());
+  }
+}
+
 bool InstallHavenZoom()
 {
   il2cpp::HookSet hooks("HavenZoom");
@@ -192,3 +350,4 @@ bool InstallHavenHistory()
 
 const Feature kHavenZoom{"HavenZoom", &Config::Patches::havenzoomhooks, InstallHavenZoom};
 const Feature kHavenHistory{"HavenHistory", &Config::Patches::havenhistoryhooks, InstallHavenHistory};
+const Feature kHavenBuildingName{"HavenBuildingName", nullptr, nullptr, HavenBuildingNameFrame};

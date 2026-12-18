@@ -478,6 +478,8 @@ namespace
                "Show out-of-dock power for docked ships."),
         TOGGLE(kOfficers, ui, reverse_haven_history, "Newest Haven help first", kReopen,
                "Show the newest Haven help-history entries first."),
+        TOGGLE(kOfficers, ui, show_haven_building_name, "Haven building names", kLive,
+               "Show the selected Haven building's name in the gap at the top of its arc of actions."),
 
         // Search & Filters
         TOGGLE(kSearch, ui, artifact_search, "Artifact Gallery search", kReopen,

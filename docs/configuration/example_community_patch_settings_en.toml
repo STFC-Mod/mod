@@ -808,6 +808,9 @@ only_show_first_popup = false
 # Show the newest Haven help-history entries first.
 reverse_haven_history = true
 
+# Show the selected Haven building's name in the gap at the top of its arc of actions
+show_haven_building_name = true
+
 # Subgroup: Auto Confirm
 # ----------------------
 

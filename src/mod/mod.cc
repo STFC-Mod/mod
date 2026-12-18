@@ -160,6 +160,7 @@ constexpr const Feature* kFeatures[] = {
     // haven.cc
     &kHavenZoom,
     &kHavenHistory,
+    &kHavenBuildingName,
     // hotkeys.cc
     &kHotkeys,
     &kKeyboardConfirm,

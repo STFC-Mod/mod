@@ -318,11 +318,13 @@ public:
     bool disable_preview_recall    = false;
     bool only_show_first_popup     = false;
     bool reverse_haven_history     = true;
-    bool disable_toast_banners     = false;
-    bool disable_move_keys         = false;
-    bool disable_galaxy_chat       = false;
-    bool disable_veil_chat         = false;
-    bool show_player_title         = true;
+    // Names the selected Haven building in the gap at the top of its arc of actions.
+    bool show_haven_building_name = true;
+    bool disable_toast_banners    = false;
+    bool disable_move_keys        = false;
+    bool disable_galaxy_chat      = false;
+    bool disable_veil_chat        = false;
+    bool show_player_title        = true;
     // Hides the system name, the player id and the names of bookmarks shared in chat, and keeps side chat from opening
     // on login. -streamer on the command line turns it on.
     bool streamer_mode = false;
