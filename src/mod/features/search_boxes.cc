@@ -5,6 +5,9 @@
 //   The checkbox hides artifacts at their maximum level and keeps its state for the session. The filter runs after
 //   the gallery sorts, by trimming the sorted copy of the artifact list that its tiles show, so the sort dropdown
 //   and the gallery's own refreshes keep it.
+// - [ui] battlelog_search: a search box left of the buttons under the Inbox's battle reports, matching each side's
+//   player or NPC, the enemy's alliance tag and name, and each side's ship. The list is regenerated from a filtered
+//   copy each time the tab fills it, and the search stays for the session, so it is kept after reading a report.
 // - [ui] exocomp_search: a search box above the owned exocomps on the Exocomps screen, left of the store button. The
 //   list is regenerated from a filtered copy each time the game fills it.
 // - [ui] ship_can_build: a "Can build" checkbox beside the ship construction list's search box that hides the hulls
@@ -21,6 +24,7 @@
 
 #include "game/app.h"
 #include "game/artifacts.h"
+#include "game/battle.h"
 #include "game/consumables.h"
 #include "game/inventory.h"
 #include "game/server.h"
@@ -600,6 +604,219 @@ void ResetExocompSearch()
   exocomp_name_identifier.clear();
   exocomp_name_category.clear();
 }
+// --- Battle log ---
+
+// The Inbox's Battle Reports tab and the box added to it. Weak: the tab owns the box.
+il2cpp::GcHandle battle_log_view;
+il2cpp::GcHandle battle_log_search_box;
+// The search the reports are filtered by; empty for none.
+std::string battle_log_query;
+// The battlelog_search setting as the list was last filtered.
+bool battle_log_filter_enabled = true;
+bool battle_log_search_shown   = false;
+// Each report's names by report id, built as reports are filtered. A report's names do not change.
+std::unordered_map<int64_t, std::string> battle_log_names;
+
+InboxCombatReportsViewController* BattleLogView()
+{
+  auto* view = battle_log_view.Get<InboxCombatReportsViewController>();
+  return unity::Alive(view) ? view : nullptr;
+}
+
+unity::TMP_InputField* BattleLogSearchBox()
+{
+  auto* box = battle_log_search_box.Get<unity::TMP_InputField>();
+  return unity::Alive(box) ? box : nullptr;
+}
+
+// The names a report's row stands for: each side's player or NPC, the enemy's alliance tag and name, and each side's
+// ship.
+const std::string& BattleLogNames(BattleResultHeader* header)
+{
+  const int64_t id = header->ID();
+  if (auto found = battle_log_names.find(id); found != battle_log_names.end())
+    return found->second;
+  std::string names;
+  const auto  add = [&](const std::string& name) {
+    // NPCs without a name of their own localize to "Unknown".
+    if (!name.empty() && name != "Unknown")
+      names += (names.empty() ? "" : " ") + name;
+  };
+  for (auto* profile : {header->PlayerUserProfile(), header->EnemyUserProfile()})
+    if (profile) {
+      const auto name = il2cpp::ToUtf8(profile->name());
+      add(name.empty() ? BattleEnemyName(profile->locaId()) : name);
+    }
+  if (auto* alliance = header->EnemyAllianceProfile()) {
+    add(il2cpp::ToUtf8(alliance->tag()));
+    add(il2cpp::ToUtf8(alliance->name()));
+  }
+  add(BattleHullName(header, header->PlayerShipHullId()));
+  add(BattleHullName(header, header->EnemyShipHullId()));
+  return battle_log_names.emplace(id, std::move(names)).first->second;
+}
+
+// Regenerates the rows from a copy of what the tab put in its list, without the reports that do not match. The
+// Inbox's own list is left whole.
+void FilterBattleReports(InboxCombatReportsViewController* view)
+{
+  const auto query = StripAsciiWhitespace(battle_log_query);
+  if (query.empty() || !Config::Get().ui.battlelog_search)
+    return;
+  auto*         list  = view->selectableList();
+  auto*         shown = list ? list->Data() : nullptr;
+  const int32_t count = shown ? shown->Count() : 0;
+  auto*         kept  = count > 0 ? shown->GetRange(0, count) : nullptr;
+  if (!kept)
+    return;
+  std::vector<std::string> sample;
+  for (int32_t index = count - 1; index >= 0; --index) {
+    auto* item   = (*kept)[index];
+    auto* header = item ? item->As<BattleResultHeader>() : nullptr;
+    // Anything that is not a report header stays, and so does a report without names to match.
+    const std::string* names = header ? &BattleLogNames(header) : nullptr;
+    if (names && sample.size() < 3)
+      sample.push_back(*names);
+    if (names && !names->empty() && !SearchMatches(*names, query))
+      kept->RemoveAt(index);
+  }
+  static bool logged = false;
+  if (!std::exchange(logged, true))
+    spdlog::info("[BattleLogSearch] kept {} of {} reports; names read include {}", kept->Count(), count,
+                 SearchSample(sample));
+  if (kept->Count() != count) {
+    auto* provider = list->provider();
+    list->ClearAndGenerateContents(provider ? provider : view, kept);
+  }
+}
+
+void InboxCombatReportsViewController_PopulateBattleReportList_Hook(auto                              original,
+                                                                    InboxCombatReportsViewController* _this)
+{
+  original(_this);
+  FilterBattleReports(_this);
+}
+
+// Puts the box left of the buttons under the list, at their height, and clear of the capacity count where that shares
+// their row. Measured where they are drawn, in the tab's space: the tab's layout settles after it opens, and the
+// buttons come and go with the selection.
+void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_InputField* box)
+{
+  auto* view_rect = SearchRectOf(view);
+  auto* box_rect  = SearchRectOf(box);
+  if (!view_rect || !box_rect)
+    return;
+  // A point of `rect`, as a share of its width and height, in the tab's space.
+  const auto at = [&](unity::RectTransform* rect, float x, float y) {
+    const auto area = rect->rect();
+    return view_rect->InverseTransformPoint(
+        rect->TransformPoint({area.x + x * area.width, area.y + y * area.height, 0.0f}));
+  };
+  // The leftmost button showing.
+  unity::RectTransform* button = nullptr;
+  for (auto* candidate : {view->exportButton(), view->markAsReadButton()})
+    if (auto* rect = candidate && unity::ActiveAndEnabled(candidate) ? SearchRectOf(candidate) : nullptr)
+      if (!button || at(rect, 0.0f, 0.5f).x < at(button, 0.0f, 0.5f).x)
+        button = rect;
+  if (!button)
+    return;
+  const auto  bottom = at(button, 0.0f, 0.0f);
+  const auto  top    = at(button, 0.0f, 1.0f);
+  const float height = top.y - bottom.y;
+  const float right  = bottom.x - kArtifactSearchGap;
+  float       left   = right - kSearchBoxHeights * height;
+  auto*       count  = view->capacityWidget();
+  if (auto* rect = count && unity::ActiveAndEnabled(count) ? SearchRectOf(count) : nullptr) {
+    const auto count_end = at(rect, 1.0f, 0.5f);
+    if (count_end.x < right && count_end.y > bottom.y && count_end.y < top.y)
+      left = std::max(left, count_end.x + kArtifactSearchGap);
+  }
+  const float width     = std::max(right - left, 2.0f * height);
+  const auto  view_area = view_rect->rect();
+  // Anchored at the tab's centre.
+  box_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
+                  {right - (view_area.x + view_area.width / 2.0f),
+                   (top.y + bottom.y) / 2.0f - (view_area.y + view_area.height / 2.0f)});
+}
+
+void ShowBattleLogSearchBox(bool show)
+{
+  battle_log_search_shown = show;
+  auto* box               = BattleLogSearchBox();
+  if (auto* object = box ? box->gameObject() : nullptr)
+    object->SetActive(show);
+}
+
+void InboxCombatReportsViewController_AboutToShow_Hook(auto original, InboxCombatReportsViewController* _this)
+{
+  // The search stays for the session, so it is still there after reading a report.
+  original(_this);
+  battle_log_view = il2cpp::GcHandle::Weak(_this);
+  if (!Config::Get().ui.battlelog_search) {
+    ShowBattleLogSearchBox(false);
+    return;
+  }
+  if (BattleLogSearchBox()) {
+    ShowBattleLogSearchBox(true);
+    return;
+  }
+  auto*       parent  = SearchRectOf(_this);
+  const char* failure = parent ? nullptr : "the Battle Reports tab has no transform to add the search box to";
+  auto*       box     = parent ? CreateSearchBox(parent, failure) : nullptr;
+  if (!box) {
+    static bool warned = false;
+    if (!std::exchange(warned, true))
+      spdlog::warn("[BattleLogSearch] no search box: {}", failure);
+    return;
+  }
+  battle_log_search_box   = il2cpp::GcHandle::Weak(box);
+  battle_log_search_shown = true;
+  PlaceBattleLogSearchBox(_this, box);
+  spdlog::info("[BattleLogSearch] added the search box to the Inbox's battle reports");
+}
+
+bool InstallBattleLogSearch()
+{
+  using View = InboxCombatReportsViewController::Class;
+  il2cpp::HookSet hooks("BattleLogSearch");
+  IL2CPP_STAGE(hooks, View::Method("PopulateBattleReportList", 0),
+               InboxCombatReportsViewController_PopulateBattleReportList_Hook);
+  IL2CPP_STAGE(hooks, View::Method("AboutToShow", 0), InboxCombatReportsViewController_AboutToShow_Hook);
+  return hooks.Commit();
+}
+
+// Follows the box's text, and the setting, while the tab is on screen.
+void BattleLogSearchFrame()
+{
+  auto* view = BattleLogView();
+  auto* box  = view ? BattleLogSearchBox() : nullptr;
+  if (!box || !CanvasController::OnScreen(view))
+    return;
+  const bool enabled = Config::Get().ui.battlelog_search;
+  if (enabled != battle_log_search_shown)
+    ShowBattleLogSearchBox(enabled);
+  if (enabled)
+    PlaceBattleLogSearchBox(view, box);
+  auto       text = enabled ? box->text() : std::string();
+  const bool changed =
+      enabled != battle_log_filter_enabled || StripAsciiWhitespace(text) != StripAsciiWhitespace(battle_log_query);
+  battle_log_query          = std::move(text);
+  battle_log_filter_enabled = enabled;
+  // The tab fills its list again, which runs the filter.
+  if (changed)
+    view->PopulateBattleReportList();
+}
+
+void ResetBattleLogSearch()
+{
+  battle_log_view.Reset();
+  battle_log_search_box.Reset();
+  battle_log_query.clear();
+  battle_log_filter_enabled = true;
+  battle_log_search_shown   = false;
+  battle_log_names.clear();
+}
+
 // --- Stores ---
 
 // A store search box's size, in the store screen's units.
@@ -1179,6 +1396,8 @@ bool FocusModSearchBox()
   };
   if (auto* gallery = ArtifactGallery(); gallery && focus(gallery, ArtifactSearchBox()))
     return true;
+  if (auto* view = BattleLogView(); view && focus(view, BattleLogSearchBox()))
+    return true;
   if (auto* panel = ExocompPanel(); panel && focus(panel, ExocompSearchBox()))
     return true;
   if (auto* store = StoreScreen(); store && focus(store, StoreSearchBox()))
@@ -1190,6 +1409,8 @@ bool FocusModSearchBox()
 
 const Feature kArtifactSearch{"ArtifactSearch", &Config::Patches::artifactsearchhooks, InstallArtifactSearch,
                               ArtifactSearchFrame, ResetArtifactSearch};
+const Feature kBattleLogSearch{"BattleLogSearch", &Config::Patches::battlelogsearchhooks, InstallBattleLogSearch,
+                               BattleLogSearchFrame, ResetBattleLogSearch};
 const Feature kExocompSearch{"ExocompSearch", &Config::Patches::exocompsearchhooks, InstallExocompSearch,
                              ExocompSearchFrame, ResetExocompSearch};
 const Feature kCanBuildFilter{"CanBuildFilter", &Config::Patches::canbuildfilterhooks, InstallCanBuildFilter,

@@ -343,6 +343,17 @@ struct SelectableList : BaseListContainer {
   { ClearAndGenerateContents(provider, data); }
 };
 
+// A list whose rows can be ticked, such as the Inbox's battle reports.
+struct MultiSelectableList : BaseListContainer {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "MultiSelectableList">;
+
+  // Declared on SelectableListBase: the rows' data, and what they bind to.
+  il2cpp::List<il2cpp::Object*>* Data()
+  { return Get<"Data", il2cpp::List<il2cpp::Object*>*>(); }
+  il2cpp::Object* provider()
+  { return Field<"_provider", il2cpp::Object*>(); }
+};
+
 struct TabBar : SelectableList {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "TabBar">;
 };

@@ -320,6 +320,9 @@ artifactexchangehooks = true
 artifactsearchhooks = true
 audioeventhooks = true
 
+# Enable searching the Inbox's battle reports.
+battlelogsearchhooks = true
+
 # Enable the buff fixes
 bufffixhooks = true
 
@@ -950,6 +953,9 @@ hud_q_trials = "auto"
 
 # Add search and Hide max filtering to the Artifact Gallery.
 artifact_search = true
+
+# Add a search box to filter the Inbox's battle reports by player, alliance, NPC and ship names.
+battlelog_search = true
 
 # Hide the Exchange All button in the Artifact Gallery
 disable_exchange_all = false

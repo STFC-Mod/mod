@@ -180,6 +180,7 @@ constexpr const Feature* kFeatures[] = {
     &kProtoSchemas,
     // search_boxes.cc
     &kArtifactSearch,
+    &kBattleLogSearch,
     &kExocompSearch,
     &kStoreSearch,
     &kCanBuildFilter,

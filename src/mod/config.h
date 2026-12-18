@@ -179,6 +179,7 @@ public:
     bool artifactexchangehooks      = true;
     bool artifactsearchhooks        = true;
     bool audioeventhooks            = true;
+    bool battlelogsearchhooks       = true;
     bool bufffixhooks               = true;
     bool cargoformathooks           = true;
     bool opcindicatorhooks          = true;
@@ -354,6 +355,8 @@ public:
     bool focus_search      = true;
     // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
     bool artifact_search = true;
+    // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
+    bool battlelog_search = true;
     // Adds a search box to the Exocomps screen that filters the owned exocomps by name.
     bool exocomp_search = true;
     // Adds a search box to the stores, such as the faction stores, that filters their offers by name.
