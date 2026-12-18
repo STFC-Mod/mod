@@ -702,11 +702,12 @@ void InboxCombatReportsViewController_PopulateBattleReportList_Hook(auto        
 // hide while no report is ticked but keep their place, so a hidden one still marks the row.
 void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_InputField* box)
 {
-  auto* view_rect = SearchRectOf(view);
   auto* box_rect  = SearchRectOf(box);
-  if (!view_rect || !box_rect)
+  auto* parent    = box_rect ? box_rect->parent() : nullptr;
+  auto* view_rect = parent ? parent->As<unity::RectTransform>() : nullptr;
+  if (!view_rect)
     return;
-  // A point of `rect`, as a share of its width and height, in the tab's space.
+  // A point of `rect`, as a share of its width and height, in the space of the box's parent.
   const auto at = [&](unity::RectTransform* rect, float x, float y) {
     const auto area = rect->rect();
     return view_rect->InverseTransformPoint(
@@ -737,7 +738,7 @@ void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_
   }
   const float width     = std::max(right - left, 2.0f * height);
   const auto  view_area = view_rect->rect();
-  // Anchored at the tab's centre.
+  // Anchored at the parent's centre.
   box_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
                   {right - (view_area.x + view_area.width / 2.0f),
                    (top.y + bottom.y) / 2.0f - (view_area.y + view_area.height / 2.0f)});
@@ -764,9 +765,14 @@ void InboxCombatReportsViewController_AboutToShow_Hook(auto original, InboxComba
     ShowBattleLogSearchBox(true);
     return;
   }
-  auto*       parent  = SearchRectOf(_this);
-  const char* failure = parent ? nullptr : "the Battle Reports tab has no transform to add the search box to";
-  auto*       box     = parent ? CreateSearchBox(parent, failure) : nullptr;
+  // The box goes in the buttons' row, which is drawn over the list on a canvas of its own: added to the tab itself, it
+  // would show faintly through the row.
+  auto*       button      = _this->markAsReadButton();
+  auto*       button_rect = button && unity::Alive(button) ? SearchRectOf(button) : nullptr;
+  auto*       row         = button_rect ? button_rect->parent() : nullptr;
+  auto*       parent      = row ? row->As<unity::RectTransform>() : SearchRectOf(_this);
+  const char* failure     = parent ? nullptr : "the Battle Reports tab has no transform to add the search box to";
+  auto*       box         = parent ? CreateSearchBox(parent, failure) : nullptr;
   if (!box) {
     static bool warned = false;
     if (!std::exchange(warned, true))
@@ -776,13 +782,13 @@ void InboxCombatReportsViewController_AboutToShow_Hook(auto original, InboxComba
   battle_log_search_box   = il2cpp::GcHandle::Weak(box);
   battle_log_search_shown = true;
   PlaceBattleLogSearchBox(_this, box);
-  // Where it went, in the tab's space, to tell an off-screen box from a missing one.
+  // Where it went, in its parent's space, to tell an off-screen box from a missing one.
   if (auto* rect = SearchRectOf(box)) {
     const auto area = rect->rect();
     const auto at   = rect->anchoredPosition();
     const auto tab  = parent->rect();
     spdlog::info("[BattleLogSearch] added the search box to the Inbox's battle reports: {:.0f}x{:.0f} at ({:.0f}, "
-                 "{:.0f}) from the centre of the {:.0f}x{:.0f} tab",
+                 "{:.0f}) from the centre of its {:.0f}x{:.0f} parent",
                  area.width, area.height, at.x, at.y, tab.width, tab.height);
   }
 }
