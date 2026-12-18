@@ -319,7 +319,7 @@ public:
     bool disable_preview_recall    = false;
     bool only_show_first_popup     = false;
     bool reverse_haven_history     = true;
-    // Names the selected Haven building in the gap at the top of its arc of actions.
+    // Names the selected Haven building above its arc of actions.
     bool show_haven_building_name = true;
     bool disable_toast_banners    = false;
     bool disable_move_keys        = false;

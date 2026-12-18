@@ -1,7 +1,7 @@
 // Haven, the planetary base: [graphics] haven_zoom, which extends the camera's zoom-out and keeps the roads drawn
 // above the ground at that distance, [ui] reverse_haven_history, which lists help history newest first, and
-// [ui] show_haven_building_name, which names the selected building in the gap at the top of its arc of actions. The
-// arc is found through its ShowActionMenu and HideActionMenu calls.
+// [ui] show_haven_building_name, which names the selected building above its arc of actions. The arc is found through
+// its ShowActionMenu and HideActionMenu calls.
 
 #include "config.h"
 #include "features/features.h"
@@ -323,7 +323,9 @@ unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::Rec
   label->SetFontSize(style->fontSize() * 1.25f);
   label->SetColor(style->color());
   label->SetAlignment(unity::TMP_Text::Alignment::Center);
-  label->SetEnableWordWrapping(true);
+  // One line, running past its box sideways rather than wrapping onto the buttons or being cut.
+  label->SetEnableWordWrapping(false);
+  label->SetOverflowMode(unity::TMP_Text::Overflow::Overflow);
   label->SetRaycastTarget(false);
   haven_name_label     = il2cpp::GcHandle::Strong(label);
   haven_named_building = 0;
@@ -343,8 +345,8 @@ void HavenBuildingNameFrame()
     return;
   }
 
-  // The arc opens upward: its ends are the highest buttons, and the name goes between them.
-  float left = 0, right = 0, top = 0, button_width = 0;
+  // The arc opens upward: the name is centred over its buttons, just above the highest one.
+  float left = 0, right = 0, top = 0, button_width = 0, button_height = 0;
   bool  found = false;
   for (auto* button : {widget->buttonUpgrade(), widget->buttonRetrieve(), widget->buttonDismantle(),
                        widget->buttonDetail(), widget->buttonHelpHistory()}) {
@@ -353,8 +355,11 @@ void HavenBuildingNameFrame()
     if (!object || !object->activeInHierarchy())
       continue;
     const auto at = menu->InverseTransformPoint(transform->TransformPoint({0, 0, 0}));
-    if (auto* rect = transform->As<unity::RectTransform>())
-      button_width = std::max(button_width, rect->rect().width);
+    if (auto* rect = transform->As<unity::RectTransform>()) {
+      const auto size = rect->rect();
+      button_width    = std::max(button_width, size.width);
+      button_height   = std::max(button_height, size.height);
+    }
     left  = found ? std::min(left, at.x) : at.x;
     right = found ? std::max(right, at.x) : at.x;
     top   = found ? std::max(top, at.y) : at.y;
@@ -376,17 +381,22 @@ void HavenBuildingNameFrame()
     return;
   }
 
-  // Anchored to the middle of the arc's rectangle; the points above are from its pivot. Room for two lines.
-  const auto  bounds = menu->rect();
-  const float width  = std::max(right - left - button_width, 2 * button_width);
-  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {width, 2.5f * label->fontSize()},
-              {(left + right) / 2 - (bounds.x + bounds.width / 2), top - (bounds.y + bounds.height / 2)});
   if (const auto id = building->BuildingId(); id != haven_named_building) {
     haven_named_building = id;
     const auto name      = HavenBuildingName(building);
     label->SetText(name);
     object->SetActive(!name.empty());
   }
+
+  // Anchored to the middle of the arc's rectangle; the points above are from its pivot. The pivot is the label's
+  // bottom centre, a small gap above the highest button's top edge, so the line grows upward. Wide enough for the
+  // buttons' span or the name, whichever is wider, and tall enough for one line.
+  const auto  font_size = label->fontSize();
+  const auto  bounds    = menu->rect();
+  const float width     = std::max(right - left + button_width, label->preferredWidth());
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}, {width, 1.4f * font_size},
+              {(left + right) / 2 - (bounds.x + bounds.width / 2),
+               top + button_height / 2 + 0.25f * font_size - (bounds.y + bounds.height / 2)});
 }
 
 void PlanetaryActionsWidget_ShowActionMenu_Hook(auto original, PlanetaryActionsWidget* _this,
