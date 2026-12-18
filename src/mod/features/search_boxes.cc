@@ -698,8 +698,8 @@ void InboxCombatReportsViewController_PopulateBattleReportList_Hook(auto        
 }
 
 // Puts the box left of the buttons under the list, at their height, and clear of the capacity count where that shares
-// their row. Measured where they are drawn, in the tab's space: the tab's layout settles after it opens, and the
-// buttons come and go with the selection.
+// their row. Measured where they are drawn, in the tab's space: the tab's layout settles after it opens. The buttons
+// hide while no report is ticked but keep their place, so a hidden one still marks the row.
 void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_InputField* box)
 {
   auto* view_rect = SearchRectOf(view);
@@ -712,14 +712,18 @@ void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_
     return view_rect->InverseTransformPoint(
         rect->TransformPoint({area.x + x * area.width, area.y + y * area.height, 0.0f}));
   };
-  // The leftmost button showing.
+  // The leftmost button.
   unity::RectTransform* button = nullptr;
   for (auto* candidate : {view->exportButton(), view->markAsReadButton()})
-    if (auto* rect = candidate && unity::ActiveAndEnabled(candidate) ? SearchRectOf(candidate) : nullptr)
+    if (auto* rect = candidate && unity::Alive(candidate) ? SearchRectOf(candidate) : nullptr)
       if (!button || at(rect, 0.0f, 0.5f).x < at(button, 0.0f, 0.5f).x)
         button = rect;
-  if (!button)
+  if (!button) {
+    static bool warned = false;
+    if (!std::exchange(warned, true))
+      spdlog::warn("[BattleLogSearch] the Battle Reports tab has no buttons to place the search box by");
     return;
+  }
   const auto  bottom = at(button, 0.0f, 0.0f);
   const auto  top    = at(button, 0.0f, 1.0f);
   const float height = top.y - bottom.y;
@@ -772,7 +776,15 @@ void InboxCombatReportsViewController_AboutToShow_Hook(auto original, InboxComba
   battle_log_search_box   = il2cpp::GcHandle::Weak(box);
   battle_log_search_shown = true;
   PlaceBattleLogSearchBox(_this, box);
-  spdlog::info("[BattleLogSearch] added the search box to the Inbox's battle reports");
+  // Where it went, in the tab's space, to tell an off-screen box from a missing one.
+  if (auto* rect = SearchRectOf(box)) {
+    const auto area = rect->rect();
+    const auto at   = rect->anchoredPosition();
+    const auto tab  = parent->rect();
+    spdlog::info("[BattleLogSearch] added the search box to the Inbox's battle reports: {:.0f}x{:.0f} at ({:.0f}, "
+                 "{:.0f}) from the centre of the {:.0f}x{:.0f} tab",
+                 area.width, area.height, at.x, at.y, tab.width, tab.height);
+  }
 }
 
 bool InstallBattleLogSearch()
