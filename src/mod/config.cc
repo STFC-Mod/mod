@@ -974,6 +974,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   u.pinned_ships = ReadShipFilter(r, "pinned_ships").names;
   r.Read("ui", "double_click_to_assign_ship", u.double_click_to_assign_ship);
   r.Read("ui", "dock_syncmanagement", u.dock_syncmanagement);
+  r.Read("ui", "show_dock_letters", u.show_dock_letters);
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);

@@ -346,7 +346,9 @@ public:
     bool double_click_to_assign_ship = false;
     // On the ship management screen, select the managed ship's dock slot as well.
     bool dock_syncmanagement = true;
-    bool focus_search        = true;
+    // Puts the dock letter after the level on each drydock platform in the station's exterior view.
+    bool show_dock_letters = true;
+    bool focus_search      = true;
     // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
     bool artifact_search = true;
     // Adds a search box to the Exocomps screen that filters the owned exocomps by name.

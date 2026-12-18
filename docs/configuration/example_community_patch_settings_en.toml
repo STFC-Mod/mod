@@ -909,6 +909,9 @@ double_click_to_assign_ship = false
 # Comma-separated ship names to always show first in the fleet management dock; pinned ships retain the active sort order
 pinned_ships = ""
 
+# Show the dock letter after the level on each drydock platform in the station's exterior view, such as "69 A"
+show_dock_letters = true
+
 # Subgroup: HUD
 # -------------
 

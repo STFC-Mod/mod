@@ -192,6 +192,7 @@ struct TMP_Text : Behaviour {
   };
   // TMPro.TextOverflowModes, the ones in use.
   enum class Overflow : int32_t {
+    Overflow = 0,
     Ellipsis = 1,
   };
 
