@@ -852,7 +852,7 @@ instant_warp_jump_after = 0
 # Specifies types of banners you don't want to see (comma separated)
 disabled_banner_types = ""
 
-# Specifies banner types that should trigger notifications (comma separated)
+# Comma-separated banner types to forward as desktop notifications on Windows and macOS.
 notify_banner_types = ""
 
 # Subgroup: Chat

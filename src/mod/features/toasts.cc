@@ -1,10 +1,12 @@
-// Toast banners: [ui] disabled_banner_types hides banner types, [ui] notify_banner_types mirrors them to Windows
-// notifications with a readable body for battle results, and [audio] alert_* plays a cue for battle results.
+// Toast banners: [ui] disabled_banner_types hides banner types, [ui] notify_banner_types mirrors them to desktop
+// notifications on Windows and macOS, and [audio] alert_* plays a cue for battle results.
 
 #include "config.h"
+#include "features/desktop_notifications_mac.h"
 #include "features/features.h"
 #include "features/notification_audio.h"
 #include "features/toast_text.h"
+#include "mod.h"
 
 #include "game/server.h"
 #include "game/ui.h"
@@ -282,7 +284,30 @@ std::string NotificationBody(Toast* toast)
   return body;
 }
 
-// --- Windows notifications ---
+// --- Desktop notifications ---
+
+#if __APPLE__
+std::vector<int> mac_banner_types;
+
+void ToastNotificationFrame()
+{
+  if (ModReloading())
+    return;
+  const auto& current = Config::Get().ui.notify_banner_types;
+  if (current != mac_banner_types) {
+    mac_banner_types = current;
+    InvalidatePendingMacDesktopNotifications();
+  }
+  if (!current.empty())
+    InitializeMacDesktopNotifications();
+}
+
+void ResetMacBannerNotifications()
+{
+  mac_banner_types.clear();
+  InvalidatePendingMacDesktopNotifications();
+}
+#endif
 
 #if _WIN32
 void ShowWindowsNotification(const char* title, const std::string& body)
@@ -315,17 +340,23 @@ void ShowWindowsNotification(const char* title, const std::string& body)
 }
 #endif
 
-// TODO: macOS has no notification delivery yet, so notify_banner_types does nothing there.
 void Notify(Toast* toast)
 {
-#if _WIN32
+#if _WIN32 || __APPLE__
   const auto  state = toast->State();
   const auto& types = Config::Get().ui.notify_banner_types;
   if (!std::ranges::contains(types, std::to_underlying(state)))
     return;
   // notify_banner_types only holds states from the config catalog, and kTitles names every one of them.
   const auto title = std::ranges::find(kTitles, state, &std::pair<ToastState, const char*>::first);
+#if _WIN32
   ShowWindowsNotification(title->second, NotificationBody(toast));
+#else
+  if (ModReloading())
+    return;
+  ToastNotificationFrame();
+  EmitMacDesktopNotification(title->second, NotificationBody(toast));
+#endif
 #else
   (void)toast;
 #endif
@@ -385,4 +416,9 @@ bool InstallToasts()
 }
 } // namespace
 
+#if __APPLE__
+const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts, ToastNotificationFrame,
+                      ResetMacBannerNotifications};
+#else
 const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts};
+#endif

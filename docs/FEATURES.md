@@ -80,7 +80,7 @@ Other options show the newest Haven help-history entries first, limit ads to the
 ## Banners and audio
 
 - Hide selected banner types or use the experimental global banner switch.
-- Send desktop notifications for selected banners on Windows.
+- Send desktop notifications for selected banners on Windows and macOS. On Mac, allow notifications for the game when prompted and check for banners while the game is in the background.
 - Play optional victory, defeat, and Armada sounds on Windows and macOS.
 - Play an optional sound for new private messages from unmuted senders. Set `[audio].alert_private_message` to a cue such as `ping`.
 - Suppress named audio events, or use `All` to block named events that start or resume audio.
