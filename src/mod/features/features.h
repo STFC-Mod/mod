@@ -223,6 +223,9 @@ bool PressOneClickSpeedup();
 // toasts.cc
 extern const Feature kToasts;
 
+// station.cc
+extern const Feature kDockLetters;
+
 // streamer.cc
 extern const Feature kStreamerMode;
 // Called around settings.cc's drawing of a General page row: before, to give back a label it masked; after, to mask

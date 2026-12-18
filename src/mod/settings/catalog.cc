@@ -466,6 +466,8 @@ namespace
                                          "Ship names, separated by commas, always listed first in the fleet "
                                          "management dock.",
                                          false),
+        TOGGLE(kOfficers, ui, show_dock_letters, "Dock letters on the station", kLive,
+               "Show the dock letter after the level on each drydock platform in the station's exterior view."),
         TOGGLE(kOfficers, ui, officer_sort, "Below Deck Ability sorting", kRestart,
                "Restore the Below Deck Ability officer sort option."),
         TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
@@ -490,7 +492,8 @@ namespace
         // Chat
         TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
         TOGGLE(kChat, ui, streamer_mode, "Streamer mode", kReopen,
-               "Hide the system name, most of the player ID and bookmark names in chat, and keep side chat closed on login."),
+               "Hide the system name, most of the player ID and bookmark names in chat, and keep side chat closed on "
+               "login."),
         TOGGLE(kChat, ui, auto_open_chat, "Open alliance chat on login", kLive,
                "Open the alliance side chat once per login."),
         NUMBER(kChat, ui, default_chat_width, "Side chat width", kReopen, "", 0.0f, 1500.0f, 25.0f,
