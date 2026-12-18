@@ -5,7 +5,6 @@
 
 #include "game/chat.h"
 #include "game/fleet.h"
-#include "game/haven.h"
 #include "game/inventory.h"
 #include "game/navigation.h"
 #include "game/officers.h"
@@ -39,8 +38,6 @@ bool InstallObjectTracker()
   unity::Track<MissionsObjectViewerWidget>();
   unity::Track<NavigationInteractionUIViewController>();
   unity::Track<OfficerAssignmentViewController>();
-  // Shown and hidden with Haven rather than created and destroyed.
-  unity::Track<PlanetaryActionsWidget>("OnEnable", "OnDisable");
   unity::Track<PreScanTargetWidget>();
   unity::Track<ShipManagementScreenStateViewController>();
   unity::Track<ShipManagementViewController>();

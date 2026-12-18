@@ -351,6 +351,9 @@ galacticanomalytimerhooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
+# Enable the hooks that find the selected Haven building's action arc.
+havenbuildingnamehooks = true
+
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
 

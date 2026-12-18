@@ -198,6 +198,7 @@ public:
     bool galacticanomalytimerhooks  = true;
     bool game_version               = true;
     bool giftsbulkclaimhooks        = true;
+    bool havenbuildingnamehooks     = true;
     bool havenhistoryhooks          = true;
     bool havenzoomhooks             = true;
     bool hotkeyhooks                = true;

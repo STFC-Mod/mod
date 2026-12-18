@@ -1,6 +1,7 @@
 // Haven, the planetary base: [graphics] haven_zoom, which extends the camera's zoom-out and keeps the roads drawn
 // above the ground at that distance, [ui] reverse_haven_history, which lists help history newest first, and
-// [ui] show_haven_building_name, which names the selected building in the gap at the top of its arc of actions.
+// [ui] show_haven_building_name, which names the selected building in the gap at the top of its arc of actions. The
+// arc is found through its ShowActionMenu and HideActionMenu calls.
 
 #include "config.h"
 #include "features/features.h"
@@ -13,7 +14,6 @@
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
 #include <unity/core.h>
-#include <unity/tracker.h>
 #include <unity/ui.h>
 
 #include <algorithm>
@@ -180,6 +180,9 @@ void PlanetaryHelpHistoryContext_ApplyRecords_Hook(auto original, PlanetaryHelpH
 
 // --- Building name ---
 
+// The action arc while it shows a selected building's actions, not Confirm and Cancel for one being placed. Weak:
+// Unity owns the widget.
+auto& haven_actions_widget = *new il2cpp::GcHandle;
 // The label added to the action arc. Unity destroys it with the arc; it is then built again. Never destroyed here:
 // freeing a GC handle in a static destructor can run after the runtime has shut down.
 auto& haven_name_label = *new il2cpp::GcHandle;
@@ -214,8 +217,13 @@ std::string HavenBuildingName(PlanetaryBaseBuildingData* building)
       // An unknown identifier localizes to itself.
       auto key = haven_name_identifier;
       key.replace(slot, 3, text);
-      if (!name.empty() && name != key)
+      if (!name.empty() && name != key) {
+        static bool shown = false;
+        if (!std::exchange(shown, true))
+          spdlog::info("[HavenBuildingName] showing \"{}\" from \"{}\" in \"{}\" with {}", name, haven_name_identifier,
+                       haven_name_category, text);
         return name;
+      }
     }
   }
   static bool reported = false;
@@ -255,8 +263,12 @@ unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::Rec
   auto* target = unity::Alive(source) ? source->Target() : nullptr;
   auto* style  = target ? target->As<unity::TMP_Text>() : nullptr;
   auto* font   = style ? style->font() : nullptr;
-  if (!font)
+  if (!font) {
+    static bool reported = false;
+    if (!std::exchange(reported, true))
+      spdlog::info("[HavenBuildingName] the Details button's text has no font yet; no name shown");
     return nullptr;
+  }
 
   il2cpp::GcHandle part;
   auto*            rect  = unity::CreateUiObject("CommunityMod_HavenBuildingName", menu, part);
@@ -279,13 +291,13 @@ unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::Rec
 
 void HavenBuildingNameFrame()
 {
-  auto* widget   = Config::Get().ui.show_haven_building_name ? unity::Newest<PlanetaryActionsWidget>() : nullptr;
+  auto* widget =
+      Config::Get().ui.show_haven_building_name ? haven_actions_widget.Get<PlanetaryActionsWidget>() : nullptr;
+  if (!unity::Alive(widget))
+    widget = nullptr;
   auto* building = widget && widget->isShowing() ? widget->cachedBuildingData() : nullptr;
-  // While a building is being placed, the arc holds Confirm and Cancel instead.
-  auto* confirm       = building ? HavenTransformOf(widget->buttonConfirm()) : nullptr;
-  auto* confirm_shown = confirm ? confirm->gameObject() : nullptr;
-  auto* menu          = building ? widget->transformActionMenu() : nullptr;
-  if (!building || !unity::Alive(menu) || (confirm_shown && confirm_shown->activeInHierarchy())) {
+  auto* menu     = building ? widget->transformActionMenu() : nullptr;
+  if (!building || !unity::Alive(menu)) {
     HideHavenBuildingName();
     return;
   }
@@ -306,6 +318,11 @@ void HavenBuildingNameFrame()
     right = found ? std::max(right, at.x) : at.x;
     top   = found ? std::max(top, at.y) : at.y;
     found = true;
+  }
+  if (!found) {
+    static bool reported = false;
+    if (!std::exchange(reported, true))
+      spdlog::info("[HavenBuildingName] no button of the action arc is active; no name shown");
   }
   auto* label = found ? HavenNameLabel() : nullptr;
   if (found && !label)
@@ -331,6 +348,23 @@ void HavenBuildingNameFrame()
   }
 }
 
+void PlanetaryActionsWidget_ShowActionMenu_Hook(auto original, PlanetaryActionsWidget* _this,
+                                                PlanetaryBaseBuildingData* buildingData, Il2CppObject* moduleVisual,
+                                                PlanetaryActionMenuMode menuMode, Il2CppDelegate* OnConfirm,
+                                                Il2CppDelegate* OnDenied)
+{
+  original(_this, buildingData, moduleVisual, menuMode, OnConfirm, OnDenied);
+  // While a building is being placed, the arc holds Confirm and Cancel instead.
+  haven_actions_widget =
+      menuMode == PlanetaryActionMenuMode::Selection ? il2cpp::GcHandle::Weak(_this) : il2cpp::GcHandle();
+}
+
+void PlanetaryActionsWidget_HideActionMenu_Hook(auto original, PlanetaryActionsWidget* _this)
+{
+  original(_this);
+  haven_actions_widget.Reset();
+}
+
 bool InstallHavenZoom()
 {
   il2cpp::HookSet hooks("HavenZoom");
@@ -346,8 +380,22 @@ bool InstallHavenHistory()
                PlanetaryHelpHistoryContext_ApplyRecords_Hook);
   return hooks.Commit();
 }
+
+bool InstallHavenBuildingName()
+{
+  il2cpp::HookSet hooks("HavenBuildingName");
+  IL2CPP_STAGE(
+      hooks,
+      PlanetaryActionsWidget::Class::Method<void(PlanetaryBaseBuildingData*, Il2CppObject*, PlanetaryActionMenuMode,
+                                                 Il2CppDelegate*, Il2CppDelegate*)>("ShowActionMenu"),
+      PlanetaryActionsWidget_ShowActionMenu_Hook);
+  IL2CPP_STAGE(hooks, PlanetaryActionsWidget::Class::Method<void()>("HideActionMenu"),
+               PlanetaryActionsWidget_HideActionMenu_Hook);
+  return hooks.Commit();
+}
 } // namespace
 
 const Feature kHavenZoom{"HavenZoom", &Config::Patches::havenzoomhooks, InstallHavenZoom};
 const Feature kHavenHistory{"HavenHistory", &Config::Patches::havenhistoryhooks, InstallHavenHistory};
-const Feature kHavenBuildingName{"HavenBuildingName", nullptr, nullptr, HavenBuildingNameFrame};
+const Feature kHavenBuildingName{"HavenBuildingName", &Config::Patches::havenbuildingnamehooks,
+                                 InstallHavenBuildingName, HavenBuildingNameFrame};

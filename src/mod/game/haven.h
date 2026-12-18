@@ -44,15 +44,19 @@ struct PlanetaryBaseLocaleSettings : il2cpp::Object {
   { return Get<"PlanetaryBaseModuleNameContext", LocaleTextContext*>(); }
 };
 
+// What the action arc offers: a selected building's actions, or Confirm and Cancel while one is being placed.
+enum class PlanetaryActionMenuMode : int32_t {
+  Selection             = 0,
+  PlacementConfirmation = 1,
+};
+
 // The arc of buttons (Upgrade, Retrieve, Dismantle, Details) round a selected Haven building, or Confirm and Cancel
-// while one is being placed. One instance, shown and hidden by its animator.
+// while one is being placed. One instance, opened by ShowActionMenu and closed by HideActionMenu.
 struct PlanetaryActionsWidget : Widget<PlanetaryBaseBuildingData> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Starbase", "PlanetaryActionsWidget">;
 
   unity::RectTransform* transformActionMenu()
   { return Field<"_transformActionMenu", unity::RectTransform*>(); }
-  GenericButtonWidget* buttonConfirm()
-  { return Field<"_buttonConfirm", GenericButtonWidget*>(); }
   GenericButtonWidget* buttonDetail()
   { return Field<"_buttonDetail", GenericButtonWidget*>(); }
   GenericButtonWidget* buttonUpgrade()

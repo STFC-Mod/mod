@@ -803,6 +803,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"galacticanomalytimerhooks", &Patches::galacticanomalytimerhooks},
       {"game_version", &Patches::game_version},
       {"giftsbulkclaimhooks", &Patches::giftsbulkclaimhooks},
+      {"havenbuildingnamehooks", &Patches::havenbuildingnamehooks},
       {"havenhistoryhooks", &Patches::havenhistoryhooks},
       {"havenzoomhooks", &Patches::havenzoomhooks},
       {"hotkeyhooks", &Patches::hotkeyhooks},
