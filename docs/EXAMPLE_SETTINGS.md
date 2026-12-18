@@ -21,3 +21,5 @@ The English example tracks the current code. Translations may lag behind; settin
 | 🇰🇷 한국어 | [한국어 예제](configuration/example_community_patch_settings_ko.toml) |
 
 Save your settings file to reload changes. Settings under `[patches]` require a full game restart.
+
+[🇰🇷 한국어 설정 안내](KOREAN.md)
