@@ -543,10 +543,11 @@ void HavenBuildingNameFrame()
   // some padding, on one line.
   const auto font_size = label->fontSize();
   const auto gap       = 0.25f * font_size;
-  const auto width     = label->preferredWidth() + 0.8f * font_size;
-  const auto height    = 1.5f * font_size;
-  const auto centre    = (left + right) / 2;
-  auto       bottom    = top + button_height / 2 + gap;
+  // A font size of padding each side keeps the text clear of the pill's rounded ends.
+  const auto width  = label->preferredWidth() + 2.0f * font_size;
+  const auto height = 1.9f * font_size;
+  const auto centre = (left + right) / 2;
+  auto       bottom = top + button_height / 2 + gap;
   // Above the building's level badge too, where the two would overlap.
   auto* badge = HavenLevelBadge(building->BuildingId());
   if (const auto box = badge ? HavenBadgeBox(badge, menu) : std::nullopt) {
