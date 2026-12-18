@@ -81,6 +81,8 @@ struct Image : Behaviour {
   { return Get<"overrideSprite", Sprite*>(); }
   void SetOverrideSprite(Sprite* value)
   { Set<"overrideSprite">(value); }
+  Type type()
+  { return Get<"type", Type>(); }
   void SetType(Type value)
   { Set<"type">(value); }
   void SetPreserveAspect(bool value)

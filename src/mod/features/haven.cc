@@ -190,8 +190,9 @@ auto& haven_name_label = *new il2cpp::GcHandle;
 int64_t haven_named_building = 0;
 // The localized name's identifier, such as "x_name_{0}", and category, read once from Haven's locale settings.
 std::string haven_name_identifier, haven_name_category;
-// Which text of the arc the label's font was taken from, for the log.
+// Which text of the arc the label's font was taken from, and where its backing came from, for the log.
 std::string_view haven_name_font_source;
+std::string      haven_name_backing_source;
 
 // The building's name as Haven's screens show it, in the player's language, or its spec's English name when that
 // cannot be built.
@@ -222,8 +223,9 @@ std::string HavenBuildingName(PlanetaryBaseBuildingData* building)
       if (!name.empty() && name != key) {
         static bool shown = false;
         if (!std::exchange(shown, true))
-          spdlog::info("[HavenBuildingName] showing \"{}\" from \"{}\" in \"{}\" with {}, font from {}", name,
-                       haven_name_identifier, haven_name_category, text, haven_name_font_source);
+          spdlog::info("[HavenBuildingName] showing \"{}\" from \"{}\" in \"{}\" with {}, font from {}, {}", name,
+                       haven_name_identifier, haven_name_category, text, haven_name_font_source,
+                       haven_name_backing_source);
         return name;
       }
     }
@@ -250,7 +252,7 @@ unity::TMP_Text* HavenNameLabel()
 void HideHavenBuildingName()
 {
   auto* label  = HavenNameLabel();
-  auto* object = label ? label->gameObject() : nullptr;
+  auto* object = label ? label->ParentObject() : nullptr;
   if (object && object->activeSelf())
     object->SetActive(false);
   haven_named_building = 0;
@@ -266,8 +268,8 @@ unity::TMP_Text* HavenTextWithFont(unity::GameObject* object)
 }
 
 // The text whose look the name copies: the Details button's own text, else any text under the arc's buttons or the
-// arc itself. Sets the source for the log.
-unity::TMP_Text* HavenNameStyle(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
+// arc itself. Sets the source for the log, and `owner` to the button or arc the text was found under.
+unity::TMP_Text* HavenNameStyle(PlanetaryActionsWidget* widget, unity::RectTransform* menu, unity::Transform*& owner)
 {
   auto* detail = widget->buttonDetail();
   auto* source = detail ? detail->mainText() : nullptr;
@@ -275,6 +277,7 @@ unity::TMP_Text* HavenNameStyle(PlanetaryActionsWidget* widget, unity::RectTrans
   auto* style  = target ? target->As<unity::TMP_Text>() : nullptr;
   if (style && style->font()) {
     haven_name_font_source = "Details text";
+    owner                  = HavenTransformOf(detail);
     return style;
   }
   const std::pair<GenericButtonWidget*, std::string_view> buttons[] = {
@@ -287,22 +290,77 @@ unity::TMP_Text* HavenNameStyle(PlanetaryActionsWidget* widget, unity::RectTrans
     auto* transform = HavenTransformOf(button);
     if (auto* text = HavenTextWithFont(transform ? transform->gameObject() : nullptr)) {
       haven_name_font_source = name;
+      owner                  = transform;
       return text;
     }
   }
   if (auto* text = HavenTextWithFont(menu->gameObject())) {
     haven_name_font_source = "menu children";
+    owner                  = menu;
     return text;
   }
   return nullptr;
 }
 
-// The name's text, under the arc so it follows the building and the arc's own fading, drawn like the arc's button
-// text a size larger. Null while that text is not up yet; the next frame tries again.
+// The sliced image with a sprite on `object`, such as the rounded pill behind a button's text.
+unity::Image* HavenPill(unity::Transform* object)
+{
+  auto* image  = object ? object->gameObject()->GetComponent<unity::Image>() : nullptr;
+  auto* sprite = image ? image->overrideSprite() : nullptr;
+  if (image && !sprite)
+    sprite = image->sprite();
+  return sprite && image->type() == unity::Image::Type::Sliced ? image : nullptr;
+}
+
+// The pill behind the text: on the text's parents up to `owner`, or on their siblings. Only sliced images count, so
+// a button's icon is never taken for it.
+unity::Image* HavenPillBehind(unity::TMP_Text* text, unity::Transform* owner)
+{
+  for (auto* at = text->transform(); at; at = at == owner ? nullptr : at->parent()) {
+    if (auto* pill = HavenPill(at))
+      return pill;
+    if (at == owner)
+      break;
+    if (auto* parent = at->parent())
+      for (auto* sibling : parent->Children())
+        if (auto* pill = sibling != at ? HavenPill(sibling) : nullptr)
+          return pill;
+  }
+  return nullptr;
+}
+
+// The backing behind the name: a copy of the pill behind the arc's button text, or a plain dark panel.
+void AddHavenNameBacking(unity::GameObject* object, unity::Image* pill)
+{
+  auto* image = object->AddComponent<unity::Image>();
+  if (!image)
+    return;
+  image->SetRaycastTarget(false);
+  auto* sprite = pill ? pill->overrideSprite() : nullptr;
+  if (pill && !sprite)
+    sprite = pill->sprite();
+  if (!sprite || sprite->pixelsPerUnit() <= 0) {
+    image->SetColor({0.02f, 0.05f, 0.08f, 0.75f});
+    haven_name_backing_source = "plain backing";
+    return;
+  }
+  image->SetColor(pill->color());
+  image->SetSprite(sprite);
+  image->SetType(unity::Image::Type::Sliced);
+  // Sliced borders are drawn at the sprite's pixel density; normalizing it to 100 keeps the corners the same size
+  // whatever the artwork's density is.
+  image->SetPixelsPerUnitMultiplier(100 / sprite->pixelsPerUnit());
+  haven_name_backing_source = fmt::format("pill from {}", haven_name_font_source);
+}
+
+// The name, under the arc so it follows the building and the arc's own fading: a backing like the buttons' pills,
+// holding text drawn like the arc's button text a size larger. Returns the text. Null while that text is not up yet;
+// the next frame tries again.
 unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::RectTransform* menu)
 {
-  auto* style = HavenNameStyle(widget, menu);
-  auto* font  = style ? style->font() : nullptr;
+  unity::Transform* owner = nullptr;
+  auto*             style = HavenNameStyle(widget, menu, owner);
+  auto*             font  = style ? style->font() : nullptr;
   if (!font) {
     static bool reported = false;
     if (!std::exchange(reported, true))
@@ -311,11 +369,18 @@ unity::TMP_Text* CreateHavenNameLabel(PlanetaryActionsWidget* widget, unity::Rec
     return nullptr;
   }
 
-  il2cpp::GcHandle part;
-  auto*            rect  = unity::CreateUiObject("CommunityMod_HavenBuildingName", menu, part);
-  auto*            label = rect ? part.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  il2cpp::GcHandle panel, part;
+  auto*            panel_rect = unity::CreateUiObject("CommunityMod_HavenBuildingName", menu, panel);
+  if (!panel_rect)
+    return nullptr;
+  AddHavenNameBacking(panel.Get<unity::GameObject>(), HavenPillBehind(style, owner));
+  auto* rect  = unity::CreateUiObject("Name", panel_rect, part);
+  auto* label = rect ? part.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
   if (!label)
     return nullptr;
+  // The text fills the backing.
+  rect->Place({0, 0}, {1, 1}, {0.5f, 0.5f}, {0, 0}, {0, 0});
+  part.Get<unity::GameObject>()->SetActive(true);
   label->SetFont(font);
   // The material carries the outline that keeps the text readable over the map.
   if (auto* material = style->fontSharedMaterial())
@@ -346,7 +411,7 @@ void HavenBuildingNameFrame()
   }
 
   // The arc opens upward: the name is centred over its buttons, just above the highest one.
-  float left = 0, right = 0, top = 0, button_width = 0, button_height = 0;
+  float left = 0, right = 0, top = 0, button_height = 0;
   bool  found = false;
   for (auto* button : {widget->buttonUpgrade(), widget->buttonRetrieve(), widget->buttonDismantle(),
                        widget->buttonDetail(), widget->buttonHelpHistory()}) {
@@ -355,11 +420,8 @@ void HavenBuildingNameFrame()
     if (!object || !object->activeInHierarchy())
       continue;
     const auto at = menu->InverseTransformPoint(transform->TransformPoint({0, 0, 0}));
-    if (auto* rect = transform->As<unity::RectTransform>()) {
-      const auto size = rect->rect();
-      button_width    = std::max(button_width, size.width);
-      button_height   = std::max(button_height, size.height);
-    }
+    if (auto* rect = transform->As<unity::RectTransform>())
+      button_height = std::max(button_height, rect->rect().height);
     left  = found ? std::min(left, at.x) : at.x;
     right = found ? std::max(right, at.x) : at.x;
     top   = found ? std::max(top, at.y) : at.y;
@@ -373,8 +435,8 @@ void HavenBuildingNameFrame()
   auto* label = found ? HavenNameLabel() : nullptr;
   if (found && !label)
     label = CreateHavenNameLabel(widget, menu);
-  auto* object = label ? label->gameObject() : nullptr;
-  auto* own    = label ? label->transform() : nullptr;
+  auto* object = label ? label->ParentObject() : nullptr;
+  auto* own    = object ? object->transform() : nullptr;
   auto* rect   = own ? own->As<unity::RectTransform>() : nullptr;
   if (!object || !rect) {
     HideHavenBuildingName();
@@ -388,13 +450,12 @@ void HavenBuildingNameFrame()
     object->SetActive(!name.empty());
   }
 
-  // Anchored to the middle of the arc's rectangle; the points above are from its pivot. The pivot is the label's
-  // bottom centre, a small gap above the highest button's top edge, so the line grows upward. Wide enough for the
-  // buttons' span or the name, whichever is wider, and tall enough for one line.
-  const auto  font_size = label->fontSize();
-  const auto  bounds    = menu->rect();
-  const float width     = std::max(right - left + button_width, label->preferredWidth());
-  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}, {width, 1.4f * font_size},
+  // The backing is anchored to the middle of the arc's rectangle; the points above are from its pivot. Its pivot is
+  // its bottom centre, a small gap above the highest button's top edge, so it grows upward. It fits the name with
+  // some padding, on one line.
+  const auto font_size = label->fontSize();
+  const auto bounds    = menu->rect();
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.0f}, {label->preferredWidth() + 0.8f * font_size, 1.5f * font_size},
               {(left + right) / 2 - (bounds.x + bounds.width / 2),
                top + button_height / 2 + 0.25f * font_size - (bounds.y + bounds.height / 2)});
 }
