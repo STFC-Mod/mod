@@ -980,7 +980,7 @@ format_cargo_values = true
 lower_decks = true
 
 # List new avatars, frames and player titles first on the avatar selection screen.
-new_cosmetics_first = false
+new_cosmetics_first = true
 
 # Add reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter clears the filter.
 officer_reset_buttons = true

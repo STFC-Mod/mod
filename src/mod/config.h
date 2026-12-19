@@ -369,7 +369,7 @@ public:
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.
-    bool new_cosmetics_first = false;
+    bool new_cosmetics_first = true;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort = true;
     // Adds reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter
