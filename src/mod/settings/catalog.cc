@@ -488,6 +488,8 @@ namespace
                "Add a search box and a Hide max filter to the Artifact Gallery."),
         TOGGLE(kSearch, ui, battlelog_search, "Battle log search", kReopen,
                "Add a search box to the Inbox's battle reports."),
+        TOGGLE(kSearch, ui, officer_preset_search, "Officer Presets search", kReopen,
+               "Add a search box to Officer Presets that matches preset, synergy and officer names."),
         TOGGLE(kSearch, ui, exocomp_search, "Exocomp search", kReopen, "Add a search box for owned exocomps."),
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,

@@ -383,6 +383,9 @@ missionhudtweakshooks = true
 nativesettingshooks = true
 objecttracker = true
 
+# Enable searching Officer Presets.
+officerpresetsearchhooks = true
+
 # Enable the reset buttons on Assign Officers.
 officerresethooks = true
 officersorthooks = true
@@ -981,6 +984,9 @@ lower_decks = true
 
 # List new avatars, frames and player titles first on the avatar selection screen.
 new_cosmetics_first = true
+
+# Add a search box to filter Officer Presets by preset, synergy group and officer names.
+officer_preset_search = true
 
 # Add reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter clears the filter.
 officer_reset_buttons = true

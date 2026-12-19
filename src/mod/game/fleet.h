@@ -204,7 +204,7 @@ struct BaseShip : il2cpp::Object {
   { return Get<"Id", int64_t>(); }
 };
 
-// An item slot on a ship, such as its forbidden tech slot.
+// An item slot, such as a ship's forbidden tech slot or a saved officer preset.
 struct EntitySlot : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "EntitySlot">;
 
@@ -212,6 +212,8 @@ struct EntitySlot : il2cpp::Object {
   static constexpr int64_t kForbiddenTechSlot = 3502081615;
   static constexpr int64_t kChaosTechSlot     = 953301906;
 
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
   int64_t SlotSpecId()
   { return Get<"SlotSpecId", int64_t>(); }
   // Empty when nothing is fitted.
@@ -220,6 +222,9 @@ struct EntitySlot : il2cpp::Object {
   // Named after the property, so the type needs `::` here.
   ::ForbiddenTechSlotParams* ForbiddenTechSlotParams()
   { return Get<"ForbiddenTechSlotParams", ::ForbiddenTechSlotParams*>(); }
+  // Null for slots of other kinds.
+  ::OfficerPresetSlotParams* OfficerPresetSlotParams()
+  { return Get<"OfficerPresetSlotParams", ::OfficerPresetSlotParams*>(); }
 };
 
 struct ForbiddenTechManager : MonoSingleton<ForbiddenTechManager> {

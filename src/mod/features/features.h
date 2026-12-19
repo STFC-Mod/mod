@@ -195,6 +195,7 @@ void ResetScreenShortcuts();
 // search_boxes.cc
 extern const Feature kArtifactSearch;
 extern const Feature kBattleLogSearch;
+extern const Feature kOfficerPresetSearch;
 extern const Feature kExocompSearch;
 extern const Feature kStoreSearch;
 extern const Feature kCanBuildFilter;
