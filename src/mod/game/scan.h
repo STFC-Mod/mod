@@ -19,6 +19,8 @@
 struct OfficerSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "OfficerSpec">;
 
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
   // The id that names the officer's synergy group in the game's texts.
   int64_t SynergyLocaId()
   { return Get<"SynergyLocaId", int64_t>(); }

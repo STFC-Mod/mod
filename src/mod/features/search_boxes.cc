@@ -10,8 +10,9 @@
 //   copy each time the tab fills it, and the search stays for the session, so it is kept after reading a report.
 // - [ui] officer_preset_search: a search box in the Officer Presets header, left of the FLEET PRESETS button,
 //   matching each saved preset's name, its captain's synergy group (as the row shows it) and its officers' names.
-//   The rows are regenerated from a filtered copy of the screen's presets; empty slots hide while searching. Each
-//   visit starts with an empty search.
+//   The rows are regenerated from a filtered copy of the screen's presets; empty slots hide while searching. Names
+//   come from the presets the server sent as well, since the screen fills in a row only once it has drawn it, and
+//   the search runs again while the game fills them in. Each visit starts with an empty search.
 // - [ui] exocomp_search: a search box above the owned exocomps on the Exocomps screen, left of the store button. The
 //   list is regenerated from a filtered copy each time the game fills it.
 // - [ui] ship_can_build: a "Can build" checkbox beside the ship construction list's search box that hides the hulls
@@ -43,6 +44,7 @@
 #include <unity/ui.h>
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -852,11 +854,14 @@ std::string officer_presets_query;
 // The officer_preset_search setting as the list was last filtered.
 bool officer_presets_filter_enabled = true;
 bool officer_presets_search_shown   = false;
-// Officer names by officer id, and synergy group names by the id the texts use. Both only change with a restart.
-std::unordered_map<int64_t, std::string> officer_preset_officer_names;
-std::unordered_map<int64_t, std::string> officer_preset_synergy_names;
-// The synergy group name's identifier, such as "x_{0}", and category, read once from the officer roster's texts.
-std::string officer_preset_synergy_identifier, officer_preset_synergy_category;
+// Officer texts by kind and id: full and short names by spec id, synergy groups by OfficerSpec::SynergyLocaId. The
+// language only changes with a restart.
+enum class OfficerText : int32_t { kFullName, kShortName, kSynergy };
+std::map<std::pair<OfficerText, int64_t>, std::string> officer_preset_texts;
+// The rows last put in the list while searching, to tell when the game's presets change under the search.
+std::vector<OfficerPresetItemContext*> officer_presets_shown;
+// Frames until the presets are checked again while searching.
+int32_t officer_presets_recheck = 0;
 
 OfficerPresetsViewController* OfficerPresetsView()
 {
@@ -870,75 +875,76 @@ unity::TMP_InputField* OfficerPresetsSearchBox()
   return unity::Alive(box) ? box : nullptr;
 }
 
-const std::string& OfficerPresetOfficerName(int64_t id)
-{
-  if (auto found = officer_preset_officer_names.find(id); found != officer_preset_officer_names.end())
-    return found->second;
-  return officer_preset_officer_names.emplace(id, OfficerUtils::LongName(id)).first->second;
-}
-
-// The synergy group's name as the preset row shows it, such as "Voyager"; empty when it cannot be built.
-const std::string& OfficerPresetSynergyName(OfficerSpec* spec)
+// An officer text in the player's language, from the officer roster's texts; empty when there is none.
+const std::string& OfficerPresetText(OfficerText kind, int64_t id)
 {
   static const std::string none;
-  const int64_t            id = spec->SynergyLocaId();
   if (id <= 0)
     return none;
-  if (auto found = officer_preset_synergy_names.find(id); found != officer_preset_synergy_names.end())
+  if (auto found = officer_preset_texts.find({kind, id}); found != officer_preset_texts.end())
     return found->second;
-  // The officer roster's texts are an asset, loaded once any officer screen has been opened.
-  if (officer_preset_synergy_identifier.empty())
-    for (auto* settings : il2cpp::Items(unity::FindObjectsOfTypeAll<OfficersLocaleSettings>()))
-      if (auto* group = settings ? settings->SynergyGroup() : nullptr) {
-        officer_preset_synergy_identifier = group->Identifier();
-        officer_preset_synergy_category   = group->Category();
-        break;
-      }
-  std::string name;
-  if (const auto slot = officer_preset_synergy_identifier.find("{0}"); slot != std::string::npos) {
-    name =
-        LocaleUtilities::Localize(officer_preset_synergy_identifier, officer_preset_synergy_category, il2cpp::Box(id));
+  auto* manager  = OfficerManager::Existing();
+  auto* settings = manager && unity::Alive(manager) ? manager->LocaleSettings() : nullptr;
+  auto* context  = !settings                         ? nullptr
+                   : kind == OfficerText::kFullName  ? settings->OfficerFullName()
+                   : kind == OfficerText::kShortName ? settings->OfficerShortName()
+                                                     : settings->SynergyGroup();
+  // Not cached while the texts are not there, so a later search can still find them.
+  if (!context)
+    return none;
+  const auto  identifier = context->Identifier();
+  const auto  category   = context->Category();
+  std::string text;
+  if (const auto slot = identifier.find("{0}"); slot != std::string::npos) {
+    text = LocaleUtilities::Localize(identifier, category, il2cpp::Box(id));
     // An unknown identifier localizes to itself.
-    auto key = officer_preset_synergy_identifier;
+    auto key = identifier;
     key.replace(slot, 3, std::to_string(id));
-    if (name == key)
-      name.clear();
+    if (text == key)
+      text.clear();
   }
   static bool reported = false;
-  if (name.empty() && !std::exchange(reported, true))
-    spdlog::info("[OfficerPresetSearch] no synergy group name from \"{}\" in \"{}\" for {}; presets are matched "
-                 "without them",
-                 officer_preset_synergy_identifier, officer_preset_synergy_category, id);
-  // Not cached while the texts have not loaded, so a later search can still find them.
-  if (officer_preset_synergy_identifier.empty())
-    return none;
-  return officer_preset_synergy_names.emplace(id, std::move(name)).first->second;
+  if (text.empty() && !std::exchange(reported, true))
+    spdlog::info("[OfficerPresetSearch] no text from \"{}\" in \"{}\" for {}; presets are matched without it",
+                 identifier, category, id);
+  return officer_preset_texts.emplace(std::pair{kind, id}, std::move(text)).first->second;
 }
 
-// The names a preset stands for: its own name, its captain's synergy group, and each officer's name.
-std::string OfficerPresetNames(OfficerPresetItemContext* item)
+// The names a preset stands for: its name, its captain's synergy group, and each officer's full and short names. Read
+// from both the row and the preset the server sent, since the screen fills in a row only once it has drawn it.
+std::string OfficerPresetNames(OfficerPresetItemContext* item, OfficerPresetSlotParams* saved)
 {
   std::string names;
   const auto  add = [&](const std::string& name) {
-    if (!name.empty())
+    if (!name.empty() && names.find(name) == std::string::npos)
       names += (names.empty() ? "" : " ") + name;
   };
+  const auto add_officer = [&](int64_t spec_id) {
+    add(OfficerPresetText(OfficerText::kFullName, spec_id));
+    add(OfficerPresetText(OfficerText::kShortName, spec_id));
+  };
   add(il2cpp::ToUtf8(item->PresetName()));
+  if (saved)
+    add(il2cpp::ToUtf8(saved->Name()));
   auto* officers = item->Officers();
   // The row names the captain's synergy group.
   if (auto* captain = il2cpp::At(officers, 0))
     if (auto* spec = captain->Spec())
-      add(OfficerPresetSynergyName(spec));
+      add(OfficerPresetText(OfficerText::kSynergy, spec->SynergyLocaId()));
   for (auto* officer : il2cpp::Items(officers))
-    if (officer)
-      add(OfficerPresetOfficerName(officer->Id()));
+    if (auto* spec = officer ? officer->Spec() : nullptr)
+      add_officer(spec->Id());
+  // A player's officer has its spec's id.
+  if (saved)
+    for (const int64_t id : il2cpp::Items(saved->OfficerIds()))
+      add_officer(id);
   return names;
 }
 
 // Regenerates the rows from the screen's presets: those that match while there is a search, or all of them. The
 // screen's own list is left whole. Empty slots and the row that offers more have nothing to match, so a search hides
-// them.
-void FilterOfficerPresets(OfficerPresetsViewController* view, bool keep_scroll)
+// them. Unless `force`, the list is left alone when it already shows the rows that match.
+void FilterOfficerPresets(OfficerPresetsViewController* view, bool force, bool keep_scroll)
 {
   auto* context  = view->context();
   auto* presets  = context ? context->PresetsItemsContext() : nullptr;
@@ -951,10 +957,21 @@ void FilterOfficerPresets(OfficerPresetsViewController* view, bool keep_scroll)
   if (!kept)
     return;
   if (!query.empty()) {
+    // The presets the server sent, by slot.
+    std::unordered_map<int64_t, OfficerPresetSlotParams*> saved;
+    auto*                                                 manager = OfficerManager::Existing();
+    if (manager && unity::Alive(manager))
+      for (auto* slot : il2cpp::Items(manager->PresetSlots()))
+        if (auto* params = slot ? slot->OfficerPresetSlotParams() : nullptr)
+          saved.emplace(slot->Id(), params);
     std::vector<std::string> sample;
+    int32_t                  named = 0, drawn = 0;
     for (int32_t index = count - 1; index >= 0; --index) {
       auto*      item  = (*kept)[index];
-      const auto names = item && item->IsOccupied() ? OfficerPresetNames(item) : std::string();
+      auto       found = item ? saved.find(item->SlotId()) : saved.end();
+      const auto names = item ? OfficerPresetNames(item, found != saved.end() ? found->second : nullptr) : "";
+      named += !names.empty();
+      drawn += item && item->IsOccupied();
       if (!names.empty() && sample.size() < 3)
         sample.push_back(names);
       if (names.empty() || !SearchMatches(names, query))
@@ -962,10 +979,18 @@ void FilterOfficerPresets(OfficerPresetsViewController* view, bool keep_scroll)
     }
     static bool logged = false;
     if (!std::exchange(logged, true))
-      spdlog::info("[OfficerPresetSearch] kept {} of {} presets; names read include {}", kept->Count(), count,
-                   SearchSample(sample));
+      spdlog::info("[OfficerPresetSearch] kept {} of {} rows; {} saved presets, {} rows with names, {} filled in; "
+                   "names read include {}",
+                   kept->Count(), count, saved.size(), named, drawn, SearchSample(sample));
   }
-  const float scroll = keep_scroll ? scroller->ScrollPosition() : 0.0f;
+  std::vector<OfficerPresetItemContext*> shown;
+  for (auto* item : il2cpp::Items(kept))
+    shown.push_back(item);
+  // The game regenerates the list itself, such as when its presets arrive; the count tells.
+  if (!force && shown == officer_presets_shown && scroller->Count() == kept->Count())
+    return;
+  officer_presets_shown = std::move(shown);
+  const float scroll    = keep_scroll ? scroller->ScrollPosition() : 0.0f;
   scroller->ClearAndGenerateContents(view, kept);
   if (keep_scroll)
     scroller->RestoreScrollPosition(scroll);
@@ -1019,6 +1044,7 @@ void OfficerPresetsViewController_OnDidBindCanvasContext_Hook(auto original, Off
   original(_this);
   officer_presets_view = il2cpp::GcHandle::Weak(_this);
   officer_presets_query.clear();
+  officer_presets_shown.clear();
   officer_presets_filter_enabled = Config::Get().ui.officer_preset_search;
   if (auto* box = OfficerPresetsSearchBox())
     box->SetText("");
@@ -1063,7 +1089,7 @@ void OfficerPresetsViewController_OnSaveSlotsSuccess_Hook(auto original, Officer
   original(_this, increase);
   if (officer_presets_view.Get() == _this && Config::Get().ui.officer_preset_search
       && !StripAsciiWhitespace(officer_presets_query).empty())
-    FilterOfficerPresets(_this, true);
+    FilterOfficerPresets(_this, true, true);
 }
 
 bool InstallOfficerPresetSearch()
@@ -1094,8 +1120,13 @@ void OfficerPresetSearchFrame()
                        || StripAsciiWhitespace(text) != StripAsciiWhitespace(officer_presets_query);
   officer_presets_query          = std::move(text);
   officer_presets_filter_enabled = enabled;
+  // While searching, the presets are checked twice a second, since the game can fill them in after the list shows.
   if (changed)
-    FilterOfficerPresets(view, false);
+    FilterOfficerPresets(view, true, false);
+  else if (enabled && !StripAsciiWhitespace(officer_presets_query).empty() && --officer_presets_recheck <= 0) {
+    officer_presets_recheck = 30;
+    FilterOfficerPresets(view, false, true);
+  }
 }
 
 void ResetOfficerPresetSearch()
@@ -1105,10 +1136,9 @@ void ResetOfficerPresetSearch()
   officer_presets_query.clear();
   officer_presets_filter_enabled = true;
   officer_presets_search_shown   = false;
-  officer_preset_officer_names.clear();
-  officer_preset_synergy_names.clear();
-  officer_preset_synergy_identifier.clear();
-  officer_preset_synergy_category.clear();
+  officer_preset_texts.clear();
+  officer_presets_shown.clear();
+  officer_presets_recheck = 0;
 }
 
 // --- Stores ---

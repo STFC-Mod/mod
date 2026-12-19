@@ -136,20 +136,28 @@ struct OfficerSortGenerators : il2cpp::Object {
   { return Field<"_assignmentOptions", il2cpp::List<ProcessingOption*>*>(); }
 };
 
-// The officer roster's texts; SynergyGroup names an officer's synergy group, such as "Voyager".
+// The officer roster's texts. Each names an officer by the id of its spec.
 struct OfficersLocaleSettings : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficersLocaleSettings">;
 
+  // Such as "Kathryn Janeway" and "Janeway".
+  LocaleTextContext* OfficerFullName()
+  { return Get<"OfficerFullName", LocaleTextContext*>(); }
+  LocaleTextContext* OfficerShortName()
+  { return Get<"OfficerShortName", LocaleTextContext*>(); }
+  // An officer's synergy group, such as "Voyager", by OfficerSpec::SynergyLocaId.
   LocaleTextContext* SynergyGroup()
   { return Get<"SynergyGroup", LocaleTextContext*>(); }
 };
 
-struct OfficerUtils {
-  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficerUtils">;
+struct OfficerManager : MonoSingleton<OfficerManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficerManager">;
 
-  // The officer's full name in the player's language, such as "Kathryn Janeway".
-  static std::string LongName(int64_t officer_id)
-  { return il2cpp::ToUtf8(Class::Call<"GetOfficerLongName", Il2CppString*>(officer_id)); }
+  // Every saved officer preset, all loaded, whichever the Officer Presets screen has drawn.
+  il2cpp::List<EntitySlot*>* PresetSlots()
+  { return Get<"PresetSlots", il2cpp::List<EntitySlot*>*>(); }
+  OfficersLocaleSettings* LocaleSettings()
+  { return Get<"LocaleSettings", OfficersLocaleSettings*>(); }
 };
 
 // --- Officer Presets ---
@@ -158,6 +166,9 @@ struct OfficerUtils {
 struct OfficerPresetItemContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerPresets", "OfficerPresetItemContext">;
 
+  // The server's id of the row's slot; -1 for the row that offers more.
+  int64_t SlotId()
+  { return Field<"SlotId", int64_t>(); }
   // The row holds a saved crew.
   bool IsOccupied()
   { return Field<"IsOccupied", bool>(); }
