@@ -211,6 +211,7 @@ public:
     bool missionhudtweakshooks      = true;
     bool nativesettingshooks        = true;
     bool objecttracker              = true;
+    bool officerresethooks          = true;
     bool officersorthooks           = true;
     bool panhooks                   = true;
     bool pinnedshipclicktoggle      = true;
@@ -368,6 +369,9 @@ public:
     bool new_cosmetics_first = false;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort = true;
+    // Adds reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter
+    // clears the filter.
+    bool officer_reset_buttons = true;
     // Shows each player ship's below decks seats under its bridge officers on the scan screen, battle reports and the
     // ship screen, and each side's forbidden and chaos tech on battle reports.
     bool lower_decks               = true;
