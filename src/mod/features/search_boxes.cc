@@ -8,6 +8,10 @@
 // - [ui] battlelog_search: a search box left of the buttons under the Inbox's battle reports, matching each side's
 //   player or NPC, the enemy's alliance tag and name, and each side's ship. The list is regenerated from a filtered
 //   copy each time the tab fills it, and the search stays for the session, so it is kept after reading a report.
+// - [ui] officer_preset_search: a search box in the Officer Presets header, left of the FLEET PRESETS button,
+//   matching each saved preset's name, its captain's synergy group (as the row shows it) and its officers' names.
+//   The rows are regenerated from a filtered copy of the screen's presets; empty slots hide while searching. Each
+//   visit starts with an empty search.
 // - [ui] exocomp_search: a search box above the owned exocomps on the Exocomps screen, left of the store button. The
 //   list is regenerated from a filtered copy each time the game fills it.
 // - [ui] ship_can_build: a "Can build" checkbox beside the ship construction list's search box that hides the hulls
@@ -27,6 +31,7 @@
 #include "game/battle.h"
 #include "game/consumables.h"
 #include "game/inventory.h"
+#include "game/officers.h"
 #include "game/server.h"
 #include "game/ui.h"
 
@@ -53,6 +58,8 @@ constexpr float kHideMaxLabelWidth = 130.0f;
 constexpr float kHideMaxBoxShare   = 0.6f;
 // A search box's width as a multiple of its height, where it has the room.
 constexpr float kSearchBoxHeights = 5.0f;
+// The Officer Presets search box's width as a multiple of its height: the header has room for a wider one.
+constexpr float kOfficerPresetsSearchHeights = 7.0f;
 
 // The gallery screen and the controls added to it. Weak: the gallery owns them and may destroy them.
 il2cpp::GcHandle artifact_gallery;
@@ -835,6 +842,275 @@ void ResetBattleLogSearch()
   battle_log_names.clear();
 }
 
+// --- Officer presets ---
+
+// The Officer Presets screen and the box added to its header. Weak: the screen owns the box.
+il2cpp::GcHandle officer_presets_view;
+il2cpp::GcHandle officer_presets_search_box;
+// The search the presets are filtered by; empty for none.
+std::string officer_presets_query;
+// The officer_preset_search setting as the list was last filtered.
+bool officer_presets_filter_enabled = true;
+bool officer_presets_search_shown   = false;
+// Officer names by officer id, and synergy group names by the id the texts use. Both only change with a restart.
+std::unordered_map<int64_t, std::string> officer_preset_officer_names;
+std::unordered_map<int64_t, std::string> officer_preset_synergy_names;
+// The synergy group name's identifier, such as "x_{0}", and category, read once from the officer roster's texts.
+std::string officer_preset_synergy_identifier, officer_preset_synergy_category;
+
+OfficerPresetsViewController* OfficerPresetsView()
+{
+  auto* view = officer_presets_view.Get<OfficerPresetsViewController>();
+  return unity::Alive(view) ? view : nullptr;
+}
+
+unity::TMP_InputField* OfficerPresetsSearchBox()
+{
+  auto* box = officer_presets_search_box.Get<unity::TMP_InputField>();
+  return unity::Alive(box) ? box : nullptr;
+}
+
+const std::string& OfficerPresetOfficerName(int64_t id)
+{
+  if (auto found = officer_preset_officer_names.find(id); found != officer_preset_officer_names.end())
+    return found->second;
+  return officer_preset_officer_names.emplace(id, OfficerUtils::LongName(id)).first->second;
+}
+
+// The synergy group's name as the preset row shows it, such as "Voyager"; empty when it cannot be built.
+const std::string& OfficerPresetSynergyName(OfficerSpec* spec)
+{
+  static const std::string none;
+  const int64_t            id = spec->SynergyLocaId();
+  if (id <= 0)
+    return none;
+  if (auto found = officer_preset_synergy_names.find(id); found != officer_preset_synergy_names.end())
+    return found->second;
+  // The officer roster's texts are an asset, loaded once any officer screen has been opened.
+  if (officer_preset_synergy_identifier.empty())
+    for (auto* settings : il2cpp::Items(unity::FindObjectsOfTypeAll<OfficersLocaleSettings>()))
+      if (auto* group = settings ? settings->SynergyGroup() : nullptr) {
+        officer_preset_synergy_identifier = group->Identifier();
+        officer_preset_synergy_category   = group->Category();
+        break;
+      }
+  std::string name;
+  if (const auto slot = officer_preset_synergy_identifier.find("{0}"); slot != std::string::npos) {
+    name =
+        LocaleUtilities::Localize(officer_preset_synergy_identifier, officer_preset_synergy_category, il2cpp::Box(id));
+    // An unknown identifier localizes to itself.
+    auto key = officer_preset_synergy_identifier;
+    key.replace(slot, 3, std::to_string(id));
+    if (name == key)
+      name.clear();
+  }
+  static bool reported = false;
+  if (name.empty() && !std::exchange(reported, true))
+    spdlog::info("[OfficerPresetSearch] no synergy group name from \"{}\" in \"{}\" for {}; presets are matched "
+                 "without them",
+                 officer_preset_synergy_identifier, officer_preset_synergy_category, id);
+  // Not cached while the texts have not loaded, so a later search can still find them.
+  if (officer_preset_synergy_identifier.empty())
+    return none;
+  return officer_preset_synergy_names.emplace(id, std::move(name)).first->second;
+}
+
+// The names a preset stands for: its own name, its captain's synergy group, and each officer's name.
+std::string OfficerPresetNames(OfficerPresetItemContext* item)
+{
+  std::string names;
+  const auto  add = [&](const std::string& name) {
+    if (!name.empty())
+      names += (names.empty() ? "" : " ") + name;
+  };
+  add(il2cpp::ToUtf8(item->PresetName()));
+  auto* officers = item->Officers();
+  // The row names the captain's synergy group.
+  if (auto* captain = il2cpp::At(officers, 0))
+    if (auto* spec = captain->Spec())
+      add(OfficerPresetSynergyName(spec));
+  for (auto* officer : il2cpp::Items(officers))
+    if (officer)
+      add(OfficerPresetOfficerName(officer->Id()));
+  return names;
+}
+
+// Regenerates the rows from the screen's presets: those that match while there is a search, or all of them. The
+// screen's own list is left whole. Empty slots and the row that offers more have nothing to match, so a search hides
+// them.
+void FilterOfficerPresets(OfficerPresetsViewController* view, bool keep_scroll)
+{
+  auto* context  = view->context();
+  auto* presets  = context ? context->PresetsItemsContext() : nullptr;
+  auto* scroller = view->smartScroller();
+  if (!presets || !scroller)
+    return;
+  const auto    query = Config::Get().ui.officer_preset_search ? StripAsciiWhitespace(officer_presets_query) : "";
+  const int32_t count = presets->Count();
+  auto*         kept  = count > 0 ? presets->GetRange(0, count) : nullptr;
+  if (!kept)
+    return;
+  if (!query.empty()) {
+    std::vector<std::string> sample;
+    for (int32_t index = count - 1; index >= 0; --index) {
+      auto*      item  = (*kept)[index];
+      const auto names = item && item->IsOccupied() ? OfficerPresetNames(item) : std::string();
+      if (!names.empty() && sample.size() < 3)
+        sample.push_back(names);
+      if (names.empty() || !SearchMatches(names, query))
+        kept->RemoveAt(index);
+    }
+    static bool logged = false;
+    if (!std::exchange(logged, true))
+      spdlog::info("[OfficerPresetSearch] kept {} of {} presets; names read include {}", kept->Count(), count,
+                   SearchSample(sample));
+  }
+  const float scroll = keep_scroll ? scroller->ScrollPosition() : 0.0f;
+  scroller->ClearAndGenerateContents(view, kept);
+  if (keep_scroll)
+    scroller->RestoreScrollPosition(scroll);
+}
+
+// Puts the box in the header, left of the FLEET PRESETS button, or of the slot count while that button is hidden, at
+// the button's height. Measured where they are drawn, in the box's parent's space: the header's layout settles after
+// the screen opens.
+void PlaceOfficerPresetsSearchBox(OfficerPresetsViewController* view, unity::TMP_InputField* box)
+{
+  auto* box_rect    = SearchRectOf(box);
+  auto* parent      = box_rect ? box_rect->parent() : nullptr;
+  auto* parent_rect = parent ? parent->As<unity::RectTransform>() : nullptr;
+  auto* button      = view->fleetPresetButton();
+  auto* button_rect = button ? SearchRectOf(button) : nullptr;
+  if (!parent_rect || !button_rect)
+    return;
+  const auto at = [&](unity::RectTransform* rect, float x, float y) {
+    const auto area = rect->rect();
+    return parent_rect->InverseTransformPoint(
+        rect->TransformPoint({area.x + x * area.width, area.y + y * area.height, 0.0f}));
+  };
+  auto*      visibility = view->fleetPresetButtonVisibility();
+  const bool shown      = unity::ActiveAndEnabled(button) && (!visibility || visibility->IsShown());
+  auto*      count      = view->slotsCountLocalizer();
+  auto*      edge       = shown ? button_rect : (count ? SearchRectOf(count) : nullptr);
+  if (!edge)
+    edge = button_rect;
+  const auto  bottom = at(button_rect, 0.0f, 0.0f);
+  const auto  top    = at(button_rect, 0.0f, 1.0f);
+  const float height = top.y - bottom.y;
+  const float right  = at(edge, 0.0f, 0.5f).x - kArtifactSearchGap;
+  const float width  = kOfficerPresetsSearchHeights * height;
+  const auto  area   = parent_rect->rect();
+  // Anchored at the parent's centre.
+  box_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
+                  {right - (area.x + area.width / 2.0f), (top.y + bottom.y) / 2.0f - (area.y + area.height / 2.0f)});
+}
+
+void ShowOfficerPresetsSearchBox(bool show)
+{
+  officer_presets_search_shown = show;
+  auto* box                    = OfficerPresetsSearchBox();
+  if (auto* object = box ? box->gameObject() : nullptr)
+    object->SetActive(show);
+}
+
+// Each visit starts with an empty search, so the screen opens as the game shows it.
+void OfficerPresetsViewController_OnDidBindCanvasContext_Hook(auto original, OfficerPresetsViewController* _this)
+{
+  original(_this);
+  officer_presets_view = il2cpp::GcHandle::Weak(_this);
+  officer_presets_query.clear();
+  officer_presets_filter_enabled = Config::Get().ui.officer_preset_search;
+  if (auto* box = OfficerPresetsSearchBox())
+    box->SetText("");
+  if (!Config::Get().ui.officer_preset_search) {
+    ShowOfficerPresetsSearchBox(false);
+    return;
+  }
+  if (OfficerPresetsSearchBox()) {
+    ShowOfficerPresetsSearchBox(true);
+    return;
+  }
+  // The box goes in the header beside the button, which may be drawn on a canvas of its own.
+  auto*       button      = _this->fleetPresetButton();
+  auto*       button_rect = button ? SearchRectOf(button) : nullptr;
+  auto*       header      = button_rect ? button_rect->parent() : nullptr;
+  auto*       parent      = header ? header->As<unity::RectTransform>() : nullptr;
+  const char* failure     = parent ? nullptr : "the screen has no FLEET PRESETS button to place the search box by";
+  auto*       box         = parent ? CreateSearchBox(parent, failure) : nullptr;
+  if (!box) {
+    static bool warned = false;
+    if (!std::exchange(warned, true))
+      spdlog::warn("[OfficerPresetSearch] no search box: {}", failure);
+    return;
+  }
+  officer_presets_search_box   = il2cpp::GcHandle::Weak(box);
+  officer_presets_search_shown = true;
+  PlaceOfficerPresetsSearchBox(_this, box);
+  if (auto* rect = SearchRectOf(box)) {
+    const auto area = rect->rect();
+    const auto at   = rect->anchoredPosition();
+    const auto room = parent->rect();
+    spdlog::info("[OfficerPresetSearch] added the search box to Officer Presets: {:.0f}x{:.0f} at ({:.0f}, {:.0f}) "
+                 "from the centre of its {:.0f}x{:.0f} parent",
+                 area.width, area.height, at.x, at.y, room.width, room.height);
+  }
+}
+
+// Saving a crew or a name fills the list again; the search, and where the list was, stay.
+void OfficerPresetsViewController_OnSaveSlotsSuccess_Hook(auto original, OfficerPresetsViewController* _this,
+                                                          bool increase)
+{
+  original(_this, increase);
+  if (officer_presets_view.Get() == _this && Config::Get().ui.officer_preset_search
+      && !StripAsciiWhitespace(officer_presets_query).empty())
+    FilterOfficerPresets(_this, true);
+}
+
+bool InstallOfficerPresetSearch()
+{
+  using View = OfficerPresetsViewController::Class;
+  il2cpp::HookSet hooks("OfficerPresetSearch");
+  IL2CPP_STAGE(hooks, View::Method("OnDidBindCanvasContext", 0),
+               OfficerPresetsViewController_OnDidBindCanvasContext_Hook);
+  IL2CPP_STAGE(hooks, View::Method<void(bool)>("OnSaveSlotsSuccess"),
+               OfficerPresetsViewController_OnSaveSlotsSuccess_Hook);
+  return hooks.Commit();
+}
+
+// Follows the box's text, and the setting, while the screen is on screen.
+void OfficerPresetSearchFrame()
+{
+  auto* view = OfficerPresetsView();
+  auto* box  = view ? OfficerPresetsSearchBox() : nullptr;
+  if (!box || !CanvasController::OnScreen(view))
+    return;
+  const bool enabled = Config::Get().ui.officer_preset_search;
+  if (enabled != officer_presets_search_shown)
+    ShowOfficerPresetsSearchBox(enabled);
+  if (enabled)
+    PlaceOfficerPresetsSearchBox(view, box);
+  auto       text    = enabled ? box->text() : std::string();
+  const bool changed = enabled != officer_presets_filter_enabled
+                       || StripAsciiWhitespace(text) != StripAsciiWhitespace(officer_presets_query);
+  officer_presets_query          = std::move(text);
+  officer_presets_filter_enabled = enabled;
+  if (changed)
+    FilterOfficerPresets(view, false);
+}
+
+void ResetOfficerPresetSearch()
+{
+  officer_presets_view.Reset();
+  officer_presets_search_box.Reset();
+  officer_presets_query.clear();
+  officer_presets_filter_enabled = true;
+  officer_presets_search_shown   = false;
+  officer_preset_officer_names.clear();
+  officer_preset_synergy_names.clear();
+  officer_preset_synergy_identifier.clear();
+  officer_preset_synergy_category.clear();
+}
+
 // --- Stores ---
 
 // A store search box's size, in the store screen's units.
@@ -1416,6 +1692,8 @@ bool FocusModSearchBox()
     return true;
   if (auto* view = BattleLogView(); view && focus(view, BattleLogSearchBox()))
     return true;
+  if (auto* view = OfficerPresetsView(); view && focus(view, OfficerPresetsSearchBox()))
+    return true;
   if (auto* panel = ExocompPanel(); panel && focus(panel, ExocompSearchBox()))
     return true;
   if (auto* store = StoreScreen(); store && focus(store, StoreSearchBox()))
@@ -1429,6 +1707,8 @@ const Feature kArtifactSearch{"ArtifactSearch", &Config::Patches::artifactsearch
                               ArtifactSearchFrame, ResetArtifactSearch};
 const Feature kBattleLogSearch{"BattleLogSearch", &Config::Patches::battlelogsearchhooks, InstallBattleLogSearch,
                                BattleLogSearchFrame, ResetBattleLogSearch};
+const Feature kOfficerPresetSearch{"OfficerPresetSearch", &Config::Patches::officerpresetsearchhooks,
+                                   InstallOfficerPresetSearch, OfficerPresetSearchFrame, ResetOfficerPresetSearch};
 const Feature kExocompSearch{"ExocompSearch", &Config::Patches::exocompsearchhooks, InstallExocompSearch,
                              ExocompSearchFrame, ResetExocompSearch};
 const Feature kCanBuildFilter{"CanBuildFilter", &Config::Patches::canbuildfilterhooks, InstallCanBuildFilter,

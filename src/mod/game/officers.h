@@ -135,3 +135,73 @@ struct OfficerSortGenerators : il2cpp::Object {
   il2cpp::List<ProcessingOption*>* assignmentOptions()
   { return Field<"_assignmentOptions", il2cpp::List<ProcessingOption*>*>(); }
 };
+
+// The officer roster's texts; SynergyGroup names an officer's synergy group, such as "Voyager".
+struct OfficersLocaleSettings : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficersLocaleSettings">;
+
+  LocaleTextContext* SynergyGroup()
+  { return Get<"SynergyGroup", LocaleTextContext*>(); }
+};
+
+struct OfficerUtils {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficerUtils">;
+
+  // The officer's full name in the player's language, such as "Kathryn Janeway".
+  static std::string LongName(int64_t officer_id)
+  { return il2cpp::ToUtf8(Class::Call<"GetOfficerLongName", Il2CppString*>(officer_id)); }
+};
+
+// --- Officer Presets ---
+
+// One row of the Officer Presets screen: a saved crew, an empty slot, or the row that offers more slots.
+struct OfficerPresetItemContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerPresets", "OfficerPresetItemContext">;
+
+  // The row holds a saved crew.
+  bool IsOccupied()
+  { return Field<"IsOccupied", bool>(); }
+  // The name the player gave the preset; can be null.
+  Il2CppString* PresetName()
+  { return Field<"PresetName", Il2CppString*>(); }
+  // The crew by seat, captain first; empty seats can be null.
+  il2cpp::Array<Officer*>* Officers()
+  { return Field<"Officers", il2cpp::Array<Officer*>*>(); }
+};
+
+struct OfficerPresetsViewContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerPresets", "OfficerPresetsViewContext">;
+
+  // Every row, in the order the screen shows them.
+  il2cpp::List<OfficerPresetItemContext*>* PresetsItemsContext()
+  { return Field<"PresetsItemsContext", il2cpp::List<OfficerPresetItemContext*>*>(); }
+};
+
+// The presets list: a SmartScroller, which is a BaseListContainer.
+struct OfficerPresetsScroller : BaseListContainer {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "SmartScrollerBase">;
+
+  float ScrollPosition()
+  { return Get<"ScrollPosition", float>(); }
+  void RestoreScrollPosition(float position)
+  { Call<"RestoreScrollPosition">(position); }
+};
+
+// The Officer Presets screen, opened from Assign Officers.
+struct OfficerPresetsViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerPresets", "OfficerPresetsViewController">;
+
+  // m_context lives on the generic ViewController`1 base; field lookup walks the parents.
+  OfficerPresetsViewContext* context()
+  { return Field<"m_context", OfficerPresetsViewContext*>(); }
+  OfficerPresetsScroller* smartScroller()
+  { return Field<"_smartScroller", OfficerPresetsScroller*>(); }
+  // The header's FLEET PRESETS button, which can be hidden, and what hides it.
+  GenericButtonWidget* fleetPresetButton()
+  { return Field<"_fleetPresetButton", GenericButtonWidget*>(); }
+  VisibilityController* fleetPresetButtonVisibility()
+  { return Field<"_fleetPresetButtonVisibility", VisibilityController*>(); }
+  // The header's "Slots 25/25" count.
+  TextLocalizer* slotsCountLocalizer()
+  { return Field<"_slotsCountLocalizer", TextLocalizer*>(); }
+};

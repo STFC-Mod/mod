@@ -212,6 +212,7 @@ public:
     bool missionhudtweakshooks      = true;
     bool nativesettingshooks        = true;
     bool objecttracker              = true;
+    bool officerpresetsearchhooks   = true;
     bool officerresethooks          = true;
     bool officersorthooks           = true;
     bool panhooks                   = true;
@@ -358,6 +359,8 @@ public:
     bool artifact_search = true;
     // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
     bool battlelog_search = true;
+    // Adds a search box to Officer Presets that filters them by preset, synergy group and officer names.
+    bool officer_preset_search = true;
     // Adds a search box to the Exocomps screen that filters the owned exocomps by name.
     bool exocomp_search = true;
     // Adds a search box to the stores, such as the faction stores, that filters their offers by name.

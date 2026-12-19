@@ -817,6 +817,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
       {"nativesettingshooks", &Patches::nativesettingshooks},
       {"objecttracker", &Patches::objecttracker},
+      {"officerpresetsearchhooks", &Patches::officerpresetsearchhooks},
       {"officerresethooks", &Patches::officerresethooks},
       {"officersorthooks", &Patches::officersorthooks},
       {"panhooks", &Patches::panhooks},
@@ -982,6 +983,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
   r.Read("ui", "battlelog_search", u.battlelog_search);
+  r.Read("ui", "officer_preset_search", u.officer_preset_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);

@@ -182,6 +182,7 @@ constexpr const Feature* kFeatures[] = {
     // search_boxes.cc
     &kArtifactSearch,
     &kBattleLogSearch,
+    &kOfficerPresetSearch,
     &kExocompSearch,
     &kStoreSearch,
     &kCanBuildFilter,
