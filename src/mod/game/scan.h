@@ -34,6 +34,11 @@ struct TargetData : il2cpp::Object {
   { return Get<"PlayerFleetData", ::FleetPlayerData*>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
+  // A player's or an alliance's station, rather than a ship.
+  bool IsStarbase()
+  { return Get<"IsStarbase", bool>(); }
+  bool IsAllianceStarbase()
+  { return Get<"IsAllianceStarbase", bool>(); }
   // The ship's level, shown by its name.
   int32_t TargetLevel()
   { return Get<"TargetLevel", int32_t>(); }
