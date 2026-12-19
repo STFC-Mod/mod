@@ -79,6 +79,16 @@ struct InventoryListViewController : unity::Behaviour {
   { return Get<"CanvasContext", InventorySectionContext*>(); }
 };
 
+// The Officers screen's items. Its Sort applies the funnel filter, then sorts as the base does.
+struct OfficerInventorySectionContext : InventorySectionContext {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficerInventorySectionContext">;
+};
+
+// The Officers screen's list of officers.
+struct OfficerRosterViewController : InventoryListViewController {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "OfficerRosterViewController">;
+};
+
 // The ship construction screen's list of hulls.
 struct ShipConstructionInventoryListViewController : InventoryListViewController {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipConstructionInventoryListViewController">;

@@ -494,6 +494,8 @@ namespace
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
                "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, officer_hide_max, "Officers Hide max filter", kReopen,
+               "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."),
         TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
                "Add a search box to Forbidden Tech and Chaos Tech."),
 
