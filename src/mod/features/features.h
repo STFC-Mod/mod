@@ -180,6 +180,7 @@ extern const Feature kDailyClaimFilter;
 // officers.cc
 extern const Feature kOfficerSort;
 extern const Feature kLowerDecks;
+extern const Feature kOfficerReset;
 
 // proto_schemas.cc
 extern const Feature kProtoSchemas;

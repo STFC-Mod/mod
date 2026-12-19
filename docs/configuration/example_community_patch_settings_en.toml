@@ -382,6 +382,9 @@ missionhudtweakshooks = true
 # Enable the in-game Mod settings panel.
 nativesettingshooks = true
 objecttracker = true
+
+# Enable the reset buttons on Assign Officers.
+officerresethooks = true
 officersorthooks = true
 panhooks = true
 
@@ -978,6 +981,9 @@ lower_decks = true
 
 # List new avatars, frames and player titles first on the avatar selection screen.
 new_cosmetics_first = false
+
+# Add reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter clears the filter.
+officer_reset_buttons = true
 
 # Restore the Below Deck Ability officer sort option
 officer_sort = true

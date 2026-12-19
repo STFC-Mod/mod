@@ -176,6 +176,7 @@ constexpr const Feature* kFeatures[] = {
     // officers.cc
     &kOfficerSort,
     &kLowerDecks,
+    &kOfficerReset,
     // proto_schemas.cc
     &kProtoSchemas,
     // search_boxes.cc

@@ -470,6 +470,8 @@ namespace
                "Show the dock letter after the level on each drydock platform in the station's exterior view."),
         TOGGLE(kOfficers, ui, officer_sort, "Below Deck Ability sorting", kRestart,
                "Restore the Below Deck Ability officer sort option."),
+        TOGGLE(kOfficers, ui, officer_reset_buttons, "Assign Officers reset buttons", kReopen,
+               "Add buttons to Assign Officers that clear the crew and, beside the name filter, the whole filter."),
         TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
                "Show below-decks officers on scans, battle reports and the ship screen."),
         TOGGLE(kOfficers, ui, forbidden_tech_ship_name, "Forbidden Tech ship name", kReopen,
