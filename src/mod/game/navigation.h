@@ -133,6 +133,8 @@ struct NavigationFleetWidget : Widget<FleetDeployedData> {
 
   NavigationLOD* lod()
   { return Field<"_lod", NavigationLOD*>(); }
+  TextLocalizer* fleetLevel()
+  { return Field<"_fleetLevel", TextLocalizer*>(); }
 };
 
 struct POI : il2cpp::Object {

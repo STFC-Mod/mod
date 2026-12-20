@@ -184,6 +184,10 @@ ui_scale_viewer = 1.2
 # Subgroup: Fleet Labels
 # ----------------------
 
+# Show the first mod shortcut for selecting each of your ships in System View.
+# Keep the dock letter when mod hotkeys are off or the ship has no shortcut.
+ship_hotkey_badges = true
+
 # Label detail shown for non-player and unknown fleets in System View
 #   "native" - Use Scopely's Near/Middle/Far behaviour
 #   "expanded" - Always show long fleet labels
