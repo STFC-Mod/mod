@@ -47,6 +47,9 @@
 #include <unity/ui.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -1371,7 +1374,8 @@ ShipConstructionInventoryListViewController* ShipConstructionList()
   return nullptr;
 }
 
-// Puts a checkbox left of an inventory list's search box, at its height, measured where the box is drawn.
+// Puts a checkbox left of an inventory list's search box, at its height, measured where the box is drawn. Controls the
+// game shows on the same row just left of the box, such as the Officers screen's total officer level, are skipped.
 void PlaceListCheckbox(InventoryListViewController* list, unity::Toggle* toggle)
 {
   auto* search      = list->inputField();
@@ -1383,10 +1387,26 @@ void PlaceListCheckbox(InventoryListViewController* list, unity::Toggle* toggle)
     return;
   const auto search_area = search_rect->rect();
   const auto parent_area = parent_rect->rect();
-  const auto search_left = parent_rect->InverseTransformPoint(
+  auto       search_left = parent_rect->InverseTransformPoint(
       search_rect->TransformPoint({search_area.x, search_area.y + search_area.height / 2.0f, 0.0f}));
   const float height = search_area.height;
   const float width  = kHideMaxBoxShare * height + kArtifactSearchGap + kHideMaxLabelWidth;
+  // Each pass moves past one control that ends at or just right of where the checkbox would end.
+  unity::Behaviour* const obstacles[] = {list->totalOfficerLevelWidget(), list->storeButton()};
+  for (std::size_t pass = 0; pass < std::size(obstacles); ++pass)
+    for (auto* obstacle : obstacles) {
+      auto* rect = unity::Alive(obstacle) && unity::ActiveAndEnabled(obstacle) ? SearchRectOf(obstacle) : nullptr;
+      if (!rect || rect == toggle_rect)
+        continue;
+      const auto area = rect->rect();
+      const auto left =
+          parent_rect->InverseTransformPoint(rect->TransformPoint({area.x, area.y + area.height / 2.0f, 0.0f}));
+      const auto right = parent_rect->InverseTransformPoint(
+          rect->TransformPoint({area.x + area.width, area.y + area.height / 2.0f, 0.0f}));
+      const bool same_row = std::abs(left.y - search_left.y) < height / 2.0f;
+      if (same_row && left.x < search_left.x && right.x > search_left.x - width - kArtifactSearchGap)
+        search_left.x = left.x;
+    }
   // Anchored at the parent's centre.
   toggle_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
                      {search_left.x - (parent_area.x + parent_area.width / 2.0f) - kArtifactSearchGap,

@@ -75,6 +75,11 @@ struct InventoryListViewController : unity::Behaviour {
 
   InputFieldWidget* inputField()
   { return Field<"_inputField", InputFieldWidget*>(); }
+  // Controls that can sit left of the search box: the Officers screen's total officer level, and the store button.
+  unity::Behaviour* totalOfficerLevelWidget()
+  { return Field<"_totalOfficerLevelWidget", unity::Behaviour*>(); }
+  unity::Behaviour* storeButton()
+  { return Field<"_storeButon", unity::Behaviour*>(); }
   InventorySectionContext* CanvasContext()
   { return Get<"CanvasContext", InventorySectionContext*>(); }
 };
