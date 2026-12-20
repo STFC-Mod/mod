@@ -57,6 +57,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 | Ship assignment | Select adjacent ships with arrow keys, double-click to assign, and pin named ships while preserving sort order. Shift+click a ship tile to pin or unpin it; only the `pinned_ships` line of the settings file changes. |
 | Officer sorting | Restore **Below Deck Ability** in roster and assignment screens. |
 | Ship power | Show out-of-dock power while a ship is docked. |
+| Swap Ship | See each ship's equipped Forbidden Tech on the left and Chaos Tech on the right. Turn on **Technology indicator backgrounds** for more contrast. |
 | Forbidden Tech | The selected item shows the ship it is equipped on, including ships without a dock. |
 | Confirmations | Skip the confirmation for Forbidden Tech upgrades, the Alliance contribution max-level warning, and the U.S.S. Excelsior's Decloaking Deflector. Each is off by default. |
 

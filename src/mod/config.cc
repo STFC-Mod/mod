@@ -828,6 +828,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"protoschemahooks", &Patches::protoschemahooks},
       {"queueaddressguardhooks", &Patches::queueaddressguardhooks},
       {"revealconfirmhooks", &Patches::revealconfirmhooks},
+      {"shiptechindicatorhooks", &Patches::shiptechindicatorhooks},
       {"syncpatches", &Patches::syncpatches},
       {"tempcrashfixes", &Patches::tempcrashfixes},
       {"testpatches", &Patches::testpatches},
@@ -979,6 +980,8 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   u.instant_warp_always_ask = ReadShipFilter(r, "instant_warp_always_ask");
   // "*" pins nothing.
   u.pinned_ships = ReadShipFilter(r, "pinned_ships").names;
+  r.Read("ui", "show_ship_tech_indicators", u.show_ship_tech_indicators);
+  r.Read("ui", "show_ship_tech_indicator_backgrounds", u.show_ship_tech_indicator_backgrounds);
   r.Read("ui", "double_click_to_assign_ship", u.double_click_to_assign_ship);
   r.Read("ui", "dock_syncmanagement", u.dock_syncmanagement);
   r.Read("ui", "show_dock_letters", u.show_dock_letters);

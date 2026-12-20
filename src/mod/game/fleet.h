@@ -414,6 +414,9 @@ struct FleetPlayerData : il2cpp::Object {
   float GetMiningRate()
   { return Call<"GetMiningRate", float>(); }
 
+  ShipModel* Ship()
+  { return Get<"Ship", ShipModel*>(); }
+
   // A forbidden tech or chaos tech item is fitted to the ship.
   bool HasAppliedTech()
   {
@@ -431,7 +434,7 @@ struct FleetPlayerData : il2cpp::Object {
   // Damage on the fleet's ship, so a docked ship's hull is known without the server. Empty without a ship.
   std::optional<float> HullDamage()
   {
-    auto* ship = Get<"Ship", ShipModel*>();
+    auto* ship = Ship();
     return ship ? std::optional(ship->HullDamage()) : std::nullopt;
   }
 
@@ -640,8 +643,18 @@ struct AssignShipsWidget : unity::Behaviour {
   { return Field<"_selectableList", SelectableList*>(); }
 };
 
+struct ShipSelectionViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipSelectionViewController">;
+
+  ShipManagementViewContext* Context()
+  { return Field<"m_context", ShipManagementViewContext*>(); }
+};
+
 struct ShipTileWidget : Widget<FleetPlayerData> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipTileWidget">;
+
+  ImageSelector* shipImage()
+  { return Field<"_shipImage", ImageSelector*>(); }
 };
 
 // Older clients lack this class; there the binding logs it once and ViewOwnHaven does nothing.

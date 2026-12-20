@@ -84,6 +84,25 @@ struct CanvasController : unity::Behaviour {
   { return unity::ActiveAndEnabled(view) && Shows(view); }
 };
 
+struct ImageSelector : unity::Component {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "ImageSelector">;
+
+  unity::Image* Target()
+  {
+    auto* target = Get<"Target", il2cpp::Object*>();
+    return target ? target->As<unity::Image>() : nullptr;
+  }
+  bool SetArt(int64_t id)
+  {
+    // GraphicLocalizer also accepts Object[]. Pass one boxed art id to the scalar overload.
+    static const auto* setter = Class::Method("SetIdentifierParams", {"System.Object"}).Info();
+    if (!setter || (setter->flags & METHOD_ATTRIBUTE_STATIC) || setter->return_type->type != IL2CPP_TYPE_VOID)
+      return false;
+    auto* value = il2cpp::Box(id);
+    return value && il2cpp::detail::TryInvoke<void>(setter, this, value);
+  }
+};
+
 // Digit.Client.UI.TextLocalizer: the label component that renders localized, parameterized text.
 struct TextLocalizer : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "TextLocalizer">;
