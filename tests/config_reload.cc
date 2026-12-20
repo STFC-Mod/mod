@@ -192,6 +192,26 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
+    const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
+    Check(protection != nullptr, "queue protection is available in Mod Settings");
+    const std::string queue_original = "# keep queue comment\n[control]\nsave_settings = false\n";
+    write_bytes(queue_original);
+    Check(Config::Reload() && !Config::Get().control.primary_protects_queue, "queue protection defaults off");
+    Check(mod_settings::SetToggle(*protection, true) && Config::Get().control.primary_protects_queue
+              && ReadConfigText(path) == queue_original,
+          "queue protection applies live without writing the inactive saving option");
+    write_bytes(queue_original + "select_timer = 250\n");
+    Check(Config::Reload() && Config::Get().control.select_timer == 250 && Config::Get().control.primary_protects_queue,
+          "an unrelated file reload keeps the queue protection edit");
+    write_bytes(queue_original + "primary_protects_queue = false\n");
+    Check(Config::Reload() && !Config::Get().control.primary_protects_queue,
+          "an explicit file queue setting takes precedence over the session edit");
+    Check(Config::SetSaveSettings(true) && mod_settings::SetToggle(*protection, true) && Config::Reload()
+              && Config::Get().control.primary_protects_queue
+              && ReadConfigText(path).contains("primary_protects_queue = true")
+              && ReadConfigText(path).starts_with("# keep queue comment\n"),
+          "saving persists the queue setting without disturbing comments");
+
     const std::string comments = "# keep me\r\n[control]\r\nsave_settings = true\r\n[graphics] # map\r\n  "
                                  "'mirror_space_timer' = false  # timer\r\n";
     write_bytes(comments);
@@ -243,26 +263,6 @@ int main()
               && !std::filesystem::exists(backup),
           "the original TOML is restored byte for byte after a partial Windows replacement");
 #endif
-
-    const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
-    Check(protection != nullptr, "queue protection is available in Mod Settings");
-    const std::string queue_original = "# keep queue comment\n[control]\nsave_settings = false\n";
-    write_bytes(queue_original);
-    Check(Config::Reload() && !Config::Get().control.primary_protects_queue, "queue protection defaults off");
-    Check(mod_settings::SetToggle(*protection, true) && Config::Get().control.primary_protects_queue
-              && ReadConfigText(path) == queue_original,
-          "queue protection applies live without writing the inactive saving option");
-    write_bytes(queue_original + "select_timer = 250\n");
-    Check(Config::Reload() && Config::Get().control.select_timer == 250 && Config::Get().control.primary_protects_queue,
-          "an unrelated file reload keeps the queue protection edit");
-    write_bytes(queue_original + "primary_protects_queue = false\n");
-    Check(Config::Reload() && !Config::Get().control.primary_protects_queue,
-          "an explicit file queue setting takes precedence over the session edit");
-    Check(Config::SetSaveSettings(true) && mod_settings::SetToggle(*protection, true) && Config::Reload()
-              && Config::Get().control.primary_protects_queue
-              && ReadConfigText(path).contains("primary_protects_queue = true")
-              && ReadConfigText(path).starts_with("# keep queue comment\n"),
-          "saving persists the queue setting without disturbing comments");
 
     // Numbers and named choices save as TOML literals and apply through the reader, like the switches.
     const auto set_scale = [](double value) {
