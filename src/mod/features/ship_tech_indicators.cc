@@ -15,6 +15,7 @@
 #include <unity/tracker.h>
 #include <unity/ui.h>
 
+#include <algorithm>
 #include <array>
 #include <ranges>
 #include <string_view>
@@ -30,26 +31,23 @@ std::array<int64_t, 2> ShipTechArt(FleetPlayerData* fleet)
 {
   std::array<int64_t, 2> art{};
   // Two ships of the same hull can have different items. Slots belong to the ship instance.
-  auto*                      ship    = fleet->Ship();
-  auto                       id      = ship ? ship->Id() : 0;
-  auto*                      manager = id > 0 ? ForbiddenTechManager::Instance() : nullptr;
-  il2cpp::List<EntitySlot*>* slots   = nullptr;
-  if (!manager || !manager->TryGetActiveForbiddenTechSlot(id, slots))
+  auto* ship    = fleet->Ship();
+  auto  id      = ship ? ship->Id() : 0;
+  auto* manager = id > 0 ? ForbiddenTechManager::Instance() : nullptr;
+  if (!manager)
     return art;
-  for (auto* slot : il2cpp::Items(slots)) {
+  const auto& kinds = EntitySlot::kShipTechSlots;
+  for (auto* slot : il2cpp::Items(manager->ActiveShipTechSlots(id))) {
     if (!slot)
       continue;
-    auto kind = slot->SlotSpecId();
-    if (kind != EntitySlot::kForbiddenTechSlot && kind != EntitySlot::kChaosTechSlot)
+    auto kind = std::ranges::find(kinds, slot->SlotSpecId());
+    if (kind == kinds.end())
       continue;
-    auto item = slot->SlotItemId();
-    if (!item.has_value || !item.value)
-      continue;
-    auto* tech = manager->GetForbiddenTechById(item.value);
+    auto* tech = manager->EquippedTech(slot);
     auto* spec = tech ? tech->ForbiddenTechSpec() : nullptr;
     auto* refs = spec ? spec->IdRefs() : nullptr;
     if (refs)
-      art[kind == EntitySlot::kChaosTechSlot] = refs->ArtId();
+      art[static_cast<size_t>(kind - kinds.begin())] = refs->ArtId();
   }
   return art;
 }
