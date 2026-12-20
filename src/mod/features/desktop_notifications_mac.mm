@@ -7,16 +7,10 @@
 
 #include <spdlog/spdlog.h>
 
-#include <atomic>
-#include <cstdint>
-#include <mutex>
+#include <optional>
 
 namespace
 {
-std::atomic<uint64_t> mac_notification_generation{0};
-std::mutex            mac_notification_submission;
-std::atomic_flag      mac_notification_authorization;
-
 UNUserNotificationCenter* MacDesktopNotificationCenter()
 {
   if ([NSBundle mainBundle].bundleIdentifier.length == 0)
@@ -31,16 +25,17 @@ UNUserNotificationCenter* MacDesktopNotificationCenter()
 
 void InitializeMacDesktopNotifications()
 {
-  if (mac_notification_authorization.test_and_set(std::memory_order_relaxed))
+  // Called on the game thread. A new selection allows another attempt after a transient service error.
+  static std::optional<uint64_t> requested;
+  const auto generation = mac_banners::generation.load(std::memory_order_relaxed);
+  if (requested == generation)
     return;
-  const auto generation = mac_notification_generation.load(std::memory_order_relaxed);
+  requested = generation;
   dispatch_async(dispatch_get_main_queue(), ^{
     @autoreleasepool {
-      std::lock_guard lock(mac_notification_submission);
-      if (mac_notification_generation.load(std::memory_order_relaxed) != generation) {
-        mac_notification_authorization.clear(std::memory_order_relaxed);
+      std::lock_guard lock(mac_banners::submission);
+      if (mac_banners::generation.load(std::memory_order_relaxed) != generation)
         return;
-      }
       UNUserNotificationCenter* center = MacDesktopNotificationCenter();
       if (!center) {
         spdlog::warn("[Toasts] macOS notification center unavailable for the game application");
@@ -55,16 +50,10 @@ void InitializeMacDesktopNotifications()
   });
 }
 
-void InvalidatePendingMacDesktopNotifications()
-{
-  std::lock_guard lock(mac_notification_submission);
-  mac_notification_generation.fetch_add(1, std::memory_order_relaxed);
-}
-
 void EmitMacDesktopNotification(std::string_view title, std::string_view body)
 {
   InitializeMacDesktopNotifications();
-  const auto generation = mac_notification_generation.load(std::memory_order_relaxed);
+  const auto generation = mac_banners::generation.load(std::memory_order_relaxed);
   @autoreleasepool {
     NSString* title_copy = [[NSString alloc] initWithBytes:title.data() length:title.size()
                                                 encoding:NSUTF8StringEncoding];
@@ -74,11 +63,11 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
       dispatch_async(dispatch_get_main_queue(), ^{
         @autoreleasepool {
           UNUserNotificationCenter* center = MacDesktopNotificationCenter();
-          if (!center || mac_notification_generation.load(std::memory_order_relaxed) != generation)
+          if (!center || mac_banners::generation.load(std::memory_order_relaxed) != generation)
             return;
           [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings* settings) {
             @autoreleasepool {
-              if (mac_notification_generation.load(std::memory_order_relaxed) != generation)
+              if (mac_banners::generation.load(std::memory_order_relaxed) != generation)
                 return;
               if (settings.authorizationStatus != UNAuthorizationStatusAuthorized
                   && settings.authorizationStatus != UNAuthorizationStatusProvisional)
@@ -89,8 +78,8 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
               UNNotificationRequest* request = [UNNotificationRequest requestWithIdentifier:[NSUUID UUID].UUIDString
                                                                                       content:content trigger:nil];
               {
-                std::lock_guard lock(mac_notification_submission);
-                if (mac_notification_generation.load(std::memory_order_relaxed) == generation) {
+                std::lock_guard lock(mac_banners::submission);
+                if (mac_banners::generation.load(std::memory_order_relaxed) == generation) {
                   [center addNotificationRequest:request withCompletionHandler:^(NSError* error) {
                     static std::atomic_flag delivery_error_reported;
                     if (error && !delivery_error_reported.test_and_set(std::memory_order_relaxed))

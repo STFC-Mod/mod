@@ -4,6 +4,7 @@
 #include "config.h"
 
 #include "config_save.h"
+#include "features/desktop_notifications_mac.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -634,6 +635,10 @@ void Config::Activate(std::unique_ptr<Config> next)
     next->ui.streamer_mode = true;
   Shortcut::Set(std::move(next->shortcuts_));
   std::atomic_store_explicit(&sync_config, next->sync_, std::memory_order_release);
+#if __APPLE__
+  if (current_config && current_config->ui.notify_banner_types != next->ui.notify_banner_types)
+    mac_banners::Invalidate();
+#endif
   current_config = std::move(next);
 }
 
@@ -723,8 +728,13 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
   }
   // Reading the file again applies the value with its checks and derived settings, such as shortcut bindings. An
   // unreadable file keeps the current settings, so the value is applied to them directly.
-  if (!Reload())
+  if (!Reload()) {
+#if __APPLE__
+    if (section == "ui" && key == "notify_banner_types")
+      mac_banners::Invalidate();
+#endif
     apply(Get());
+  }
   return true;
 }
 

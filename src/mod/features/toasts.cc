@@ -255,25 +255,10 @@ std::string NotificationBody(Toast* toast)
 // --- Desktop notifications ---
 
 #if __APPLE__
-std::vector<int> mac_banner_types;
-
 void ToastNotificationFrame()
 {
-  if (ModReloading())
-    return;
-  const auto& current = Config::Get().ui.notify_banner_types;
-  if (current != mac_banner_types) {
-    mac_banner_types = current;
-    InvalidatePendingMacDesktopNotifications();
-  }
-  if (!current.empty())
+  if (!Config::Get().ui.notify_banner_types.empty())
     InitializeMacDesktopNotifications();
-}
-
-void ResetMacBannerNotifications()
-{
-  mac_banner_types.clear();
-  InvalidatePendingMacDesktopNotifications();
 }
 #endif
 
@@ -323,7 +308,6 @@ void Notify(Toast* toast)
 #else
   if (ModReloading())
     return;
-  ToastNotificationFrame();
   EmitMacDesktopNotification(title->second, NotificationBody(toast));
 #endif
 #else
@@ -419,7 +403,7 @@ std::string BattleHullName(BattleResultHeader* header, int64_t hull_id)
 
 #if __APPLE__
 const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts, ToastNotificationFrame,
-                      ResetMacBannerNotifications};
+                      mac_banners::Invalidate};
 #else
 const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts};
 #endif
