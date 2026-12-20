@@ -34,6 +34,15 @@ struct Officer : il2cpp::Object {
   { return Get<"Id", int64_t>(); }
   OfficerSpec* Spec()
   { return Get<"Spec", OfficerSpec*>(); }
+
+  // At the officer's highest rank and level.
+  bool IsMaxed()
+  { return Call<"IsMaxed", bool>(); }
+  // The ship the officer sits on, or null. Named after the property, so the type needs `::` here.
+  ::FleetPlayerData* AssignedFleet()
+  { return Get<"AssignedFleet", ::FleetPlayerData*>(); }
+  bool IsAssignedToAwayTeam()
+  { return Get<"IsAssignedToAwayTeam", bool>(); }
 };
 
 // A scanned or own ship as the scan screen shows it.

@@ -475,6 +475,8 @@ namespace
                "Restore the Below Deck Ability officer sort option."),
         TOGGLE(kOfficers, ui, officer_reset_buttons, "Assign Officers reset buttons", kReopen,
                "Add buttons to Assign Officers that clear the crew and, beside the name filter, the whole filter."),
+        TOGGLE(kOfficers, ui, officer_grey_unavailable, "Fade unavailable officers", kReopen,
+               "Fade officers on Assign Officers' list who sit on a ship in space or on an away team."),
         TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
                "Show below-decks officers on scans, battle reports and the ship screen."),
         TOGGLE(kOfficers, ui, forbidden_tech_ship_name, "Forbidden Tech ship name", kReopen,
@@ -497,6 +499,8 @@ namespace
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
                "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, officer_hide_max, "Officers Hide max filter", kReopen,
+               "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."),
         TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
                "Add a search box to Forbidden Tech and Chaos Tech."),
 

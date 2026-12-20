@@ -670,6 +670,8 @@ struct ConsumableSpec : il2cpp::Object {
   { return il2cpp::ToUtf8(Get<"Name", Il2CppString*>()); }
 };
 
+struct Officer;
+
 struct InventoryItem : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "InventoryItem">;
 
@@ -696,6 +698,9 @@ struct InventoryItem : il2cpp::Object {
   // Named after the property, so the type needs `::` here.
   ::ForbiddenTech* ForbiddenTech()
   { return Get<"ForbiddenTech", ::ForbiddenTech*>(); }
+  // Set for officers.
+  ::Officer* Officer()
+  { return Get<"Officer", ::Officer*>(); }
 };
 
 // The context of a cargo bar.

@@ -12,6 +12,9 @@
 // captain, bridge and below decks, as removing each officer by hand would, for the game's CONFIRM to save; and one
 // beside the name filter, with CONFIRM moved right to make room, that clears the whole filter: the name and the
 // funnel panel's options. With the setting off CONFIRM stays where the game puts it.
+// [ui] officer_grey_unavailable: Assign Officers fades the officers in its list that sit on a ship out of the station
+// or on an away team, the ones the game's availability filter calls deployed or on assignment. They can still be
+// picked, with the game's own warning.
 
 #include "config.h"
 #include "embedded_reset_image.h"
@@ -1598,9 +1601,101 @@ bool InstallOfficerReset()
                OfficerAssignmentViewController_AboutToShow_Hook);
   return hooks.Commit();
 }
+
+// --- Unavailable officers ---
+
+constexpr float kOfficerUnavailableAlpha = 0.45f;
+
+// Each canvas group the mod has faded, with the alpha it had before. The list's tiles are pooled, so this stays as
+// small as the pool.
+std::unordered_map<unity::CanvasGroup*, float> officer_unavailable_faded;
+bool                                           officer_unavailable_logged = false;
+
+// An officer the game warns about taking: on an away team, or on a ship other than this one that is out in space.
+bool OfficerUnavailable(Officer* officer, FleetPlayerData* editing)
+{
+  if (officer->IsAssignedToAwayTeam())
+    return true;
+  auto* fleet = officer->AssignedFleet();
+  if (!fleet || !fleet->IsDeployed())
+    return false;
+  return !editing || fleet->Id() != editing->Id();
+}
+
+// Whether a bound tile is in the screen's officer list, rather than a seat or another screen, with an officer the
+// player cannot take as things stand.
+bool OfficerTileUnavailable(OfficerAssignmentTileWidget* tile, unity::Transform* transform)
+{
+  auto* officer = tile->Context();
+  if (!officer || transform->FindInParents<CrewTileHandler>())
+    return false;
+  auto* screen = transform->FindInParents<OfficerAssignmentViewController>();
+  if (!screen)
+    return false;
+  auto* context = screen->context();
+  return OfficerUnavailable(officer, context ? context->CurrentFleet() : nullptr);
+}
+
+void FadeOfficerTile(OfficerAssignmentTileWidget* tile)
+{
+  auto* transform = tile->transform();
+  auto* object    = tile->gameObject();
+  if (!transform || !object)
+    return;
+  const bool fade  = Config::Get().ui.officer_grey_unavailable && OfficerTileUnavailable(tile, transform);
+  auto*      group = object->GetComponent<unity::CanvasGroup>();
+  auto       faded = group ? officer_unavailable_faded.find(group) : officer_unavailable_faded.end();
+  if (!fade) {
+    // A pooled tile now showing someone available, or the setting turned off.
+    if (faded != officer_unavailable_faded.end()) {
+      group->SetAlpha(faded->second);
+      officer_unavailable_faded.erase(faded);
+    }
+    return;
+  }
+  if (faded != officer_unavailable_faded.end())
+    return;
+  if (!group)
+    group = object->AddComponent<unity::CanvasGroup>();
+  if (!group)
+    return;
+  const float alpha = group->alpha();
+  officer_unavailable_faded.emplace(group, alpha);
+  group->SetAlpha(alpha * kOfficerUnavailableAlpha);
+  if (!std::exchange(officer_unavailable_logged, true))
+    spdlog::info("[OfficerUnavailable] fading the officers on deployed ships and away teams on Assign Officers");
+}
+
+void OfficerAssignmentTileWidget_SetWidgetData_Hook(auto original, OfficerAssignmentTileWidget* _this)
+{
+  original(_this);
+  FadeOfficerTile(_this);
+}
+
+// The officer's ship left or came back to the station while the tile shows them.
+void OfficerAssignmentTileWidget_HandleFleetStateChanged_Hook(auto original, OfficerAssignmentTileWidget* _this)
+{
+  original(_this);
+  FadeOfficerTile(_this);
+}
+
+bool InstallOfficerUnavailable()
+{
+  il2cpp::HookSet hooks("OfficerUnavailable");
+  IL2CPP_STAGE(hooks, OfficerAssignmentTileWidget::Class::Method("SetWidgetData", 0),
+               OfficerAssignmentTileWidget_SetWidgetData_Hook);
+  IL2CPP_STAGE(hooks, OfficerAssignmentTileWidget::Class::Method("HandleFleetStateChanged", 0),
+               OfficerAssignmentTileWidget_HandleFleetStateChanged_Hook);
+  return hooks.Commit();
+}
+
+void ResetOfficerUnavailable()
+{ officer_unavailable_faded.clear(); }
 } // namespace
 
 const Feature kOfficerSort{"OfficerSort", &Config::Patches::officersorthooks, InstallOfficerSort};
 const Feature kLowerDecks{"LowerDecks", &Config::Patches::lowerdeckshooks, InstallLowerDecks, LowerDecksFrame};
 const Feature kOfficerReset{"OfficerReset", &Config::Patches::officerresethooks, InstallOfficerReset,
                             OfficerResetFrame};
+const Feature kOfficerUnavailable{"OfficerUnavailable", &Config::Patches::officerunavailablehooks,
+                                  InstallOfficerUnavailable, nullptr, ResetOfficerUnavailable};

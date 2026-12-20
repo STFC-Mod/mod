@@ -183,6 +183,7 @@ extern const Feature kDailyClaimFilter;
 extern const Feature kOfficerSort;
 extern const Feature kLowerDecks;
 extern const Feature kOfficerReset;
+extern const Feature kOfficerUnavailable;
 
 // proto_schemas.cc
 extern const Feature kProtoSchemas;
@@ -201,6 +202,7 @@ extern const Feature kOfficerPresetSearch;
 extern const Feature kExocompSearch;
 extern const Feature kStoreSearch;
 extern const Feature kCanBuildFilter;
+extern const Feature kOfficerHideMax;
 extern const Feature kTechSearch;
 // Filters a store's cards by the store search once it has regenerated them.
 struct ShopListScrollerViewController;

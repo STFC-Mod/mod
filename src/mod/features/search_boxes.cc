@@ -17,6 +17,9 @@
 //   list is regenerated from a filtered copy each time the game fills it.
 // - [ui] ship_can_build: a "Can build" checkbox beside the ship construction list's search box that hides the hulls
 //   whose blueprints are not all there. The list's sorted copy holds only the buildable hulls while the game sorts.
+// - [ui] officer_hide_max: a "Hide max" checkbox beside the Officers screen's search box that hides the officers at
+//   their highest rank and level. The list holds only the others while the game sorts, so the funnel filter and the
+//   sort dropdown keep it, and the checkbox keeps its state for the session.
 // - [ui] tech_search: a search box left of the sort dropdown on the Forbidden Tech and Chaos Tech screen. The grid is
 //   regenerated from a filtered copy each time the screen sorts it.
 // - [ui] store_search: a search box above the card grid of the stores, such as the faction and Alliance Tournaments
@@ -44,6 +47,9 @@
 #include <unity/ui.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <map>
 #include <string>
 #include <string_view>
@@ -1368,8 +1374,9 @@ ShipConstructionInventoryListViewController* ShipConstructionList()
   return nullptr;
 }
 
-// Puts the checkbox left of the list's search box, at its height, measured where the box is drawn.
-void PlaceCanBuildToggle(InventoryListViewController* list, unity::Toggle* toggle)
+// Puts a checkbox left of an inventory list's search box, at its height, measured where the box is drawn. Controls the
+// game shows on the same row just left of the box, such as the Officers screen's total officer level, are skipped.
+void PlaceListCheckbox(InventoryListViewController* list, unity::Toggle* toggle)
 {
   auto* search      = list->inputField();
   auto* search_rect = unity::Alive(search) ? SearchRectOf(search) : nullptr;
@@ -1380,35 +1387,65 @@ void PlaceCanBuildToggle(InventoryListViewController* list, unity::Toggle* toggl
     return;
   const auto search_area = search_rect->rect();
   const auto parent_area = parent_rect->rect();
-  const auto search_left = parent_rect->InverseTransformPoint(
+  auto       search_left = parent_rect->InverseTransformPoint(
       search_rect->TransformPoint({search_area.x, search_area.y + search_area.height / 2.0f, 0.0f}));
   const float height = search_area.height;
   const float width  = kHideMaxBoxShare * height + kArtifactSearchGap + kHideMaxLabelWidth;
+  // Each pass moves past one control that ends at or just right of where the checkbox would end.
+  unity::Behaviour* const obstacles[] = {list->totalOfficerLevelWidget(), list->storeButton()};
+  for (std::size_t pass = 0; pass < std::size(obstacles); ++pass)
+    for (auto* obstacle : obstacles) {
+      auto* rect = unity::Alive(obstacle) && unity::ActiveAndEnabled(obstacle) ? SearchRectOf(obstacle) : nullptr;
+      if (!rect || rect == toggle_rect)
+        continue;
+      const auto area = rect->rect();
+      const auto left =
+          parent_rect->InverseTransformPoint(rect->TransformPoint({area.x, area.y + area.height / 2.0f, 0.0f}));
+      const auto right = parent_rect->InverseTransformPoint(
+          rect->TransformPoint({area.x + area.width, area.y + area.height / 2.0f, 0.0f}));
+      const bool same_row = std::abs(left.y - search_left.y) < height / 2.0f;
+      if (same_row && left.x < search_left.x && right.x > search_left.x - width - kArtifactSearchGap)
+        search_left.x = left.x;
+    }
   // Anchored at the parent's centre.
   toggle_rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {1.0f, 0.5f}, {width, height},
                      {search_left.x - (parent_area.x + parent_area.width / 2.0f) - kArtifactSearchGap,
                       search_left.y - (parent_area.y + parent_area.height / 2.0f)});
 }
 
-// Adds the checkbox beside the list's search box, in its font. Null when built, otherwise what is missing.
-const char* CreateCanBuildToggle(InventoryListViewController* list)
+// Adds a checkbox beside an inventory list's search box, in its font, and places it. Null with `failure` set to what
+// is missing when it cannot.
+unity::Toggle* CreateListCheckbox(InventoryListViewController* list, std::string_view name, std::string_view label,
+                                  bool on, const char*& failure)
 {
   auto* search      = list->inputField();
   auto* search_rect = unity::Alive(search) ? SearchRectOf(search) : nullptr;
   auto* parent      = search_rect ? search_rect->parent() : nullptr;
   auto* parent_rect = parent ? parent->As<unity::RectTransform>() : nullptr;
-  if (!parent_rect)
-    return "the list has no search box to place the checkbox by";
+  if (!parent_rect) {
+    failure = "the list has no search box to place the checkbox by";
+    return nullptr;
+  }
   auto* font_source = SearchFontSource(search_rect);
-  if (!font_source)
-    return "no text nearby to take a font from";
+  if (!font_source) {
+    failure = "no text nearby to take a font from";
+    return nullptr;
+  }
+  auto* toggle =
+      CreateModCheckbox(parent_rect, name, label, font_source->font(), search_rect->rect().height, on, failure);
+  if (toggle)
+    PlaceListCheckbox(list, toggle);
+  return toggle;
+}
+
+// Adds the checkbox beside the list's search box. Null when built, otherwise what is missing.
+const char* CreateCanBuildToggle(InventoryListViewController* list)
+{
   const char* failure = nullptr;
-  auto*       toggle  = CreateModCheckbox(parent_rect, "CommunityMod_CanBuild", "Can build", font_source->font(),
-                                          search_rect->rect().height, can_build_on, failure);
+  auto*       toggle  = CreateListCheckbox(list, "CommunityMod_CanBuild", "Can build", can_build_on, failure);
   if (!toggle)
     return failure;
   can_build_toggle = il2cpp::GcHandle::Weak(toggle);
-  PlaceCanBuildToggle(list, toggle);
   spdlog::info("[CanBuildFilter] added the Can build checkbox to ship construction");
   return nullptr;
 }
@@ -1449,7 +1486,7 @@ void CanBuildFilterFrame()
   if (auto* object = toggle->gameObject())
     object->SetActive(enabled);
   if (enabled)
-    PlaceCanBuildToggle(list, toggle);
+    PlaceListCheckbox(list, toggle);
   // Off with the setting, so the list shows every hull; the checkbox keeps its state for when it comes back.
   const bool on      = enabled && toggle->isOn();
   const bool changed = on != (can_build_on && enabled);
@@ -1468,6 +1505,136 @@ void ResetCanBuildFilter()
   can_build_context.Reset();
   can_build_on     = false;
   can_build_failed = false;
+}
+
+// --- Officers: Hide max ---
+
+// The checkbox on the Officers screen, and whether it is on, kept for the session. Weak: the list owns it.
+il2cpp::GcHandle officer_hide_max_toggle;
+bool             officer_hide_max_on = false;
+// The list the checkbox was added to; a list built again gets its own. Its items, which the checkbox filters.
+il2cpp::GcHandle officer_hide_max_list;
+il2cpp::GcHandle officer_hide_max_context;
+// Building the checkbox failed on this list, so it is not tried again every frame.
+bool officer_hide_max_failed = false;
+
+unity::Toggle* OfficerHideMaxToggle()
+{
+  auto* toggle = officer_hide_max_toggle.Get<unity::Toggle>();
+  return unity::Alive(toggle) ? toggle : nullptr;
+}
+
+// Whether an item is an officer at its highest rank and level.
+bool OfficerIsMaxed(InventoryItem* item)
+{
+  auto* officer = item->Officer();
+  return officer && officer->IsMaxed();
+}
+
+// Sorting builds the shown list from the unsorted list, so with the checkbox on, that list holds only the officers
+// below max while the game sorts, then gets every officer back.
+void OfficerInventorySectionContext_Sort_Hook(auto original, OfficerInventorySectionContext* _this)
+{
+  auto*         unsorted = officer_hide_max_on && Config::Get().ui.officer_hide_max
+                                   && officer_hide_max_context.Get<OfficerInventorySectionContext>() == _this
+                               ? _this->UnsortedInventoryItemList()
+                               : nullptr;
+  const int32_t count    = unsorted ? unsorted->Count() : 0;
+  auto*         all      = count > 0 ? unsorted->GetRange(0, count) : nullptr;
+  if (!all) {
+    original(_this);
+    return;
+  }
+  for (int32_t index = count - 1; index >= 0; --index)
+    if (auto* item = (*unsorted)[index]; item && OfficerIsMaxed(item))
+      unsorted->RemoveAt(index);
+  static bool logged = false;
+  if (!std::exchange(logged, true))
+    spdlog::info("[OfficerHideMax] showing {} of {} officers", unsorted->Count(), count);
+  original(_this);
+  unsorted->Clear();
+  for (auto* item : *all)
+    unsorted->Add(item);
+}
+
+// The Officers screen's list on screen, or null.
+OfficerRosterViewController* OfficerRoster()
+{
+  for (auto* list : unity::Instances<InventoryListViewController>())
+    if (auto* roster = list->As<OfficerRosterViewController>(); roster && CanvasController::OnScreen(roster))
+      return roster;
+  return nullptr;
+}
+
+// Adds the checkbox beside the roster's search box. Null when built, otherwise what is missing.
+const char* CreateOfficerHideMaxToggle(OfficerRosterViewController* roster)
+{
+  const char* failure = nullptr;
+  auto* toggle = CreateListCheckbox(roster, "CommunityMod_HideMaxOfficers", "Hide max", officer_hide_max_on, failure);
+  if (!toggle)
+    return failure;
+  officer_hide_max_toggle = il2cpp::GcHandle::Weak(toggle);
+  spdlog::info("[OfficerHideMax] added the Hide max checkbox to the Officers screen");
+  return nullptr;
+}
+
+bool InstallOfficerHideMax()
+{
+  il2cpp::HookSet hooks("OfficerHideMax");
+  IL2CPP_STAGE(hooks, OfficerInventorySectionContext::Class::Method("Sort", 0),
+               OfficerInventorySectionContext_Sort_Hook);
+  return hooks.Commit();
+}
+
+// Adds the checkbox to the Officers screen and sorts the list again when it changes.
+void OfficerHideMaxFrame()
+{
+  auto* roster = OfficerRoster();
+  if (!roster)
+    return;
+  if (officer_hide_max_list.Get<OfficerRosterViewController>() != roster) {
+    officer_hide_max_list   = il2cpp::GcHandle::Weak(roster);
+    officer_hide_max_failed = false;
+  }
+  auto* section = roster->CanvasContext();
+  auto* context = section ? section->As<OfficerInventorySectionContext>() : nullptr;
+  if (context != officer_hide_max_context.Get<OfficerInventorySectionContext>())
+    officer_hide_max_context = il2cpp::GcHandle::Weak(context);
+  const bool enabled = Config::Get().ui.officer_hide_max;
+  auto*      toggle  = OfficerHideMaxToggle();
+  if (enabled && !toggle && !std::exchange(officer_hide_max_failed, true)) {
+    if (const char* failure = CreateOfficerHideMaxToggle(roster)) {
+      static bool warned = false;
+      if (!std::exchange(warned, true))
+        spdlog::warn("[OfficerHideMax] no Hide max checkbox: {}", failure);
+      return;
+    }
+    toggle = OfficerHideMaxToggle();
+  }
+  if (!toggle)
+    return;
+  if (auto* object = toggle->gameObject())
+    object->SetActive(enabled);
+  if (enabled)
+    PlaceListCheckbox(roster, toggle);
+  // Off with the setting, so the list shows every officer; the checkbox keeps its state for when it comes back.
+  const bool on      = enabled && toggle->isOn();
+  const bool changed = on != (officer_hide_max_on && enabled);
+  if (enabled)
+    officer_hide_max_on = toggle->isOn();
+  if (changed && context) {
+    spdlog::debug("[OfficerHideMax] {} the maxed officers", on ? "hiding" : "showing");
+    context->Sort();
+  }
+}
+
+void ResetOfficerHideMax()
+{
+  officer_hide_max_toggle.Reset();
+  officer_hide_max_list.Reset();
+  officer_hide_max_context.Reset();
+  officer_hide_max_on     = false;
+  officer_hide_max_failed = false;
 }
 
 // --- Forbidden and Chaos Tech ---
@@ -1743,6 +1910,8 @@ const Feature kExocompSearch{"ExocompSearch", &Config::Patches::exocompsearchhoo
                              ExocompSearchFrame, ResetExocompSearch};
 const Feature kCanBuildFilter{"CanBuildFilter", &Config::Patches::canbuildfilterhooks, InstallCanBuildFilter,
                               CanBuildFilterFrame, ResetCanBuildFilter};
+const Feature kOfficerHideMax{"OfficerHideMax", &Config::Patches::officerhidemaxhooks, InstallOfficerHideMax,
+                              OfficerHideMaxFrame, ResetOfficerHideMax};
 const Feature kTechSearch{"TechSearch", &Config::Patches::techsearchhooks, InstallTechSearch, TechSearchFrame,
                           ResetTechSearch};
 const Feature kStoreSearch{"StoreSearch", &Config::Patches::storesearchhooks, InstallStoreSearch, StoreSearchFrame,

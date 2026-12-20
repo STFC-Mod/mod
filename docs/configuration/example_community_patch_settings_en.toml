@@ -387,12 +387,18 @@ missionhudtweakshooks = true
 nativesettingshooks = true
 objecttracker = true
 
+# Enable the Hide max filter on the Officers screen.
+officerhidemaxhooks = true
+
 # Enable searching Officer Presets.
 officerpresetsearchhooks = true
 
 # Enable the reset buttons on Assign Officers.
 officerresethooks = true
 officersorthooks = true
+
+# Enable fading unavailable officers on Assign Officers.
+officerunavailablehooks = true
 panhooks = true
 
 # SHIFT+click a fleet dock ship tile to pin or unpin it; updates pinned ships.
@@ -988,6 +994,12 @@ lower_decks = true
 
 # List new avatars, frames and player titles first on the avatar selection screen.
 new_cosmetics_first = true
+
+# Fade the officers on Assign Officers' list that sit on a ship out in space or on an away team.
+officer_grey_unavailable = true
+
+# Add a Hide max checkbox to the Officers screen that hides officers at their highest rank and level.
+officer_hide_max = true
 
 # Add a search box to filter Officer Presets by preset, synergy group and officer names.
 officer_preset_search = true

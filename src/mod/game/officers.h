@@ -54,6 +54,23 @@ struct CrewTileHandler : unity::Behaviour {
   { return Get<"OfficerAssigned", Officer*>(); }
 };
 
+// One officer tile on the officer assignment screen: in a seat, or in the list of officers to pick from.
+struct OfficerAssignmentTileWidget : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerAssignment", "OfficerAssignmentTileWidget">;
+
+  // Declared on Widget`1; null while the tile is unbound.
+  Officer* Context()
+  { return Get<"Context", Officer*>(); }
+};
+
+struct OfficerAssignmentViewContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerAssignment", "OfficerAssignmentViewContext">;
+
+  // The ship whose crew the screen edits, as it was when the screen opened.
+  FleetPlayerData* CurrentFleet()
+  { return Field<"CurrentFleet", FleetPlayerData*>(); }
+};
+
 struct OfficerAssignmentViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerAssignment", "OfficerAssignmentViewController">;
 
@@ -77,6 +94,9 @@ struct OfficerAssignmentViewController : unity::Behaviour {
   { return Field<"_filterAmountContainer", unity::GameObject*>(); }
   OfficerFilterContext* FilterContext()
   { return Get<"FilterContext", OfficerFilterContext*>(); }
+  // m_context lives on the generic ViewController`1 base; field lookup walks the parents.
+  OfficerAssignmentViewContext* context()
+  { return Field<"m_context", OfficerAssignmentViewContext*>(); }
 
   // Puts `officer` in a seat, or empties it for null, as a click would: the officer list, stats, synergy and whether
   // the screen has changes to confirm all follow.

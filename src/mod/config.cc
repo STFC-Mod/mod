@@ -817,9 +817,11 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
       {"nativesettingshooks", &Patches::nativesettingshooks},
       {"objecttracker", &Patches::objecttracker},
+      {"officerhidemaxhooks", &Patches::officerhidemaxhooks},
       {"officerpresetsearchhooks", &Patches::officerpresetsearchhooks},
       {"officerresethooks", &Patches::officerresethooks},
       {"officersorthooks", &Patches::officersorthooks},
+      {"officerunavailablehooks", &Patches::officerunavailablehooks},
       {"panhooks", &Patches::panhooks},
       {"pinnedshipclicktoggle", &Patches::pinnedshipclicktoggle},
       {"pinnedshiphooks", &Patches::pinnedshiphooks},
@@ -988,11 +990,13 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);
+  r.Read("ui", "officer_hide_max", u.officer_hide_max);
   r.Read("ui", "tech_search", u.tech_search);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);
   r.Read("ui", "officer_reset_buttons", u.officer_reset_buttons);
+  r.Read("ui", "officer_grey_unavailable", u.officer_grey_unavailable);
   r.Read("ui", "lower_decks", u.lower_decks);
   r.Read("ui", "arrow_keys_to_select_ship", u.arrow_keys_to_select_ship);
   r.Read("ui", "auto_confirm_ft_upgrade", u.auto_confirm_ft_upgrade);

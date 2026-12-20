@@ -212,9 +212,11 @@ public:
     bool missionhudtweakshooks      = true;
     bool nativesettingshooks        = true;
     bool objecttracker              = true;
+    bool officerhidemaxhooks        = true;
     bool officerpresetsearchhooks   = true;
     bool officerresethooks          = true;
     bool officersorthooks           = true;
+    bool officerunavailablehooks    = true;
     bool panhooks                   = true;
     bool pinnedshipclicktoggle      = true;
     bool pinnedshiphooks            = true;
@@ -368,6 +370,8 @@ public:
     bool store_search = true;
     // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
     bool ship_can_build = true;
+    // Adds a "Hide max" checkbox to the Officers screen that hides the officers at their highest rank and level.
+    bool officer_hide_max = true;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Abbreviated cargo values use cargo_significant_decimals.
@@ -379,6 +383,8 @@ public:
     // Adds reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter
     // clears the filter.
     bool officer_reset_buttons = true;
+    // Fades the officers on Assign Officers' list that sit on a ship out in space or on an away team.
+    bool officer_grey_unavailable = true;
     // Shows each player ship's below decks seats under its bridge officers on the scan screen, battle reports and the
     // ship screen, and each side's forbidden and chaos tech on battle reports.
     bool lower_decks               = true;
