@@ -8,11 +8,27 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace unity
 {
+struct GridLayoutGroup : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "GridLayoutGroup">;
+
+  Vector2 cellSize()
+  { return Get<"cellSize", Vector2>(); }
+  void SetCellSize(Vector2 value)
+  { Set<"cellSize">(value); }
+  // Its columns, when the grid has a fixed number of them.
+  int32_t constraintCount()
+  { return Get<"constraintCount", int32_t>(); }
+  void SetConstraintCount(int32_t value)
+  { Set<"constraintCount">(value); }
+};
+
 struct LayoutElement : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "LayoutElement">;
 
@@ -20,6 +36,28 @@ struct LayoutElement : Behaviour {
   { return Get<"ignoreLayout", bool>(); }
   void SetIgnoreLayout(bool value)
   { Set<"ignoreLayout">(value); }
+  // Sizes a layout group gives the object; -1 leaves the choice to its other layout components.
+  void SetMinWidth(float value)
+  { Set<"minWidth">(value); }
+  void SetPreferredWidth(float value)
+  { Set<"preferredWidth">(value); }
+  void SetMinHeight(float value)
+  { Set<"minHeight">(value); }
+  void SetPreferredHeight(float value)
+  { Set<"preferredHeight">(value); }
+};
+
+// Lays its active children out in a row.
+struct HorizontalLayoutGroup : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "HorizontalLayoutGroup">;
+
+  float spacing()
+  { return Get<"spacing", float>(); }
+  // Whether the group sets its children's widths and heights, rather than only placing them.
+  bool childControlWidth()
+  { return Get<"childControlWidth", bool>(); }
+  bool childControlHeight()
+  { return Get<"childControlHeight", bool>(); }
 };
 
 struct LayoutRebuilder {
@@ -38,6 +76,14 @@ struct CanvasScaler : Behaviour {
   // Canvas.scaleFactor at once.
   void SetScaleFactor(float value)
   { Set<"scaleFactor">(value); }
+};
+
+// UnityEngine.UI.Slider; handleRect is the knob the player drags, null on a slider without one.
+struct Slider : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Slider">;
+
+  RectTransform* handleRect()
+  { return Get<"handleRect", RectTransform*>(); }
 };
 
 // UnityEngine.UI.Image; color and raycastTarget come from Graphic.
@@ -59,12 +105,16 @@ struct Image : Behaviour {
   { return Get<"overrideSprite", Sprite*>(); }
   void SetOverrideSprite(Sprite* value)
   { Set<"overrideSprite">(value); }
+  Type type()
+  { return Get<"type", Type>(); }
   void SetType(Type value)
   { Set<"type">(value); }
   void SetPreserveAspect(bool value)
   { Set<"preserveAspect">(value); }
   void SetPixelsPerUnitMultiplier(float value)
   { Set<"pixelsPerUnitMultiplier">(value); }
+  Color color()
+  { return Get<"color", Color>(); }
   void SetColor(Color value)
   { Set<"color">(value); }
   void SetRaycastTarget(bool value)
@@ -73,11 +123,37 @@ struct Image : Behaviour {
   { Call<"SetVerticesDirty">(); }
 };
 
+// UnityEngine.Events.UnityAction, a delegate without parameters.
+struct UnityAction : il2cpp::Object {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine.Events", "UnityAction">;
+
+  // An action calling the instance method `target` on `receiver`; null when their types do not fit.
+  static UnityAction* New(il2cpp::Object* receiver, il2cpp::Method target)
+  { return static_cast<UnityAction*>(il2cpp::NewClosedDelegate(Class::Raw(), receiver, target)); }
+};
+
 struct Button : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Button">;
 
+  // Declared on Selectable.
+  void SetInteractable(bool value)
+  { Set<"interactable">(value); }
+  bool IsInteractable()
+  { return Call<"IsInteractable", bool>(); }
+  // Declared on Selectable: the graphic tinted on hover and press.
+  void SetTargetGraphic(Image* value)
+  { Set<"targetGraphic">(value); }
+  // Calls `action` on each click; the button keeps it alive.
+  bool AddListener(UnityAction* action)
+  {
+    auto* event = Get<"onClick", il2cpp::Object*>();
+    return event && event->TryCall<"AddListener", void(UnityAction*)>(action);
+  }
+
   void Press()
   { Call<"Press">(); }
+  bool TryPress()
+  { return static_cast<bool>(TryCall<"Press">()); }
 };
 
 struct EventSystem : Behaviour {
@@ -87,6 +163,12 @@ struct EventSystem : Behaviour {
   { return Get<"currentSelectedGameObject", GameObject*>(); }
   void SetSelectedGameObject(GameObject* object)
   { Call<"SetSelectedGameObject">(object); }
+
+  // Keyboard navigation: arrows move the selection, Enter presses it.
+  bool sendNavigationEvents()
+  { return Get<"sendNavigationEvents", bool>(); }
+  void SetSendNavigationEvents(bool value)
+  { Set<"sendNavigationEvents">(value); }
 
   static EventSystem* current()
   { return Class::Get<"current", EventSystem*>(); }
@@ -124,11 +206,19 @@ struct TMP_Text : Behaviour {
 
   // TMPro.TextAlignmentOptions, the ones in use.
   enum class Alignment : int32_t {
-    Left   = 0x201,
-    Center = 0x202,
+    TopLeft = 0x101,
+    Top     = 0x102,
+    Left    = 0x201,
+    Center  = 0x202,
+    Right   = 0x204,
+  };
+  // TMPro.FontStyles, the flags in use.
+  enum class Style : int32_t {
+    Underline = 4,
   };
   // TMPro.TextOverflowModes, the ones in use.
   enum class Overflow : int32_t {
+    Overflow = 0,
     Ellipsis = 1,
   };
 
@@ -137,17 +227,36 @@ struct TMP_Text : Behaviour {
   { return Get<"font", il2cpp::Object*>(); }
   void SetFont(il2cpp::Object* value)
   { Set<"font">(value); }
+  // The Material the text draws with, which carries its outline and shadow. Shared by other text in it.
+  il2cpp::Object* fontSharedMaterial()
+  { return Get<"fontSharedMaterial", il2cpp::Object*>(); }
+  void SetFontSharedMaterial(il2cpp::Object* value)
+  { Set<"fontSharedMaterial">(value); }
   float fontSize()
   { return Get<"fontSize", float>(); }
   // The width the text needs on one line, in its own units.
   float preferredWidth()
   { return Get<"preferredWidth", float>(); }
+  // The size the text needs when wrapped at `width`, with room for `height`.
+  Vector2 GetPreferredValues(float width, float height)
+  { return Call<"GetPreferredValues", Vector2(float, float)>(width, height); }
+  // The box around the drawn characters, in local space; empty until the text is first drawn.
+  Bounds textBounds()
+  { return Get<"textBounds", Bounds>(); }
   void SetFontSize(float value)
   { Set<"fontSize">(value); }
+  Style fontStyle()
+  { return Get<"fontStyle", Style>(); }
+  void SetFontStyle(Style value)
+  { Set<"fontStyle">(value); }
   void SetAlignment(Alignment value)
   { Set<"alignment">(value); }
+  Color color()
+  { return Get<"color", Color>(); }
   void SetColor(Color value)
   { Set<"color">(value); }
+  bool raycastTarget()
+  { return Get<"raycastTarget", bool>(); }
   void SetRaycastTarget(bool value)
   { Set<"raycastTarget">(value); }
   void SetEnableWordWrapping(bool value)
@@ -191,6 +300,9 @@ struct TMP_InputField : Behaviour {
   { Set<"fontAsset">(value); }
   void SetPointSize(float value)
   { Set<"pointSize">(value); }
+  // Off shows typed tags as they are.
+  void SetRichText(bool value)
+  { Set<"richText">(value); }
   void SetCaretColor(Color value)
   {
     Set<"customCaretColor">(true);
@@ -205,6 +317,37 @@ struct TMP_InputField : Behaviour {
 struct RectMask2D : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "RectMask2D">;
 };
+
+// Converts between a canvas's world points, the screen, and a RectTransform's local points.
+struct RectTransformUtility {
+  using Class = il2cpp::Class<"UnityEngine.UIModule", "UnityEngine", "RectTransformUtility">;
+
+  // `camera` is the one drawing the canvas, null for a screen-space overlay canvas.
+  static Vector2 WorldToScreenPoint(Camera* camera, Vector3 point)
+  { return Class::Call<"WorldToScreenPoint", Vector2(Camera*, Vector3)>(camera, point); }
+  // The screen point in `rect`'s local space, from its pivot; nothing when it misses the rectangle's plane.
+  static std::optional<Vector2> ScreenPointToLocalPointInRectangle(RectTransform* rect, Vector2 point, Camera* camera)
+  {
+    Vector2 local{};
+    if (!Class::Call<"ScreenPointToLocalPointInRectangle",
+                     bool(RectTransform*, Vector2, Camera*, std::reference_wrapper<Vector2>)>(rect, point, camera,
+                                                                                              std::ref(local)))
+      return std::nullopt;
+    return local;
+  }
+};
+
+// The root canvas `transform` is drawn on, or null.
+inline Canvas* RootCanvasOf(Transform* transform)
+{
+  auto* canvas = transform ? transform->FindInParents<Canvas>() : nullptr;
+  auto* root   = canvas ? canvas->rootCanvas() : nullptr;
+  return root ? root : canvas;
+}
+
+// The camera that draws `canvas`, null for a screen-space overlay one, as RectTransformUtility expects.
+inline Camera* CanvasCamera(Canvas* canvas)
+{ return canvas && canvas->renderMode() != Canvas::RenderMode::ScreenSpaceOverlay ? canvas->worldCamera() : nullptr; }
 
 // The nearest ancestor of `transform` (or itself) with a Canvas, so an overlay attached there covers the screen.
 // `transform` when there is none.
@@ -236,12 +379,12 @@ class ImageAsset
 {
 public:
   // Decodes `data` unless the texture is still loaded. False when it cannot be decoded.
-  bool Load(const uint8_t* data, size_t size)
+  bool Load(const uint8_t* data, size_t size, bool mipmaps = false)
   {
     if (Texture())
       return true;
     sprite_.Reset();
-    texture_ = il2cpp::GcHandle::Strong(Texture2D::Decode(data, size));
+    texture_ = il2cpp::GcHandle::Strong(Texture2D::Decode(data, size, mipmaps));
     return Texture() != nullptr;
   }
 

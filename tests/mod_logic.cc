@@ -1,11 +1,17 @@
 // Settings parsing and shortcut matching, run against production code with Unity input replaced by a fake.
 #include "config.h"
 #include "features/chat_startup.h"
+#include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
+#include "features/private_message_audio.h"
+#include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
+#include "features/streamer_text.h"
 #include "features/toast_text.h"
 #include "reload.h"
+#include "settings/catalog.h"
+#include "settings/shortcut_editing.h"
 #include "shortcuts.h"
 #include "text.h"
 
@@ -16,9 +22,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <set>
 #include <source_location>
 #include <utility>
@@ -373,6 +381,48 @@ void NotificationAudio()
   }
 }
 
+void PrivateMessageAudio()
+{
+  toml::table effective;
+  const auto  defaults = Config::Parse(toml::table{}, effective, false);
+  Check(defaults->audio.alert_private_message == NotificationSound::kNone, "private message sound is opt-in");
+  const auto configured = Config::Parse(toml::parse("[audio]\nalert_private_message = 'PiNg'"), effective, false);
+  Check(configured->audio.alert_private_message == NotificationSound::kPing
+            && Value(effective, "audio", "alert_private_message") == "ping",
+        "private message sound uses the same cue choices as existing alerts");
+
+  private_message_audio::Gate gate;
+  Check(gate.Observe({"incoming", "friend", "local"}, "local", true), "a new incoming private message can play");
+  Check(!gate.Observe({"incoming", "friend", "local"}, "local", true), "a repeated message stays silent");
+  Check(!gate.Observe({"self", "local", "local"}, "local", true), "our own message stays silent");
+  Check(!gate.Observe({"muted", "friend", "local", true}, "local", true), "a muted sender stays silent");
+  Check(!gate.Observe({"muted", "friend", "local"}, "local", true), "unmuting does not replay an old message");
+  Check(!gate.Observe({"disabled", "friend", "local"}, "local", false), "disabled audio stays silent");
+  Check(!gate.Observe({"disabled", "friend", "local"}, "local", true), "enabling audio does not replay an old message");
+  Check(!gate.Observe({"", "friend", "local"}, "local", true)
+            && !gate.Observe({"unknown-sender", "", "local"}, "local", true)
+            && !gate.Observe({"unknown-local", "friend", "local"}, "", true)
+            && !gate.Observe({"unknown-receiver", "friend", ""}, "local", true),
+        "unobserved message or account identities stay silent");
+
+  private_message_audio::Inbox inbox;
+  const auto                   before_reload = inbox.Epoch();
+  inbox.Push(before_reload, {"queued", "friend", "local"});
+  inbox.Reset();
+  inbox.Push(before_reload, {"in-flight", "friend", "local"});
+  Check(inbox.Take().empty(), "reload drops pending messages and old callbacks");
+  inbox.Push(inbox.Epoch(), {"incoming", "friend", "local"});
+  const auto resumed = inbox.Take();
+  Check(resumed.size() == 1 && !gate.Observe(resumed.front(), "local", true), "a duplicate stays silent after reload");
+  Check(inbox.Take().empty(), "the frame consumes each handoff once");
+  inbox.Push(inbox.Epoch(), {"new-after-reload", "local", "local"});
+  const auto previous_account = inbox.Take();
+  Check(previous_account.size() == 1 && !gate.Observe(previous_account.front(), "other-account", true),
+        "a callback from the old account cannot sound for the new account after reload");
+  Check(gate.Observe({"incoming", "friend", "other-account"}, "other-account", true),
+        "a different account uses a fresh ID cache");
+}
+
 void DailyFactionSettings()
 {
   const std::vector<std::string> all{"federation", "klingon", "romulan"};
@@ -625,6 +675,8 @@ bool Pressed(unity::KeyCode key)
 { return held[std::to_underlying(key)]; }
 bool Down(unity::KeyCode key)
 { return Pressed(key); }
+bool AnyPressed()
+{ return std::ranges::contains(held, true); }
 bool IsModified()
 {
   return std::ranges::any_of(std::array{unity::KeyCode::LeftControl, unity::KeyCode::RightControl,
@@ -687,6 +739,327 @@ void MouseNavigationGestures()
           "cancelled gesture does not become a command");
   }
 }
+void ShortcutEditing()
+{
+  using namespace mod_settings;
+  const auto same     = [](const char* a, const char* b) { return KeyChord::Parse(a).SameAs(KeyChord::Parse(b)); };
+  const auto overlaps = [](const char* a, const char* b) {
+    const auto one = KeyChord::Parse(a), two = KeyChord::Parse(b);
+    Check(one.Overlaps(two) == two.Overlaps(one), "overlapping goes both ways");
+    return one.Overlaps(two);
+  };
+  Check(same("CTRL-SHIFT-F1", "SHIFT-CTRL-F1") && same("CMD-F1", "APPLE-F1") && !same("CTRL-F1", "LCTRL-F1")
+            && !same("F1", "CTRL-F1") && !same("F1", "F2"),
+        "the same keys are the same chord");
+  Check(overlaps("F1", "F1") && overlaps("CTRL-F1", "CTRL-SHIFT-F1") && overlaps("CTRL-F1", "LCTRL-F1"),
+        "a chord overlaps one that holds its modifiers");
+  Check(!overlaps("F1", "CTRL-F1") && !overlaps("CTRL-F1", "ALT-F1") && !overlaps("LCTRL-F1", "RCTRL-F1")
+            && !overlaps("F1", "F2"),
+        "a plain key and other modifiers do not overlap");
+
+  // Every key that can be bound has a name that reads back as that key.
+  for (int code = 1; code < std::to_underlying(unity::KeyCode::Max); ++code) {
+    const auto key  = static_cast<unity::KeyCode>(code);
+    const auto name = KeyChord::NameOf(key);
+    Check(name.empty() || KeyChord::Parse(name).key == key, "a key's name reads back as the key");
+  }
+  Check(KeyChord::NameOf(unity::KeyCode::A) == "A" && KeyChord::NameOf(unity::KeyCode::Alpha0) == "0"
+            && KeyChord::NameOf(unity::KeyCode::F12) == "F12" && KeyChord::NameOf(unity::KeyCode::Keypad3) == "KEY3"
+            && KeyChord::NameOf(unity::KeyCode::Minus) == "MINUS",
+        "keys are named as in the settings file");
+  Check(KeyChord::NameOf(unity::KeyCode::LeftControl).empty() && KeyChord::NameOf(unity::KeyCode::None).empty(),
+        "a modifier is not a key of its own");
+  Check(Shortcut::ParseChords("none").empty() && Shortcut::ParseChords(" ctrl-g |F8|BOGUS").size() == 2
+            && Shortcut::ChordsText(Shortcut::ParseChords("ctrl-g|F8")) == "CTRL-G | F8",
+        "chord lists read and write as in the settings file");
+  for (const auto& label : ShortcutLabels())
+    Check(Shortcut::SettingOf(label.action).action == label.action && !label.label.empty() && !label.help.empty(),
+          "every shortcut has its setting, a name and help");
+
+  // Conflicts.
+  Load("", true, true);
+  const auto conflicts = [](Action action, const char* chord) {
+    return ShortcutConflicts(action, KeyChord::Parse(chord));
+  };
+  for (const auto& label : ShortcutLabels())
+    Check(ShortcutConflictText(label.action, Shortcut::ChordsOf(label.action)).empty(),
+          "the defaults do not conflict with each other");
+  Check(conflicts(Action::kQuit, "G") == std::vector{Action::kShowGalaxy}, "another action's key is a conflict");
+  Check(conflicts(Action::kShowGalaxy, "G").empty(), "an action does not conflict with itself");
+  Check(conflicts(Action::kActionRepair, "R").empty() && conflicts(Action::kQuit, "R").size() == 2,
+        "actions that share a default key are not conflicts of each other");
+  Check(ShortcutConflictText(Action::kQuit, Shortcut::ParseChords("G | F10 | H"))
+            == "G is also used by View galaxy.\nH is also used by View system.",
+        "conflicts are named for each chord");
+  Load("[shortcuts]\nshow_galaxy = 'NONE'\n");
+  Check(conflicts(Action::kQuit, "G").empty(), "a shortcut without keys conflicts with none");
+
+  // The draft.
+  ShortcutDraft draft(Shortcut::ParseChords("G | F8"));
+  const auto    text = [&draft] { return Shortcut::ChordsText(draft.chords()); };
+  Check(!draft.Changed() && !draft.CanUndo(), "a draft starts unchanged");
+  Check(!draft.Add(KeyChord::Parse("F8")) && !draft.CanUndo(), "a chord is added once");
+  Check(draft.Add(KeyChord::Parse("CTRL-H")) && text() == "G | F8 | CTRL-H" && draft.Changed(),
+        "a chord is added last");
+  draft.Remove(0);
+  draft.Remove(9);
+  Check(text() == "F8 | CTRL-H", "a chord is removed");
+  draft.Replace(Shortcut::ParseChords("W"));
+  draft.Replace(Shortcut::ParseChords("W"));
+  Check(text() == "W", "a list is replaced");
+  draft.Undo();
+  Check(text() == "F8 | CTRL-H", "undo takes back one change, and no-ops are not changes");
+  draft.Undo();
+  draft.Undo();
+  Check(text() == "G | F8" && !draft.Changed() && !draft.CanUndo(), "undo goes back to the start");
+  draft.Undo();
+  for (const auto* chord : {"1", "2", "3", "4"})
+    Check(draft.Add(KeyChord::Parse(chord)), "a draft has room for six chords");
+  Check(!draft.HasRoom() && !draft.Add(KeyChord::Parse("5")), "and no more");
+
+  // Recording.
+  using unity::KeyCode;
+  ChordCapture capture;
+  Hold({KeyCode::G});
+  Check(!capture.Frame() && !capture.active(), "nothing is recorded until it starts");
+  const auto start = [&capture] {
+    capture.Start();
+    Hold({});
+    capture.Frame();
+  };
+  capture.Start();
+  Check(!capture.Frame() && capture.active(), "a key held from before is not recorded");
+  Hold({});
+  Check(!capture.Frame(), "recording waits for a key");
+  Hold({KeyCode::LeftControl, KeyCode::RightShift});
+  Check(!capture.Frame() && capture.active(), "modifiers alone are not a chord");
+  Hold({KeyCode::LeftControl, KeyCode::RightShift, KeyCode::G});
+  auto chord = capture.Frame();
+  Check(chord && chord->Text() == "CTRL-SHIFT-G" && !capture.active(), "the first key ends the recording");
+  start();
+  Hold({KeyCode::Escape});
+  Check(!capture.Frame() && !capture.active(), "Escape stops recording");
+  start();
+  Hold({KeyCode::Mouse0});
+  Check(!capture.Frame() && capture.active(), "the left mouse button still works the panel");
+  Hold({KeyCode::Mouse3});
+  chord = capture.Frame();
+  Check(chord && chord->Text() == "MOUSE3", "other mouse buttons are recorded");
+  start();
+  Hold({KeyCode::A, KeyCode::B});
+  Check(!capture.Frame() && capture.active() && capture.ambiguous(), "two keys at once are not taken");
+  Hold({KeyCode::B});
+  Check(!capture.Frame(), "nor the one released last");
+  Hold({});
+  capture.Frame();
+  Hold({KeyCode::LeftCommand, KeyCode::LeftWindows, KeyCode::PageUp});
+  chord = capture.Frame();
+  Check(chord && chord->Text() == "CMD-PGUP", "Command is not also recorded as Windows");
+  Hold({});
+}
+
+// Every in-game Mod Settings row names a setting the reader knows, and a value the row writes reads back as that value.
+void ModSettingsCatalog()
+{
+  using namespace mod_settings;
+  toml::table defaults;
+  Config::Parse({}, defaults, false);
+  const auto accepts = [](const Number& number, std::string_view text, double value) {
+    const auto parsed = ParseNumber(number, text);
+    return parsed.error.empty() && parsed.value == value;
+  };
+  std::set<std::string> ids;
+  for (const auto& row : Rows()) {
+    Check(ids.insert(row.Id()).second, "Mod Settings rows are unique");
+    Check(std::ranges::any_of(Pages(), [&](const Page& page) { return page.title == row.page; }),
+          "every Mod Settings row is on a page");
+    if (std::holds_alternative<Info>(row.control)) {
+      Check(row.section.empty(), "Info rows name no setting");
+      continue;
+    }
+    if (const auto* keys = std::get_if<Keys>(&row.control)) {
+      Check(row.key == Shortcut::SettingOf(keys->action).key, "a shortcut row names its own setting");
+      continue;
+    }
+    Check(defaults[row.section][row.key].node() != nullptr, "every Mod Settings row is a setting the reader knows");
+    const auto read_back = [&](const toml::node& value) {
+      toml::table file, effective;
+      file.insert(row.section, toml::table{});
+      file[row.section].as_table()->insert(row.key, value);
+      return Config::Parse(file, effective, false);
+    };
+    if (const auto* toggle = std::get_if<Toggle>(&row.control)) {
+      for (const bool value : {true, false})
+        Check(toggle->field(*read_back(toml::value<bool>(value))) == value, "a toggle changes its own setting");
+    } else if (const auto* number = std::get_if<Number>(&row.control)) {
+      Check(number->slider_min < number->slider_max && number->step > 0, "a slider has a range and a step");
+      for (const double value : {double(number->slider_min), double(number->slider_max)}) {
+        const auto snapped = Snap(*number, value);
+        const auto config  = number->whole ? read_back(toml::value<int64_t>(std::llround(snapped)))
+                                           : read_back(toml::value<double>(snapped));
+        Check(std::abs(number->read(*config) - snapped) < 1e-4, "a number reads back as written");
+        const auto text = NumberText(*number, snapped);
+        Check(accepts(*number, text, snapped), "the text box accepts the value it starts with");
+      }
+      for (const auto text : {"0", "0.0001", "0.1", "1", "9.5", "10", "100", "160", "1000000"}) {
+        const auto parsed = ParseNumber(*number, text);
+        if (!parsed.error.empty())
+          continue;
+        const auto config = number->whole ? read_back(toml::value<int64_t>(std::llround(parsed.value)))
+                                          : read_back(toml::value<double>(parsed.value));
+        Check(std::abs(number->read(*config) - parsed.value) < 1e-4, "the reader keeps every typed value");
+      }
+    } else if (const auto* choice = std::get_if<Choice>(&row.control)) {
+      Check(choice->labels.size() == choice->values.size(), "each choice has a label");
+      for (int i = 0; i < static_cast<int>(choice->values.size()); ++i)
+        Check(choice->read(*read_back(toml::value<std::string>(choice->values[i]))) == i,
+              "a choice reads back as written");
+    } else if (const auto* text = std::get_if<Text>(&row.control)) {
+      Check(text->refuse("").empty(), "a text setting can be cleared");
+      if (text->image) {
+        auto copied = Config::Parse({}, defaults, false);
+        text->copy(*copied, *read_back(toml::value<std::string>("image.png")));
+        Check(copied->graphics.loader_image == "image.png", "the loading image copies its own setting");
+        Check(!text->refuse("/no/such/image.png").empty() && !text->refuse(STFC_EXAMPLE_SETTINGS).empty(),
+              "the loading image must be an image file");
+        continue;
+      }
+      const auto config = read_back(toml::value<std::string>("U.S.S. Enterprise, Botany Bay"));
+      auto       copied = Config::Parse({}, defaults, false);
+      text->copy(*copied, *config);
+      const auto& ui = copied->ui;
+      Check(ui.instant_warp_auto_jump.names.size() + ui.instant_warp_auto_warp.names.size()
+                    + ui.instant_warp_always_ask.names.size() + ui.pinned_ships.size()
+                == 2,
+            "a text setting copies its own list");
+      Check(text->refuse("U.S.S. Enterprise, Botany Bay").empty(), "a text setting takes ship names");
+      Check(!text->refuse("Botany Bay, *").empty(), "every ship is not one ship of a list");
+      Check(!text->refuse("Botany Bay, --").empty() && !text->refuse("Botany\nBay").empty(),
+            "unusable names are refused");
+    } else if (const auto* item = std::get_if<ListItem>(&row.control)) {
+      for (const bool on : {true, false, true}) {
+        const bool factions = row.key == "daily_bulk_claim_factions";
+        const auto before   = read_back(toml::value<std::string>(factions ? "klingon" : "Victory, Defeat"));
+        const auto after    = read_back(toml::value<std::string>(item->with(*before, item->name, on)));
+        Check(item->has(*after, item->name) == on, "a list row changes its own name");
+        for (const auto& other : Rows())
+          if (const auto* name = std::get_if<ListItem>(&other.control);
+              name && other.key == row.key && name->name != item->name)
+            Check(name->has(*after, name->name) == name->has(*before, name->name),
+                  "a list row leaves the other names alone");
+      }
+    }
+  }
+  const auto finds = [](std::string_view query, std::string_view key) {
+    return std::ranges::any_of(SearchRows(query), [key](const Row* row) { return row->key == key; });
+  };
+  Load("", true, true);
+  for (const auto& row : Rows())
+    Check(row.section.empty() || (finds(row.label, row.key) && finds(row.key, row.key)),
+          "a setting is found by its name and its TOML name");
+  Check(finds("ZOOM preset", "system_zoom_preset_1") && finds("graphics.ui_scale", "ui_scale"),
+        "search takes any case and the full TOML name");
+  Check(SearchRows("  ").empty() && SearchRows("-").empty() && SearchRows("zoom zzz").empty(),
+        "a search needs words, and all of them");
+  Check(std::ranges::is_sorted(SearchRows("zoom")), "found settings stay in display order");
+
+  // Every row starts at its default and its help names the setting.
+  for (const auto& row : Rows()) {
+    Check(IsDefault(row), "a row without a setting in the file has its default");
+    const auto details = RowDetails(row);
+    Check(details.starts_with(row.help) && (row.section.empty() || details.contains("Default: ")),
+          "help says what a setting does and its default");
+  }
+  for (const auto& page : Pages())
+    Check(page.title == kRootTitle
+              || std::ranges::any_of(Rows(), [&](const Row& row) { return row.page == page.title; })
+              || std::ranges::any_of(Pages(), [&](const Page& below) { return below.parent == page.title; }),
+          "every Mod Settings page has rows or pages");
+  Check(finds("recall ship", "action_recall") && finds("pgup", "ui_scaleup"),
+        "a shortcut is found by its name and its keys");
+  const Number scale{nullptr, nullptr, 0.2f, 2.0f, 0.05f, false, "x", 1e-300, HUGE_VAL};
+  Check(Snap(scale, 0.61) == 0.6 && FormatNumber(scale, 0.6) == "0.6x", "sliders snap to their step");
+  const Number timer{nullptr, nullptr, 100.0f, 1500.0f, 50.0f, true, "ms", 0, 2000};
+  Check(Snap(timer, 512) == 500 && FormatNumber(timer, 500) == "500 ms", "whole numbers format without decimals");
+  const auto& jump = std::get<Number>(FindRow("mod.ui.instant_warp_jump_after")->control);
+  Check(FormatNumber(jump, 0) == "Off" && FormatNumber(jump, 90) == "90 s" && NumberText(jump, 0) == "0",
+        "a slider can name its zero");
+
+  // A typed value keeps its exact digits and can lie outside the slider.
+  Check(accepts(scale, " 0.613 ", 0.613) && accepts(scale, "0.613x", 0.613) && accepts(scale, "12", 12),
+        "typed numbers are not snapped or held to the slider");
+  Check(accepts(timer, "512", 512) && accepts(timer, "512 ms", 512) && accepts(timer, "0", 0),
+        "typed whole numbers take their unit");
+  for (const auto text : {"", "x", "abc", "1.2.3", "0x10", "inf", "nan", "1e99", "-1", "0", "1e-60", "1,5"})
+    Check(!ParseNumber(scale, text).error.empty(), "unusable text is refused");
+  for (const auto text : {"1.5", "-1", "2001", "99999999999"})
+    Check(!ParseNumber(timer, text).error.empty(), "whole numbers refuse fractions and values out of range");
+  Check(NumberText(scale, 0.613f) == "0.613" && NumberText(scale, 1000000) == "1000000" && NumberText(timer, 5) == "5",
+        "the text box starts with the exact value");
+  Check(NumberLimits(scale) == "Any number above 0." && NumberLimits(timer) == "From 0 to 2000.",
+        "limits read as a sentence");
+}
+
+void InstantWarpChoices()
+{
+  using enum InstantWarpConfirmation;
+  const auto choose = [](std::optional<InstantWarpConfirmation> rule, float seconds, int after, bool can_jump,
+                         InstantWarpConfirmation fallback) {
+    return ChooseInstantWarp(rule, WarpSeconds(seconds), after, can_jump, fallback);
+  };
+  for (const auto fallback : {kNone, kWarp, kJump}) {
+    Check(choose({}, 500.0f, 0, true, fallback) == fallback, "zero never jumps for a long warp");
+    Check(choose({}, 89.0f, 90, true, fallback) == fallback, "a shorter warp keeps the default");
+    Check(choose({}, 90.0f, 90, true, fallback) == kJump, "a warp of the set length jumps");
+    Check(choose({}, 500.0f, 90, false, fallback) == fallback, "a ship that cannot jump keeps the default");
+    for (const float unusable : {0.0f, -1.0f, HUGE_VALF, std::numeric_limits<float>::quiet_NaN()})
+      Check(choose({}, unusable, 90, true, fallback) == fallback, "an unusable warp time keeps the default");
+    for (const auto rule : {kNone, kWarp, kJump})
+      Check(choose(rule, 500.0f, 90, true, fallback) == rule, "the ship lists win over the length of the warp");
+  }
+}
+
+void RepairStages()
+{
+  using enum RepairStage;
+  Check(NextRepairStage({.speedups = true}) == kNone, "a ship in space has nothing to repair");
+  RepairProgress repair{.can_start = true, .speedups = true};
+  Check(NextRepairStage(repair) == kStart, "the first press only starts the repair");
+  repair = {.repairing = true, .help_open = true, .speedups = true};
+  Check(NextRepairStage(repair) == kAskHelp, "help comes before speedups");
+  repair.help_open = false;
+  Check(NextRepairStage(repair) == kOpenSpeedups, "a repair past the free time opens the speedups");
+  repair.popup = true;
+  Check(NextRepairStage(repair) == kSpendSpeedups, "an open popup spends its speedups");
+  repair.free = true;
+  Check(NextRepairStage(repair) == kFinish, "a repair in the free time never spends speedups");
+  repair.popup = false;
+  Check(NextRepairStage(repair) == kFinish, "help alone can reach the free time");
+  repair = {.repairing = true, .help_open = true};
+  Check(NextRepairStage(repair) == kAskHelp, "help does not need the speedup setting");
+  repair = {.repairing = true, .free = true, .popup = true};
+  Check(NextRepairStage(repair) == kNone, "without the setting, a press never speeds a repair up");
+
+  using namespace std::chrono_literals;
+  Check(RepairWait(kStart, kStart) >= 3s, "a second press waits for the server to start the repair");
+  Check(RepairWait(kSpendSpeedups, kOpenSpeedups) >= 3s, "speedups on their way are not asked for again");
+  Check(RepairWait(kFinish, kFinish) >= 3s && RepairWait(kFinish, kStart) >= 3s, "a finish is asked for once");
+  Check(RepairWait(kOpenSpeedups, kOpenSpeedups) < 2s, "a closed popup can be opened again");
+  Check(RepairWait(kStart, kAskHelp) == 0s && RepairWait(kOpenSpeedups, kSpendSpeedups) == 0s
+            && RepairWait(kSpendSpeedups, kFinish) == 0s,
+        "the next stage never waits");
+}
+
+void StreamerText()
+{
+  Check(MaskId("0123456789abcdef") == "0123********cdef", "an id keeps its first and last four characters");
+  Check(MaskId("12345678") == "********" && MaskId("").empty(), "a short id is all stars");
+  Check(FirstLetter("Dlith") == "D" && FirstLetter("") == "", "a name shortens to its first letter");
+  Check(FirstLetter("\xC3\x89tat") == "\xC3\x89", "a first letter of two bytes stays whole");
+  Check(ReplaceAll("Dlith [Dlith]", "Dlith", "D") == "D [D]", "every copy of the name is replaced");
+  Check(ReplaceAll("text", "", "x") == "text", "an empty name changes nothing");
+}
+
 int main()
 {
   ShipHints();
@@ -702,6 +1075,7 @@ int main()
   MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();
+  PrivateMessageAudio();
   DailyFactionSettings();
   UpstreamSettings();
   RenamedSettings();
@@ -712,6 +1086,11 @@ int main()
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();
+  InstantWarpChoices();
+  RepairStages();
+  StreamerText();
+  ShortcutEditing();
+  ModSettingsCatalog();
   if (failures)
     return EXIT_FAILURE;
   std::cout << "mod logic tests passed\n";

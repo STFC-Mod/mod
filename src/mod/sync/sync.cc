@@ -12,6 +12,7 @@
 
 #include "game/app.h"
 #include "game/server.h"
+#include "game/ui.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
@@ -86,8 +87,9 @@ namespace
       pending_jobs.Push({ProcessOwnProfile, std::move(input)});
   }
 
-  // The processor of a platform group the events stream reads, or null: the listed events and the score notifications
-  // the game sends after a scoring action.
+  // The processor of a platform group the events stream reads, or null: the listed events, the score notifications
+  // the game sends after a scoring action, the dynamic translations (news that event texts changed) and the tournament
+  // chests.
   Processor EventProcessor(PlatformEntityGroup::Kind kind)
   {
     switch (kind) {
@@ -95,6 +97,10 @@ namespace
         return ProcessEvents;
       case PlatformEntityGroup::Kind::EventNotification:
         return ProcessEventNotifications;
+      case PlatformEntityGroup::Kind::DynamicTranslations:
+        return ProcessTranslationNews;
+      case PlatformEntityGroup::Kind::TournamentBundles:
+        return ProcessEventChests;
       default:
         return nullptr;
     }
@@ -247,11 +253,34 @@ namespace
     return true;
   }
 
+  // The game's own text for `key` in `category` (event texts and folder names). Game thread only. Nothing when the
+  // game could not be asked.
+  std::optional<std::string> LocalizedText(const std::string& category, const std::string& key)
+  {
+    auto* context = il2cpp::New<LocaleTextContext>(il2cpp::NewString(key), il2cpp::NewString(category));
+    auto* text    = context ? LocaleUtilities::Localize(context, false, false) : nullptr;
+    if (!text)
+      return std::nullopt;
+    return il2cpp::ToUtf8(text);
+  }
+
+  // Looks up the texts the processing thread asked for, a bounded number per frame; what was found goes back as a job.
+  void LookUpEventTexts()
+  {
+    if (!Config::Sync::Get()->options.events) {
+      DropEventTextQueue();
+      return;
+    }
+    if (const auto generation = PollEventTexts(LocalizedText, Clock::now()))
+      pending_jobs.Push({ProcessEventTextResults, {.generation = *generation}});
+  }
+
   // Frame work: settings changes reach the targets, then fleet state is polled.
   void SyncFrame()
   {
     FollowSettings();
     UpdateFleetSync();
+    LookUpEventTexts();
   }
 
   // --- Acknowledged battle journals ---

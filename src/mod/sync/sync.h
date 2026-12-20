@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -206,6 +207,9 @@ enum class Stream {
   // The events the platform lists, one record per event config, and the player's own progress in each.
   kEvents,
   kEventProgress,
+  // The texts of a listed event, one record per event config, and the contents of the chests listed events reward.
+  kEventTexts,
+  kEventChests,
   // Client fleet changes, a journal like battles: one entry per transition, re-read or snapshot.
   kFleets,
   // The server's view of deployed fleets, one record per fleet.
@@ -460,6 +464,57 @@ void      ProcessStoreOrders(const Input& input);
 // Platform events groups and score notifications. A notification counts only for an event already listed.
 void ProcessEvents(const Input& input);
 void ProcessEventNotifications(const Input& input);
+// Chest contents from the platform's tournament bundles, sent once an event that names them is listed, whichever
+// arrives first.
+void ProcessEventChests(const Input& input);
+// The platform's dynamic translations are only news here: when the `event` or `buckets` section changed, the texts of
+// the listed events are looked up again.
+void ProcessTranslationNews(const Input& input);
+// Event texts come from the game's own localization, looked up at runtime on the game thread: the processing thread
+// queues the keys of the listed events, the game thread takes at most `limit` of them per frame (PollEventTexts, from
+// the frame tick) and answers through a job (ProcessEventTextResults), which publishes the records that changed.
+// `lookup` gives the game's text for a key in a category, or nothing when it could not ask; it is only ever called
+// from PollEventTexts. Returns the session the job is for, when something was found.
+using TextLookup = std::function<std::optional<std::string>(const std::string& category, const std::string& key)>;
+constexpr size_t        kTextLookupsPerFrame = 20;
+std::optional<uint64_t> PollEventTexts(const TextLookup& lookup, Clock::time_point now,
+                                       size_t limit = kTextLookupsPerFrame);
+void                    ProcessEventTextResults(const Input& input);
+// Forgets the queued lookups, for when no target wants events any more (game thread).
+void DropEventTextQueue();
+// The hash the game keys a translation with: MurmurHash3 x86 32-bit, seed 1701, over the UTF-8 key, as int32.
+constexpr int32_t TranslationKeyHash(std::string_view key)
+{
+  constexpr uint32_t kSeed = 1701, c1 = 0xcc9e2d51, c2 = 0x1b873593;
+  const auto         rotl = [](uint32_t x, int r) { return (x << r) | (x >> (32 - r)); };
+  const auto         byte = [&](size_t i) { return static_cast<uint32_t>(static_cast<unsigned char>(key[i])); };
+  const auto         mix  = [&](uint32_t k) { return rotl(k * c1, 15) * c2; };
+  uint32_t           h    = kSeed;
+  const size_t       body = key.size() & ~size_t{3};
+  for (size_t i = 0; i < body; i += 4) {
+    h ^= mix(byte(i) | byte(i + 1) << 8 | byte(i + 2) << 16 | byte(i + 3) << 24);
+    h = rotl(h, 13) * 5 + 0xe6546b64;
+  }
+  uint32_t tail = 0;
+  switch (key.size() & 3) {
+    case 3:
+      tail ^= byte(body + 2) << 16;
+      [[fallthrough]];
+    case 2:
+      tail ^= byte(body + 1) << 8;
+      [[fallthrough]];
+    case 1:
+      tail ^= byte(body);
+      h ^= mix(tail);
+  }
+  h ^= static_cast<uint32_t>(key.size());
+  h ^= h >> 16;
+  h *= 0x85ebca6b;
+  h ^= h >> 13;
+  h *= 0xc2b2ae35;
+  h ^= h >> 16;
+  return static_cast<int32_t>(h);
+}
 // The own alliance's league and level from an AllianceDetails response; needs the own profile to have been read.
 void ProcessAllianceLeague(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.

@@ -1,7 +1,9 @@
 # Sync entry points. Field message types and nested messages are included transitively.
 Digit.PrimePlatform.Content.Bundles
+Digit.PrimePlatform.Content.DynamicTranslationsContainer
 Digit.PrimePlatform.Content.Order
 Digit.PrimePlatform.Content.Orders
+Digit.PrimePlatform.Content.TournamentBundlesResponse
 Digit.PrimePlatform.Models.EventNotificationResponse
 Digit.PrimePlatform.Models.Events
 Digit.PrimeServer.Models.ActiveMissionsResponse

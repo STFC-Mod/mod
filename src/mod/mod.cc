@@ -79,10 +79,7 @@ void LogSeparator()
 
 void LogBanner()
 {
-  if constexpr (VERSION_PATCH && sizeof(VERSION_COMMIT_HASH) > 1)
-    spdlog::info("Initializing STFC Community Mod ({} [{}])", VER_PRODUCT_VERSION_STR, VERSION_COMMIT_HASH);
-  else
-    spdlog::info("Initializing STFC Community Mod ({})", VER_PRODUCT_VERSION_STR);
+  spdlog::info("Initializing STFC Community Mod ({})", ModVersion());
   spdlog::info("");
   spdlog::info("{}", File::Profile().empty() ? "Using standard names" : "Using custom names");
   spdlog::info("  Log: {}", File::Log());
@@ -136,6 +133,7 @@ constexpr const Feature* kFeatures[] = {
     // chat.cc
     &kChat,
     &kChatTitles,
+    &kPrivateMessageAudio,
     // confirmations.cc
     &kForbiddenTechConfirm,
     &kRevealConfirm,
@@ -151,7 +149,6 @@ constexpr const Feature* kFeatures[] = {
     &kQueueSwitch,
     &kAbilityButtons,
     &kOccupiedNodeInspection,
-    &kRepairSpeedups,
     // fleet_labels.cc
     &kFleetLabels,
     // opc_indicators.cc
@@ -163,8 +160,10 @@ constexpr const Feature* kFeatures[] = {
     // haven.cc
     &kHavenZoom,
     &kHavenHistory,
+    &kHavenBuildingName,
     // hotkeys.cc
     &kHotkeys,
+    &kKeyboardConfirm,
     // instant_warp.cc
     &kInstantWarp,
     // loading_screens.cc
@@ -177,21 +176,29 @@ constexpr const Feature* kFeatures[] = {
     // officers.cc
     &kOfficerSort,
     &kLowerDecks,
+    &kOfficerReset,
     // proto_schemas.cc
     &kProtoSchemas,
     // search_boxes.cc
     &kArtifactSearch,
+    &kBattleLogSearch,
+    &kOfficerPresetSearch,
     &kExocompSearch,
     &kStoreSearch,
     &kCanBuildFilter,
     &kTechSearch,
     // settings.cc
     &kModSettings,
+    &kShortcutsEntry,
     // shop.cc
     &kGiftsAutoOpen,
     &kShopLimits,
     &kSkipRevealSequence,
     &kArtifactExchange,
+    // station.cc
+    &kDockLetters,
+    // streamer.cc
+    &kStreamerMode,
     // toasts.cc
     &kToasts,
     // ui_scale.cc
@@ -397,6 +404,13 @@ int il2cpp_init_Hook(auto original, const char* domain_name)
   return result;
 }
 } // namespace
+
+std::string ModVersion()
+{
+  if constexpr (VERSION_PATCH && sizeof(VERSION_COMMIT_HASH) > 1)
+    return VER_PRODUCT_VERSION_STR " [" VERSION_COMMIT_HASH "]";
+  return VER_PRODUCT_VERSION_STR;
+}
 
 bool ModReloading()
 { return reload_gate.suspended; }

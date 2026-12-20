@@ -23,7 +23,7 @@ struct MissionsHudViewController : il2cpp::Object {
 struct FactionInformation : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.HUD", "FactionInformation">;
 
-  // TextLocalizer components, one per system name label.
+  // TextLocalizer components, one per system name label. SetSystemNameContext(context, parameters) fills them.
   il2cpp::List<unity::Component*>* systemName()
   { return Field<"_systemName", il2cpp::List<unity::Component*>*>(); }
 };

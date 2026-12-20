@@ -9,6 +9,7 @@
 #include <Digit.PrimeServer.Models.pb.h>
 #include <stfc.sync.pb.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -2348,6 +2349,728 @@ void EventThrottle()
         "after the minute, the latest progress of each event is sent once");
   Check(!target.Next(store, now), "nothing more to send");
 }
+void TranslationHashes()
+{
+  // Category ids of the game's translations are the hash of the category name; the event row came off the wire with
+  // its config id. The rest pin the tail lengths and UTF-8 bytes.
+  for (const auto& [key, hash] : std::initializer_list<std::pair<const char*, int32_t>>{
+           {"event", 562790140},
+           {"ships", -911645305},
+           {"bundle", 1436203574},
+           {"chests", 224311499},
+           {"materials", 65760363},
+           {"desc_5eed000000000000000000000000000000000007", -805544723},
+           {"", -522541262},
+           {"a", 1261369207},
+           {"ab", 1630410231},
+           {"abc", 94404417},
+           {"abcd", 1129599440},
+           {"title_1584fa0000000000000000000000000000000001", -537400642},
+           {"scoring_info_table_2_1584fa0000000000000000000000000000000001", -199490572},
+           {"Pr\xc3\xa9"
+            "fixe \xe2\x9c\x93",
+            -1317298971}})
+    Check(TranslationKeyHash(key) == hash, "MurmurHash3 x86 32-bit, seed 1701");
+}
+std::string Key(const char* prefix, const char* cid)
+{ return std::string(prefix) + cid; }
+// The game's localization as the tests have it. A text it has is found by (category, key); one it does not have
+// answers with the placeholder in category `event` and with nothing in `buckets`, like the game.
+struct FakeGame {
+  std::map<std::pair<std::string, std::string>, std::string> texts;
+  std::string                                                placeholder = "Retrieving...";
+  std::vector<std::pair<std::string, std::string>>           asked;        // every question, in order
+  bool                                                       deaf = false; // it cannot be asked
+  bool                                                       echo = false; // an unknown key answers with itself
+  void Event(const char* prefix, const char* cid, const char* text)
+  { texts[{"event", Key(prefix, cid)}] = text; }
+  void Bucket(const char* id, const char* text)
+  { texts[{"buckets", id}] = text; }
+  TextLookup Lookup()
+  {
+    return [this](const std::string& category, const std::string& key) -> std::optional<std::string> {
+      asked.emplace_back(category, key);
+      if (deaf)
+        return std::nullopt;
+      const auto found = texts.find({category, key});
+      if (found != texts.end())
+        return found->second;
+      if (echo)
+        return key;
+      return category == "event" ? placeholder : std::string();
+    };
+  }
+  // How often a key was asked for; the question that finds the placeholder is not a key of any event.
+  size_t Asked(const char* category, const std::string& key) const
+  { return static_cast<size_t>(std::ranges::count(asked, std::pair<std::string, std::string>{category, key})); }
+  size_t Probes() const
+  {
+    return static_cast<size_t>(std::ranges::count_if(
+        asked, [](const auto& question) { return question.second.find("placeholder_probe") != std::string::npos; }));
+  }
+  std::set<std::string> EventKeys() const
+  {
+    std::set<std::string> keys;
+    for (const auto& [category, key] : asked)
+      if (category == "event" && key.find("placeholder_probe") == std::string::npos)
+        keys.insert(key);
+    return keys;
+  }
+};
+// One frame tick of the game thread, then the job it posts. Returns how many questions it asked the game.
+size_t Frame(FakeGame& game, size_t limit = kTextLookupsPerFrame)
+{
+  const auto before = game.asked.size();
+  if (const auto generation = PollEventTexts(game.Lookup(), now, limit))
+    ProcessEventTextResults({*generation, {}});
+  return game.asked.size() - before;
+}
+// Frames at one moment until nothing is left to ask.
+void Settle(FakeGame& game)
+{
+  for (int i = 0; i < 50 && Frame(game); ++i) {}
+}
+// The game says that translations changed. Looked up again once the game has had a moment to apply them.
+void Changed(FakeGame& game, const char* section, bool by_hash = false)
+{
+  now += std::chrono::seconds(60); // refreshes follow each other by a minute at least
+  content::DynamicTranslationsContainer container;
+  auto*                                 added = container.add_sections();
+  if (by_hash)
+    added->set_sectionhash(TranslationKeyHash(section));
+  else
+    added->set_section(section);
+  ProcessTranslationNews({store.Generation(), container.SerializeAsString()});
+  Frame(game);
+  now += std::chrono::seconds(2);
+  Settle(game);
+}
+void EventTexts()
+{
+  auto           target = Target();
+  FakeGame       game;
+  const auto     cid = kMilestoneEvent;
+  models::Events events;
+  auto*          milestone = AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  for (const int id : {2, 1, 2})
+    milestone->mutable_metadata()->add_scoringinfo()->set_id(id);
+  game.Event("title_", cid, "Polaron <b>Mastery</b>");
+  game.Event("desc_long_", cid, "Line one\r\n \r\nScore by <color=#2B9FD9>spending</color>.");
+  game.Event("scoring_info_title_1_", cid, "Hostiles");
+  game.Event("scoring_info_table_1_", cid, "Defeat 1 | 10 pts\r\nDefeat 2 | 25 pts");
+  game.Event("scoring_info_title_2_", cid, "Spend");
+  game.Event("scoring_info_table_2_", cid, "Spend 1 | 100 pts");
+  game.Event("scoring_info_title_3_", cid, "Not a block of this event");
+  game.Event("subtitle_", cid, "[PH] Subtitle");
+  ListEvents(events);
+  auto uploads = Drain(target);
+  Check(Only(uploads, "event").size() == 1, "the event record goes at once");
+  Check(Only(uploads, "event_text").empty(), "texts wait for the game thread's lookup");
+  Check(Frame(game) > 0, "the game thread asks the game");
+  uploads = Drain(target);
+  Check(Only(uploads, "event_text") == json::parse(std::string(R"([{"type":"event_text","cid":")") + cid + R"(",
+              "name":"Polaron <b>Mastery</b>","description":"Line one\n \nScore by <color=#2B9FD9>spending</color>.",
+              "scoring_blocks":[{"title":"Spend","lines":["Spend 1 | 100 pts"]},
+              {"title":"Hostiles","lines":["Defeat 1 | 10 pts","Defeat 2 | 25 pts"]}]}])"),
+        "text wire fixture: raw markup, \\r\\n as \\n, blocks in the event's order, the label missing");
+  Check(game.EventKeys()
+            == std::set<std::string>{Key("title_", cid), Key("desc_", cid), Key("desc_long_", cid),
+                                     Key("scoring_info_title_1_", cid), Key("scoring_info_table_1_", cid),
+                                     Key("scoring_info_title_2_", cid), Key("scoring_info_table_2_", cid)},
+        "only the keys of the event, and the scoring ids its metadata lists, are asked");
+
+  // The label is there at the next retry: the whole record goes again.
+  game.Event("desc_", cid, "Solo Milestone");
+  now += std::chrono::seconds(5);
+  Settle(game);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_text").size() == 1 && Only(uploads, "event_text")[0].at("label") == "Solo Milestone"
+            && Only(uploads, "event_text")[0].at("scoring_blocks").size() == 2,
+        "a new text sends the full record");
+
+  // Listing the event again asks nothing new, and sends nothing when nothing changed.
+  const auto asked = game.asked.size();
+  ListEvents(events);
+  Settle(game);
+  Check(game.asked.size() == asked, "a key that was asked for is not asked again by a new list");
+  Check(Drain(target).empty(), "unchanged texts are not sent again");
+
+  // An event the game has no text for has no text record; a name makes one with the name alone.
+  models::Events later;
+  AddEvent(later, kRankedEvent, models::PLACEMENTTYPE_POSITION);
+  ListEvents(later);
+  Settle(game);
+  Drain(target);
+  game.Event("subtitle_", kRankedEvent, "Subtitle");
+  now += std::chrono::seconds(60);
+  Settle(game);
+  Check(Only(Drain(target), "event_text").empty(), "an event with no text of its own has no text record");
+  Check(game.Asked("event", Key("subtitle_", kRankedEvent)) == 0,
+        "a subtitle is not part of the record, and not asked");
+  game.Event("title_", kRankedEvent, "Ranked");
+  now += std::chrono::seconds(300);
+  Settle(game);
+  Check(Only(Drain(target), "event_text")
+            == json::parse(std::string(R"([{"type":"event_text","cid":")") + kRankedEvent + R"(","name":"Ranked"}])"),
+        "a name that turns up later is sent");
+
+  // A scoring block the event gains later is sent with the texts already known.
+  milestone->mutable_metadata()->clear_scoringinfo();
+  milestone->mutable_metadata()->add_scoringinfo()->set_id(1);
+  ListEvents(events);
+  Settle(game);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_text").size() == 1 && Only(uploads, "event_text")[0].at("scoring_blocks").size() == 1,
+        "the blocks follow the event's scoring ids");
+}
+void AddChest(content::TournamentBundlesResponse& response, int64_t id)
+{ response.add_bundles()->set_bundleid(id); }
+void ProcessChests(const content::TournamentBundlesResponse& response)
+{ ProcessEventChests({store.Generation(), response.SerializeAsString()}); }
+void EventChests()
+{
+  auto                               target = Target();
+  content::TournamentBundlesResponse bundles;
+  AddChest(bundles, 1);
+  auto* full = bundles.mutable_bundles(0);
+  full->mutable_metadata()->set_bundlemultiplier("3");
+  full->add_cost()->set_quantity(5);
+  full->add_requirements()->set_type("faction_standing");
+  auto* contents = full->mutable_content();
+  AddItem(contents->mutable_static_(), "2640856342", "Resource", -7500);
+  AddItem(contents->mutable_multiplied(), "2640856342", "resource", 22500);
+  AddItem(contents->add_dynamic(), "182221633", "officer_shard", 3);
+  AddItem(contents->mutable_dynamic(0), "182221633", "officer_shard", 5);
+  AddItem(contents->add_dynamic(), "815140070", "Some_New_Type", 40);
+  AddItem(contents->mutable_showcase(), "2640856342", "resource", -7500);
+  AddChest(bundles, 2);
+  AddChest(bundles, 3);
+  // Chests before the list are held; then only the ones a listed event names go.
+  ProcessChests(bundles);
+  Check(Drain(target).empty(), "chests wait for an event that names them");
+  models::Events events;
+  AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  ListEvents(events);
+  auto uploads = Drain(target);
+  Check(Only(uploads, "event_chest") == json::parse(R"([{"type":"event_chest","chest":"chest_1","multiplier":"3",
+            "items":[{"id":"2640856342","type":"resource","qty":-7500,"kind":"static"},
+            {"id":"2640856342","type":"resource","qty":22500,"kind":"multiplied"},
+            {"id":"182221633","type":"officer_shard","qty":3,"kind":"dynamic","pool":0},
+            {"id":"182221633","type":"officer_shard","qty":5,"kind":"dynamic","pool":0},
+            {"id":"815140070","type":"some_new_type","qty":40,"kind":"dynamic","pool":1},
+            {"id":"2640856342","type":"resource","qty":-7500,"kind":"showcase"}]},
+            {"type":"event_chest","chest":"chest_2","items":[]}])"),
+        "chest wire fixture: each kind, pools, multiplier, negative quantities, an empty chest, no cost");
+
+  // Unchanged chests send nothing; a changed one goes again; one an event names later goes then.
+  ProcessChests(bundles);
+  Check(Drain(target).empty(), "unchanged chests are not sent again");
+  contents->mutable_static_()->mutable_items(0)->set_quantity(1);
+  ProcessChests(bundles);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_chest").size() == 1 && Only(uploads, "event_chest")[0].at("chest") == "chest_1",
+        "a changed chest is sent");
+  events.mutable_tournaments(0)->mutable_segments(0)->mutable_rewards(1)->set_type("chest_3");
+  ListEvents(events);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_chest") == json::parse(R"([{"type":"event_chest","chest":"chest_3","items":[]}])"),
+        "a chest an event names later is sent then");
+
+  // Chests after the list are sent at once.
+  content::TournamentBundlesResponse later;
+  AddChest(later, 1);
+  AddChest(later, 4);
+  later.mutable_bundles(0)->mutable_metadata()->set_bundlemultiplier("15");
+  ProcessChests(later);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_chest") == json::parse(R"([{"type":"event_chest","chest":"chest_1","multiplier":"15",
+            "items":[]}])"),
+        "a chest named by a listed event is sent when it arrives; one no event names is not");
+}
+void EventTextSessions()
+{
+  // Chests outlive a session, so this event and its chests have ids of their own.
+  const char*    cid    = "5e55100000000000000000000000000000000005";
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  auto*          event = AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  event->mutable_metadata()->add_scoringinfo()->set_id(1);
+  event->mutable_segments(0)->mutable_rewards(0)->set_type("chest_51");
+  event->mutable_segments(0)->mutable_rewards(1)->set_type("chest_52");
+  game.Event("title_", cid, "Name");
+  game.Event("desc_", cid, "Label");
+  game.Event("scoring_info_table_1_", cid, "A | 1 pts\n\nB | 2 pts\n\n");
+  content::TournamentBundlesResponse bundles;
+  AddChest(bundles, 51);
+  ProcessChests(bundles);
+  ListEvents(events);
+  Settle(game);
+  auto       uploads  = Drain(target);
+  const auto expected = json::parse(std::string(R"([{"type":"event_text","cid":")") + cid + R"(",
+              "name":"Name","label":"Label","scoring_blocks":[{"lines":["A | 1 pts","","B | 2 pts"]}]}])");
+  Check(Only(uploads, "event_text") == expected, "trailing empty lines go, inner ones stay");
+  Check(Only(uploads, "event_chest").size() == 1, "the chest goes in the first session");
+  Check(game.Probes() == 1, "the placeholder is learned once");
+
+  // The next session lists the events again: the game is asked again, and the chests, which the client does not
+  // send again, still go. Nothing is published for the session that ended.
+  store.Reset();
+  Frame(game);
+  now += std::chrono::seconds(10);
+  Frame(game);
+  Check(Drain(target).empty(), "nothing of the old session is published");
+  const auto asked = game.Asked("event", Key("title_", cid));
+  ListEvents(events);
+  Settle(game);
+  uploads = Drain(target);
+  Check(Only(uploads, "event_text") == expected && Only(uploads, "event_chest").size() == 1,
+        "texts are looked up again, and chests sent again, in a new session once their events are listed");
+  Check(game.Asked("event", Key("title_", cid)) > asked && game.Probes() == 2,
+        "the new session learns the placeholder again");
+
+  // A result of the old session that reaches the processing thread late is dropped.
+  const auto old_generation = store.Generation();
+  store.Reset();
+  ListEvents(events);
+  ProcessEventTextResults({old_generation, {}});
+  Settle(game);
+  Check(Only(Drain(target), "event_text") == expected, "a late result of an old session changes nothing");
+}
+void Delta(const char* section);
+void EventTextOrder()
+{
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  game.Event("title_", kMilestoneEvent, "Name");
+  content::TournamentBundlesResponse bundles;
+  AddChest(bundles, 1);
+  ProcessChests(bundles);
+  ListEvents(events);
+  Settle(game);
+  auto first = Take(target);
+  Check(first.stream == Stream::kEvents, "the event record goes first");
+  target.Complete(std::move(first), false, store.Generation(), now);
+  Check(!target.Next(store, now), "texts and chests wait while the event record is retried");
+  now += std::chrono::seconds(1);
+  Check(Send(target)[0].at("type") == "event", "the event record is retried");
+  std::set<std::string> types;
+  while (auto upload = target.Next(store, now)) {
+    types.insert(upload->Type());
+    target.Complete(std::move(*upload), true, store.Generation(), now);
+  }
+  Check(types == std::set<std::string>{"event_progress", "event_text", "event_chest"}, "then the rest follows");
+  // Texts are not throttled like progress.
+  Notify(kMilestoneEvent, 1100, 600, -1);
+  game.Event("title_", kMilestoneEvent, "New name");
+  Delta("event");
+  Frame(game);
+  now += std::chrono::seconds(2);
+  Settle(game);
+  Check(Send(target)[0].at("name") == "New name", "a text change goes within the progress minute");
+  Check(!target.Next(store, now), "progress still waits");
+  // A target without events receives none of it.
+  auto off_config   = Options();
+  off_config.events = false;
+  Delivery off;
+  off.Configure(off_config);
+  game.Event("desc_", kMilestoneEvent, "Label");
+  Changed(game, "event");
+  while (auto upload = off.Next(store, now)) {
+    const std::string type = upload->Type();
+    Check(!type.starts_with("event"), "nothing about events goes to a target without the option");
+    off.Complete(std::move(*upload), true, store.Generation(), now);
+  }
+}
+// The news that a translation section changed, without waiting for anything.
+void Delta(const char* section)
+{
+  content::DynamicTranslationsContainer container;
+  container.add_sections()->set_section(section);
+  ProcessTranslationNews({store.Generation(), container.SerializeAsString()});
+}
+void EventTextRetries()
+{
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddEvent(events, kMilestoneEvent, models::PLACEMENTTYPE_MILESTONE);
+  const auto cid = kMilestoneEvent;
+  game.Event("title_", cid, "Name");
+  ListEvents(events);
+  // The game never has the label or the description. Ask every second for 100 minutes, and list the events again
+  // every 40 s: the label is asked for at 0, 5, 20, 80 s, then every 5 minutes up to the 8th answer, then not again.
+  std::vector<int> times;
+  for (int second = 0; second <= 6000; ++second) {
+    now = Clock::time_point{} + std::chrono::seconds(second);
+    if (second % 40 == 0 && second)
+      ListEvents(events);
+    const auto before = game.Asked("event", Key("desc_", cid));
+    Settle(game);
+    if (second == 1)
+      Drain(target);
+    if (game.Asked("event", Key("desc_", cid)) > before)
+      times.push_back(second);
+  }
+  Check(times == std::vector<int>{0, 5, 20, 80, 380, 680, 980, 1280},
+        "a text the game does not have yet is asked for with backoff, then given up");
+  Check(game.Asked("event", Key("desc_long_", cid)) == 8, "so is the description");
+  Check(Drain(target).empty(), "nothing is sent again");
+  Check(game.Probes() == 1, "the placeholder is asked for once");
+
+  // A change in the game's translations asks the keys that are not waiting for a retry again, given-up ones too.
+  game.Event("desc_long_", cid, "Long");
+  Changed(game, "event");
+  const auto after = Only(Drain(target), "event_text");
+  Check(after.size() == 1 && after[0].at("description") == "Long" && after[0].at("name") == "Name",
+        "the text turns up when the refresh asks the given-up key again");
+}
+void EventTextPlaceholder()
+{
+  const char*    cid    = "5eed0000000000000000000000000000000000c1";
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  game.placeholder = "Lade...";
+  game.Event("title_", cid, "Name");
+  // The game cannot be asked: nothing is looked up, nor taken for a text, until it can.
+  game.deaf = true;
+  ListEvents(events);
+  Check(Frame(game) == 1 && game.Probes() == 1, "only the placeholder is asked for");
+  now += std::chrono::seconds(1);
+  Check(Frame(game) == 0, "and not again at once");
+  Check(Only(Drain(target), "event_text").empty(), "no text without answers");
+  now += std::chrono::seconds(5);
+  game.deaf = false;
+  Settle(game);
+  auto texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("name") == "Name" && !texts[0].contains("label"),
+        "whatever equals the placeholder is not a text");
+  Check(game.Probes() == 2, "the placeholder is asked for again when the first question got no answer");
+
+  // An empty answer to the placeholder question is "not known yet" too, early in the session; a real one later.
+  store.Reset();
+  FakeGame early;
+  early.placeholder = "";
+  early.Event("title_", cid, "Name");
+  ListEvents(events);
+  Check(Frame(early) == 1 && early.Probes() == 1, "the placeholder question comes first");
+  Check(Only(Drain(target), "event_text").empty(), "nothing is taken while the placeholder is unknown");
+  early.placeholder = "Retrieving...";
+  now += std::chrono::seconds(5);
+  Settle(early);
+  texts = Only(Drain(target), "event_text");
+  Check(early.Probes() == 2 && texts.size() == 1 && texts[0].at("name") == "Name" && !texts[0].contains("label"),
+        "a placeholder that is learned later is used from then on");
+
+  // After 5 questions without a usable answer the session looks nothing up.
+  store.Reset();
+  FakeGame silent;
+  silent.placeholder = "";
+  silent.Event("title_", cid, "Name");
+  ListEvents(events);
+  for (int second = 0; second < 3000; ++second) {
+    now = Clock::time_point{} + std::chrono::seconds(second);
+    Settle(silent);
+  }
+  Check(silent.Probes() == 5 && silent.asked.size() == 5, "the placeholder is asked for 5 times, then given up");
+  silent.placeholder = "Retrieving...";
+  now += std::chrono::seconds(3000);
+  ListEvents(events);
+  Settle(silent);
+  Check(silent.asked.size() == 5 && Only(Drain(target), "event_text").empty(),
+        "nothing is looked up or sent for the rest of the session");
+
+  // A text that becomes empty drops its field from the next record.
+  store.Reset();
+  FakeGame plain;
+  plain.Event("title_", cid, "Name");
+  plain.Event("desc_", cid, "Label");
+  ListEvents(events);
+  Settle(plain);
+  Drain(target);
+  plain.Event("title_", cid, "");
+  Changed(plain, "event");
+  texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && !texts[0].contains("name") && texts[0].at("label") == "Label",
+        "a text that became empty leaves the record");
+  const auto label_asks = plain.Asked("event", Key("desc_", cid));
+  ListEvents(events);
+  Settle(plain);
+  Check(plain.Asked("event", Key("desc_", cid)) == label_asks && label_asks == 2,
+        "a new list does not ask again; a change of translations does");
+
+  // The key itself as the answer is the game's way to say it has no such identifier: not a text, for the placeholder
+  // question as well.
+  store.Reset();
+  FakeGame echo;
+  echo.echo = true;
+  echo.Event("title_", cid, "Name");
+  ListEvents(events);
+  for (int second = 0; second < 3000; ++second) {
+    now = Clock::time_point{} + std::chrono::seconds(second);
+    Settle(echo);
+  }
+  Check(echo.Probes() == 5 && echo.asked.size() == 5 && Only(Drain(target), "event_text").empty(),
+        "an answer equal to the placeholder key is no placeholder: the probe is given up, nothing is looked up");
+  store.Reset();
+  FakeGame partial;
+  partial.Event("title_", cid, "Name");
+  partial.Event("desc_", cid, Key("desc_", cid).c_str());
+  ListEvents(events);
+  Settle(partial);
+  texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("name") == "Name" && !texts[0].contains("label"),
+        "an answer equal to its own key is not a text");
+}
+void EventTextBuckets()
+{
+  const char*    cid    = "5eed0000000000000000000000000000000000c2";
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddFolderEvent(events, cid, "bph_bucket");
+  game.Event("title_", cid, "Name");
+  // The placeholder can stand for a folder name too.
+  game.Bucket("bph_bucket", "Retrieving...");
+  ListEvents(events);
+  Settle(game);
+  auto texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && !texts[0].contains("bucket_name"), "a folder name that is the placeholder is not a name");
+  game.Bucket("bph_bucket", "Real folder");
+  now += std::chrono::seconds(5);
+  Settle(game);
+  texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("bucket_name") == "Real folder", "the folder name follows at the retry");
+}
+void EventTextDeltas()
+{
+  const char*    cid    = "5eed0000000000000000000000000000000000c3";
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  game.Event("title_", cid, "Name");
+  ListEvents(events);
+  Settle(game);
+  // A delta every 5 s for 150 s: the keys with an answer are asked again at most once a minute, a key that is still
+  // pending keeps its own schedule (0, 5, 20 and 80 s).
+  for (int i = 1; i <= 30; ++i) {
+    now = Clock::time_point{} + std::chrono::seconds(5 * i);
+    Delta("event");
+    Settle(game);
+  }
+  const auto title = game.Asked("event", Key("title_", cid));
+  Check(title >= 2 && title <= 4, "repeated deltas are coalesced into at most one refresh a minute");
+  Check(game.Asked("event", Key("desc_", cid)) == 4, "a refresh leaves a pending key to its schedule");
+
+  // A delta while the game is being asked: what was found may be older than the news, so it is not used; the keys
+  // are asked again.
+  FakeGame       racing;
+  models::Events one;
+  const char*    other = "5eed0000000000000000000000000000000000c4";
+  AddEvent(one, other, models::PLACEMENTTYPE_MILESTONE);
+  racing.Event("title_", other, "Early name");
+  store.Reset();
+  ListEvents(one);
+  auto             inner  = racing.Lookup();
+  bool             fired  = false;
+  const TextLookup lookup = [&](const std::string& category, const std::string& key) {
+    if (!fired && key == Key("title_", other)) {
+      fired = true;
+      Delta("event");
+      racing.Event("title_", other, "Late name");
+    }
+    return inner(category, key);
+  };
+  if (const auto generation = PollEventTexts(lookup, now))
+    ProcessEventTextResults({*generation, {}});
+  Check(Only(Drain(target), "event_text").empty(), "answers that were under way across a delta are not used");
+  Settle(racing);
+  const auto texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("name") == "Late name", "they are asked again");
+}
+void EventTextLanguage()
+{
+  const char*    cid    = "5eed0000000000000000000000000000000000c5";
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  AddEvent(events, cid, models::PLACEMENTTYPE_MILESTONE);
+  game.Event("title_", cid, "Name");
+  ListEvents(events);
+  Settle(game);
+  auto texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("name") == "Name" && !texts[0].contains("label"), "the first language");
+  // The game switches language: its placeholder differs, and every key starts over.
+  game.placeholder = "Abrufen...";
+  game.Event("title_", cid, "Name auf Deutsch");
+  game.Event("desc_", cid, "Abrufen...");
+  Changed(game, "event");
+  texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 1 && texts[0].at("name") == "Name auf Deutsch" && !texts[0].contains("label"),
+        "a new placeholder is a language change: the texts are looked up again and sent again");
+  Check(game.Probes() == 2, "the placeholder question is asked again by the refresh");
+
+  // A language in which the event has no texts at all: the record stays, with the cid alone, so a target does not
+  // keep the old language.
+  game.placeholder = "Chargement...";
+  game.Event("title_", cid, "");
+  game.Event("desc_", cid, "");
+  Changed(game, "event");
+  texts = Only(Drain(target), "event_text");
+  Check(texts == json::parse(std::string(R"([{"type":"event_text","cid":")") + cid + R"("}])"),
+        "a language without texts sends the record without them");
+}
+void EventTextFrameCap()
+{
+  auto           target = Target();
+  FakeGame       game;
+  models::Events events;
+  for (int i = 0; i < 30; ++i) {
+    const auto cid = fmt::format("{:040x}", 0x5ca0000 + i);
+    AddEvent(events, cid.c_str(), models::PLACEMENTTYPE_MILESTONE)->mutable_metadata()->add_scoringinfo()->set_id(1);
+    game.texts[{"event", "title_" + cid}] = "Name " + std::to_string(i);
+  }
+  ListEvents(events);
+  Drain(target);
+  // 30 events of 5 keys each, and the question about the placeholder.
+  Check(kTextLookupsPerFrame == 20 && Frame(game) == 21, "a frame asks for at most 20 keys");
+  Check(Frame(game) == 20, "the rest follows in the next frames");
+  Settle(game);
+  Check(Frame(game) == 0, "then nothing is asked");
+  const auto texts = Only(Drain(target), "event_text");
+  Check(texts.size() == 30, "every event has its name");
+  models::Events more;
+  for (int i = 0; i < 3; ++i)
+    AddEvent(more, fmt::format("{:040x}", 0x5cb0000 + i).c_str(), models::PLACEMENTTYPE_MILESTONE);
+  ListEvents(more);
+  Check(Frame(game, 4) == 4 && Frame(game, 4) == 4, "a smaller limit is kept");
+  DropEventTextQueue();
+  Check(Frame(game) == 0, "a dropped queue asks nothing more");
+}
+void EventFolderNames()
+{
+  auto           target = Target();
+  FakeGame       game;
+  const char*    named    = "5eed0000000000000000000000000000000000b1";
+  const char*    other    = "5eed0000000000000000000000000000000000b2";
+  const char*    nameless = "5eed0000000000000000000000000000000000b3";
+  const char*    nofold   = "5eed0000000000000000000000000000000000b4";
+  models::Events events;
+  AddFolderEvent(events, named, "fname_one_bucket");
+  AddFolderEvent(events, other, "fname_one_bucket");
+  AddFolderEvent(events, nameless, "fname_unknown_bucket");
+  AddEvent(events, nofold, models::PLACEMENTTYPE_MILESTONE)->mutable_metadata()->add_scoringinfo()->set_id(1);
+  for (const auto* cid : {named, other, nameless, nofold})
+    game.Event("title_", cid, "Title");
+  game.Bucket("fname_one_bucket", "Voyage <b>Across</b>\r\nthe Void");
+  game.Bucket("fname_unrelated", "Other");
+  ListEvents(events);
+  Settle(game);
+  std::map<std::string, json> texts;
+  for (const auto& record : Only(Drain(target), "event_text"))
+    texts[record.at("cid")] = record;
+  Check(texts.size() == 4, "a text per event");
+  Check(texts.at(named).at("bucket_name") == "Voyage <b>Across</b>\nthe Void"
+            && texts.at(other).at("bucket_name") == texts.at(named).at("bucket_name"),
+        "bucket_name is the raw text of the folder, line ends as for names");
+  Check(!texts.at(nameless).contains("bucket_name") && !texts.at(nofold).contains("bucket_name"),
+        "no bucket_name when the folder name is unknown or the event has no folder");
+  Check(game.Asked("buckets", "fname_one_bucket") == 1 && game.Asked("buckets", "fname_unrelated") == 0,
+        "a folder is asked for once, and only the folders of listed events");
+  Check(game.Asked("buckets", "fname_unknown_bucket") == 1, "an empty folder name is final: it is not asked again");
+  now += std::chrono::seconds(1000);
+  Settle(game);
+  Check(game.Asked("buckets", "fname_unknown_bucket") == 1, "and not later either");
+
+  // A changed name sends the text records of the events in that folder again, and only those.
+  game.Bucket("fname_one_bucket", "Renamed");
+  Changed(game, "buckets");
+  texts.clear();
+  for (const auto& record : Only(Drain(target), "event_text"))
+    texts[record.at("cid")] = record;
+  Check(texts.size() == 2 && texts.at(named).at("bucket_name") == "Renamed" && texts.contains(other),
+        "a changed folder name re-sends the texts of its events");
+  Changed(game, "buckets");
+  Check(Drain(target).empty(), "an unchanged folder name sends nothing");
+
+  // Another section's news looks nothing up.
+  const auto asked = game.asked.size();
+  Changed(game, "alliance");
+  Check(game.asked.size() == asked, "a section the events do not use is no reason to look anything up");
+
+  // A name that appears later, announced by section hash alone.
+  game.Bucket("fname_unknown_bucket", "Late name");
+  Changed(game, "buckets", true);
+  const auto late = Only(Drain(target), "event_text");
+  Check(late.size() == 1 && late[0].at("cid") == nameless && late[0].at("bucket_name") == "Late name",
+        "a folder name found after the section changed, announced by hash");
+}
+void EventFolderChanges()
+{
+  auto           target = Target();
+  FakeGame       game;
+  const char*    loses = "5eed0000000000000000000000000000000000d1";
+  const char*    moves = "5eed0000000000000000000000000000000000d2";
+  const char*    old   = "5eed0000000000000000000000000000000000d3";
+  const char*    bare  = "5eed0000000000000000000000000000000000d4";
+  models::Events events;
+  AddFolderEvent(events, loses, "chg_a_bucket", 1);
+  AddFolderEvent(events, moves, "chg_a_bucket", 1);
+  AddFolderEvent(events, old, "chg_s_bucket", 2);
+  AddFolderEvent(events, bare, "chg_a_bucket", 1);
+  for (const auto* cid : {loses, moves, old})
+    game.Event("title_", cid, "Title");
+  // Only a row the record does not use: the event has no text of its own.
+  game.Event("subtitle_", bare, "Subtitle");
+  game.Bucket("chg_a_bucket", "Folder A");
+  game.Bucket("chg_b_bucket", "Folder B");
+  game.Bucket("chg_s_bucket", "S");
+  ListEvents(events);
+  Settle(game);
+  auto                  uploads = Drain(target);
+  std::set<std::string> text_cids;
+  for (const auto& record : Only(uploads, "event_text"))
+    text_cids.insert(record.at("cid"));
+  Check(text_cids == std::set<std::string>{loses, moves, old},
+        "an event with no text of its own sends no event_text, even when its folder is named");
+
+  // One event leaves its folder, another moves to a second one.
+  models::Events changed;
+  AddEvent(changed, loses, models::PLACEMENTTYPE_MILESTONE)->mutable_metadata()->add_scoringinfo()->set_id(1);
+  AddFolderEvent(changed, moves, "chg_b_bucket", 4);
+  ListEvents(changed);
+  Settle(game);
+  uploads = Drain(target);
+  std::map<std::string, json> records, texts;
+  for (const auto& record : Only(uploads, "event"))
+    records[record.at("cid")] = record;
+  for (const auto& record : Only(uploads, "event_text"))
+    texts[record.at("cid")] = record;
+  Check(records.at(loses).size() > 0 && !records.at(loses).contains("bucket")
+            && !records.at(loses).contains("bucket_sort"),
+        "an event that loses its bucket is sent again without the folder fields");
+  Check(texts.at(loses).contains("name") && !texts.at(loses).contains("bucket_name"),
+        "and its text without bucket_name");
+  Check(records.at(moves).at("bucket") == "chg_b_bucket" && records.at(moves).at("bucket_sort") == 4
+            && texts.at(moves).at("bucket_name") == "Folder B",
+        "an event that moves to another bucket is sent again with the new one");
+
+  // A rename of the old folder re-sends nobody who left it.
+  game.Bucket("chg_a_bucket", "Folder A2");
+  Changed(game, "buckets");
+  Check(Only(Drain(target), "event_text").empty(), "no event is left in the old folder");
+
+  // A new session forgets which events are listed: a rename then re-sends nothing from the old session.
+  store.Reset();
+  game.Bucket("chg_s_bucket", "S2");
+  Changed(game, "buckets");
+  Check(Only(Drain(target), "event_text").empty(), "a rename after a new session does not re-send old events");
+}
 void ProtobufJournals()
 {
   const auto body      = BattleReportBody(SyntheticJournal());
@@ -2509,6 +3232,19 @@ int main()
   run("event engagement", EventEngagement);
   run("event notification window", EventNotificationWindow);
   run("event progress sessions", EventProgressSessions);
+  run("translation hashes", TranslationHashes);
+  run("event texts", EventTexts);
+  run("event chests", EventChests);
+  run("event text order", EventTextOrder);
+  run("event text sessions", EventTextSessions);
+  run("event folder names", EventFolderNames);
+  run("event folder changes", EventFolderChanges);
+  run("event text retries", EventTextRetries);
+  run("event text placeholder", EventTextPlaceholder);
+  run("event text frame cap", EventTextFrameCap);
+  run("event text buckets", EventTextBuckets);
+  run("event text deltas", EventTextDeltas);
+  run("event text language", EventTextLanguage);
   if (!failures)
     std::cout << "Sync wire and delivery tests passed\n";
   return failures ? 1 : 0;

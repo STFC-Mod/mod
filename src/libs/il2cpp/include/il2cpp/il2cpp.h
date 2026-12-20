@@ -577,6 +577,18 @@ template <typename T, typename... A> T* New(A... args)
   return object;
 }
 
+// A new instance of a runtime class that has no binding, such as an inflated generic named by a parameter type,
+// built by its parameterless constructor. Null when the class or constructor is missing.
+inline Object* NewInstance(Il2CppClass* klass)
+{
+  const auto* ctor = klass ? detail::ResolveMethod(klass, ".ctor", detail::SignatureOf<void>(), false) : nullptr;
+  if (!ctor)
+    return nullptr;
+  auto* object = static_cast<Object*>(il2cpp_object_new(klass));
+  detail::Invoke<void>(ctor, object);
+  return object;
+}
+
 // Allocate T without running any constructor, for classes whose parameterless constructor has no generated code.
 // Every field the game will read has to be set by the caller. Null when the class is missing.
 template <typename T> T* Allocate()
@@ -680,6 +692,8 @@ template <typename T> struct List : Object {
   { Call<"set_Item">(index, value); }
   void Add(T value)
   { Call<"Add">(value); }
+  void Insert(int32_t index, T value)
+  { Call<"Insert">(index, value); }
   void RemoveAt(int32_t index)
   { Call<"RemoveAt">(index); }
   void Clear()
