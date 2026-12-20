@@ -50,6 +50,11 @@ namespace
       // arrive after every scoring action; once a minute is enough for progress.
       Spec{Stream::kEventProgress, &SyncConfig::events, "event_progress", FullSync::kNever, nullptr, nullptr, 0,
            std::chrono::seconds(60), Stream::kEvents},
+      // Texts and chest contents describe listed events, so they wait for the event records too.
+      Spec{Stream::kEventTexts, &SyncConfig::events, "event_text", FullSync::kNever, nullptr, nullptr, 0,
+           std::chrono::seconds(0), Stream::kEvents},
+      Spec{Stream::kEventChests, &SyncConfig::events, "event_chest", FullSync::kNever, nullptr, nullptr, 0,
+           std::chrono::seconds(0), Stream::kEvents},
       Spec{Stream::kFleets, &SyncConfig::fleets, "fleet", FullSync::kNever, nullptr, nullptr, kRecentFleetChanges},
       Spec{Stream::kDeployedFleets, &SyncConfig::fleets, "fleet"},
       Spec{Stream::kHaven, &SyncConfig::haven, "haven", FullSync::kInitial},

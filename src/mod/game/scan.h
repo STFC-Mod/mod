@@ -15,8 +15,25 @@
 #include <string>
 #include <vector>
 
+// An officer type's fixed data.
+struct OfficerSpec : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "OfficerSpec">;
+
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+  // The id that names the officer's synergy group in the game's texts.
+  int64_t SynergyLocaId()
+  { return Get<"SynergyLocaId", int64_t>(); }
+};
+
 struct Officer : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "Officer">;
+
+  // The officer's id, which its names are looked up by.
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+  OfficerSpec* Spec()
+  { return Get<"Spec", OfficerSpec*>(); }
 };
 
 // A scanned or own ship as the scan screen shows it.
@@ -34,6 +51,11 @@ struct TargetData : il2cpp::Object {
   { return Get<"PlayerFleetData", ::FleetPlayerData*>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
+  // A player's or an alliance's station, rather than a ship.
+  bool IsStarbase()
+  { return Get<"IsStarbase", bool>(); }
+  bool IsAllianceStarbase()
+  { return Get<"IsAllianceStarbase", bool>(); }
   // The ship's level, shown by its name.
   int32_t TargetLevel()
   { return Get<"TargetLevel", int32_t>(); }

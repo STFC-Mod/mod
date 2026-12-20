@@ -34,10 +34,20 @@ struct InventoryUseRowWidget : Widget<InventoryForPopup> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventoryUseRowWidget">;
 };
 
+struct InventoryUsePopupContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventoryUsePopupContext">;
+
+  // The job a speedup popup is for; null for other uses.
+  Job* ActionableJob()
+  { return Get<"ActionableJob", Job*>(); }
+};
+
 // The use popup, which also exchanges artifact shards.
 struct InventoryUsePopupViewController : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Inventories", "InventoryUsePopupViewController">;
 
+  InventoryUsePopupContext* CanvasContext()
+  { return Get<"CanvasContext", InventoryUsePopupContext*>(); }
   GenericButtonWidget* oneClickSpeedupButton()
   { return Field<"_oneClickSpeedupButton", GenericButtonWidget*>(); }
 

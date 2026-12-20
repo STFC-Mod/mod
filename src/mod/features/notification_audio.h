@@ -1,6 +1,6 @@
 #pragma once
 
-// The notification cues toasts play for [audio] alert_*: tones generated as WAV data and played without the game.
+// The notification cues for [audio] alert_*: tones generated as WAV data and played without the game.
 
 #include "config.h"
 

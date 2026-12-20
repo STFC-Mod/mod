@@ -204,15 +204,19 @@ FakeClass& action_class  = Define("System", "Action", IL2CPP_TYPE_CLASS, &delega
 FakeClass& intptr_class  = Define("System", "IntPtr", IL2CPP_TYPE_I, nullptr, sizeof(void*));
 
 FakeClass& event_system_class = Define("UnityEngine.EventSystems", "EventSystem", IL2CPP_TYPE_CLASS, &object_class);
+FakeClass& unity_object_class = Define("UnityEngine", "Object", IL2CPP_TYPE_CLASS, &object_class);
 FakeClass& game_object_class  = Define("UnityEngine", "GameObject", IL2CPP_TYPE_CLASS, &object_class);
 FakeClass& input_field_class  = Define("TMPro", "TMP_InputField", IL2CPP_TYPE_CLASS, &object_class);
 
 unity::EventSystem    event_system{};
 unity::GameObject     selected_object{};
 unity::TMP_InputField input_field{};
-unity::GameObject*    selected         = &selected_object;
+unity::GameObject*    selected         = nullptr;
 bool                  has_event_system = true, has_input_field = true, redirect_selection = false;
 int                   event_system_reads = 0;
+bool                  fail_focus_read    = false;
+bool                  field_focused      = true;
+bool                  selected_destroyed = false;
 
 unity::EventSystem* EventSystem_get_current(const MethodInfo*)
 {
@@ -224,13 +228,25 @@ unity::GameObject* EventSystem_get_selected(unity::EventSystem*, const MethodInf
 void EventSystem_set_selected(unity::EventSystem*, unity::GameObject* value, const MethodInfo*)
 { selected = redirect_selection ? &selected_object : value; }
 unity::TMP_InputField* GameObject_get_component(unity::GameObject*, Il2CppObject*, const MethodInfo*)
-{ return has_input_field ? &input_field : nullptr; }
+{
+  Require(!selected_destroyed, "a destroyed object is not asked for components");
+  return has_input_field ? &input_field : nullptr;
+}
+bool UnityObject_alive(Il2CppObject* object, const MethodInfo*)
+{ return object && !selected_destroyed; }
 bool InputField_get_focused(unity::TMP_InputField*, const MethodInfo*)
-{ return true; }
+{
+  if (fail_focus_read) {
+    static Il2CppException failure{};
+    throw Il2CppExceptionWrapper(&failure);
+  }
+  return field_focused;
+}
 
 void InputFocus()
 {
   using namespace unity;
+  selected = &selected_object;
   ++input_frame;
   Key::Poll();
   Require(Key::IsInputFocused(), "selected text field has focus");
@@ -246,6 +262,12 @@ void InputFocus()
   Require(Key::IsInputFocused(), "selection callbacks can focus another field when focus is cleared");
   redirect_selection = false;
 
+  selected_destroyed = true;
+  ++input_frame;
+  Key::Poll();
+  Require(!Key::IsInputFocused(), "a destroyed object that stays selected is not text focus");
+  selected_destroyed = false;
+
   has_input_field = false;
   ++input_frame;
   Key::Poll();
@@ -257,7 +279,46 @@ void InputFocus()
   ++input_frame;
   Key::Poll();
   Require(!Key::IsInputFocused(), "no event system has no text focus");
+  Key::HoldInput(true);
+  Require(Key::IsInputFocused(), "a held keyboard counts as text focus");
+  Key::HoldInput(false);
+  Require(!Key::IsInputFocused(), "giving the keyboard back ends the hold");
   Key::ClearInputFocus();
+}
+
+void InputFocusCallback()
+{
+  using namespace unity;
+  has_event_system = false;
+  Require(!Key::IsInputFocused(++input_frame), "no event system has no text focus");
+
+  has_event_system = true;
+  selected         = &selected_object;
+  has_input_field  = false;
+  Require(!Key::IsInputFocused(input_frame), "a selected button does not own keyboard input");
+  has_input_field = true;
+  fail_focus_read = true;
+  Require(!Key::IsInputFocused(input_frame), "the native wrapper falls back to false on a failed focus read");
+  fail_focus_read = false;
+  field_focused   = false;
+  Require(!Key::IsInputFocused(input_frame), "a selected unfocused field permits keyboard input");
+
+  ++input_frame;
+  selected = nullptr;
+  Key::Poll();
+  Require(!Key::IsInputFocused(), "ordinary shortcuts sample focus once per frame");
+  selected      = &selected_object;
+  field_focused = true;
+  Require(Key::IsInputFocused(input_frame), "a callback sees focus acquired after the shortcut poll");
+  Require(!Key::IsInputFocused(), "checking focus for a callback leaves the shortcut snapshot intact");
+  Key::ClearInputFocus();
+  Require(Key::IsInputFocused(input_frame), "focus observed this frame stays owned after selection clears");
+  Require(!Key::IsInputFocused(++input_frame), "the next callback ignores previous focus before Poll");
+
+  Key::HoldInput(true);
+  Require(Key::IsInputFocused(input_frame), "the shortcut recorder owns input");
+  Key::HoldInput(false);
+  Require(!Key::IsInputFocused(input_frame), "the recorder can release input before the next frame");
 }
 
 TestObject     base_object{}, derived_object{}, other_object{}, list_a{}, list_b{}, allocated{};
@@ -416,6 +477,8 @@ void BuildRuntime()
   AddProperty(event_system_class, "currentSelectedGameObject", &selected_getter);
   AddMethod(event_system_class, "SetSelectedGameObject", reinterpret_cast<void*>(&EventSystem_set_selected),
             T(void_class), {T(game_object_class)});
+  AddMethod(unity_object_class, "op_Implicit", reinterpret_cast<void*>(&UnityObject_alive), T(bool_class),
+            {T(unity_object_class)}, METHOD_ATTRIBUTE_PUBLIC | METHOD_ATTRIBUTE_STATIC);
   AddMethod(game_object_class, "GetComponent", reinterpret_cast<void*>(&GameObject_get_component), T(input_field_class),
             {T(type_class)});
   auto& focused = AddMethod(input_field_class, "get_isFocused", reinterpret_cast<void*>(&InputField_get_focused),
@@ -942,5 +1005,6 @@ int main()
 
   KeyboardSnapshot();
   InputFocus();
+  InputFocusCallback();
   std::cout << "IL2CPP binding tests passed\n";
 }

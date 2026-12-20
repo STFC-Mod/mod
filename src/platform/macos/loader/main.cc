@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 std::filesystem::path LibraryDirectory(); // library_dir.mm
 
@@ -35,7 +36,7 @@ void Prepend(const char* variable, const std::string& value)
 }
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
   const auto settings_path = LibraryDirectory() / "Preferences" / "Star Trek Fleet Command" / "launcher_settings.ini";
   std::ifstream settings_stream(settings_path);
@@ -66,7 +67,10 @@ int main()
   // Remove once someone confirms the game still starts without it.
   Prepend("DYLD_LIBRARY_PATH", loader_dir);
 
-  char* const arguments[] = {const_cast<char*>(game.c_str()), nullptr};
-  execv(arguments[0], arguments);
+  // The loader's own arguments go on to the game, so mod flags such as -streamer reach the mod.
+  std::vector<char*> arguments{const_cast<char*>(game.c_str())};
+  arguments.insert(arguments.end(), argv + 1, argv + argc);
+  arguments.push_back(nullptr);
+  execv(arguments[0], arguments.data());
   return Fail("failed to launch " + game + ": " + strerror(errno));
 }

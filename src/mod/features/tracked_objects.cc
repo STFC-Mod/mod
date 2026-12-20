@@ -8,6 +8,7 @@
 #include "game/inventory.h"
 #include "game/navigation.h"
 #include "game/officers.h"
+#include "game/starbase.h"
 #include "game/ui.h"
 #include "game/viewers.h"
 
@@ -24,6 +25,7 @@ bool InstallObjectTracker()
   unity::Track<ArtifactHallDetailsViewController>("OnDidBindCanvasContext", "OnAboutToReleaseCanvasContext");
   unity::Track<AssignShipsWidget>();
   unity::Track<CelestialObjectViewerWidget>();
+  unity::Track<DrydockFleetVisuals>();
   unity::Track<ElementSelectorViewController>();
   unity::Track<EmbassyObjectViewer>();
   unity::Track<FleetBarViewController>();
@@ -40,6 +42,8 @@ bool InstallObjectTracker()
   unity::Track<ShipManagementScreenStateViewController>();
   unity::Track<ShipManagementViewController>();
   unity::Track<StarNodeObjectViewerWidget>();
+  // Pooled: shown and hidden rather than created and destroyed.
+  unity::Track<StationFloatyDetailsWidget>("OnEnable", "OnDisable");
   // Each class is a set of its own and reports itself; the tracker serves whichever classes went in.
   return true;
 }
