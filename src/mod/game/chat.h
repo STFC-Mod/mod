@@ -124,4 +124,7 @@ struct UserProfileWidget : unity::Component {
 
 struct ChatMessageWidget : unity::Component {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Chat", "ChatMessageWidget">;
+
+  void SetWidgetData()
+  { Call<"SetWidgetData">(); }
 };
