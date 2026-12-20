@@ -91,8 +91,6 @@ const std::vector<KeyChord>& ChordsOf(Action action);
 bool IsPressed(Action action);
 // Any binding of `action` went down this frame with its modifiers held.
 bool IsDown(Action action);
-// Like IsDown, but ignores any key that also activates shared this frame.
-bool IsDownExceptShared(Action action, Action shared);
 
 // "CTRL-G | F8"
 std::string Describe(Action action);

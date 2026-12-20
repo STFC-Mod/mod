@@ -446,12 +446,9 @@ void ActOnSelectedFleet(FleetPress pressed, const DeferredFleetPress* replay = n
   auto* panel = FleetBarViewController::NewestPanel();
   auto* fleet = panel ? panel->fleet() : nullptr;
   auto* queue = fleet ? ActionQueueManager::Instance() : nullptr;
-  if (pressed.primary && Config::Get().control.primary_protects_queue && FleetHasQueuedActions(queue, fleet)) {
+  // Only block Primary. The same press can still add a target or cancel warp.
+  if (pressed.primary && Config::Get().control.primary_protects_queue && FleetHasQueuedActions(queue, fleet))
     pressed.primary = false;
-    // Keep queueing available, but a shared Cancel warp key must not interrupt this fleet either.
-    pressed.recall_cancel = !pressed.retry && pressed.recall_cancel
-                            && Shortcut::IsDownExceptShared(Action::kActionRecallCancel, Action::kActionPrimary);
-  }
   if (!pressed.retry && pressed.primary && JoinWaveDefense())
     return;
   if (!fleet || !queue || !pressed.Any())
