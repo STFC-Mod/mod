@@ -317,15 +317,16 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
     }
   }
 
-  auto*      add_to_queue    = pre_scan->addToQueueButtonWidget();
-  const bool queue_candidate = pressed.queue && queue->IsQueueUnlocked() && add_to_queue && buttons;
-  if (queue_candidate) {
+  // The Add widget can arrive a frame after its card. Remember the queue press even while Add is missing.
+  const bool wants_queue = pressed.queue && queue->IsQueueUnlocked();
+  if (wants_queue && buttons) {
     const auto type = TargetHullType(buttons->Context());
     if (type == HullType::Any && !pressed.retry && !pressed.primary && !pressed.secondary) {
       DeferFleetPress(pressed, fleet, pre_scan, nullptr);
       return true;
     }
-    if (type != HullType::ArmadaTarget && (type != HullType::Any || pressed.retry)
+    auto* add_to_queue = pre_scan->addToQueueButtonWidget();
+    if (type != HullType::ArmadaTarget && (type != HullType::Any || pressed.retry) && add_to_queue
         && add_to_queue->isActiveAndEnabled()) {
       if (auto* listener = add_to_queue->semaphoreButtonListener(); listener && !queue->IsQueueFull(fleet)) {
         if (auto* button = listener->button()) {
@@ -364,7 +365,7 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
     }
     if (!pressed.retry && type == HullType::Any) {
       auto deferred  = pressed;
-      deferred.queue = queue_candidate;
+      deferred.queue = wants_queue;
       DeferFleetPress(deferred, fleet, pre_scan, context);
       return true;
     }
@@ -427,7 +428,8 @@ bool FleetHasQueuedActions(ActionQueueManager* manager, FleetPlayerData* fleet)
   if (!manager || !fleet)
     return false;
   // Zero is a valid dock. A missing index binding must not be treated as dock zero.
-  if (!FleetPlayerData::Class::HasProperty<"Index", int32_t>())
+  static const bool has_index = FleetPlayerData::Class::HasProperty<"Index", int32_t>();
+  if (!has_index)
     return false;
   const auto id = fleet->Id();
   if (id <= 0)
