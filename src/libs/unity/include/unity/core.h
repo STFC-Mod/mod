@@ -409,6 +409,16 @@ struct Canvas : Behaviour {
   { return Get<"rootCanvas", Canvas*>(); }
 };
 
+// Fades its GameObject and everything under it; nested groups multiply.
+struct CanvasGroup : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UIModule", "UnityEngine", "CanvasGroup">;
+
+  float alpha()
+  { return Get<"alpha", float>(); }
+  void SetAlpha(float value)
+  { Set<"alpha">(value); }
+};
+
 struct Screen {
   using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Screen">;
 

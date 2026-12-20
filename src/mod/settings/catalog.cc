@@ -472,6 +472,8 @@ namespace
                "Restore the Below Deck Ability officer sort option."),
         TOGGLE(kOfficers, ui, officer_reset_buttons, "Assign Officers reset buttons", kReopen,
                "Add buttons to Assign Officers that clear the crew and, beside the name filter, the whole filter."),
+        TOGGLE(kOfficers, ui, officer_grey_unavailable, "Fade unavailable officers", kReopen,
+               "Fade officers on Assign Officers' list who sit on a ship in space or on an away team."),
         TOGGLE(kOfficers, ui, lower_decks, "Below decks officers", kReopen,
                "Show below-decks officers on scans, battle reports and the ship screen."),
         TOGGLE(kOfficers, ui, forbidden_tech_ship_name, "Forbidden Tech ship name", kReopen,

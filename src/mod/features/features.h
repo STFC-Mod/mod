@@ -181,6 +181,7 @@ extern const Feature kDailyClaimFilter;
 extern const Feature kOfficerSort;
 extern const Feature kLowerDecks;
 extern const Feature kOfficerReset;
+extern const Feature kOfficerUnavailable;
 
 // proto_schemas.cc
 extern const Feature kProtoSchemas;
