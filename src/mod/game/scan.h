@@ -34,6 +34,10 @@ struct Officer : il2cpp::Object {
   { return Get<"Id", int64_t>(); }
   OfficerSpec* Spec()
   { return Get<"Spec", OfficerSpec*>(); }
+
+  // At the officer's highest rank and level.
+  bool IsMaxed()
+  { return Call<"IsMaxed", bool>(); }
 };
 
 // A scanned or own ship as the scan screen shows it.

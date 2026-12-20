@@ -186,6 +186,7 @@ constexpr const Feature* kFeatures[] = {
     &kExocompSearch,
     &kStoreSearch,
     &kCanBuildFilter,
+    &kOfficerHideMax,
     &kTechSearch,
     // settings.cc
     &kModSettings,

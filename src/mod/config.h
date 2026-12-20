@@ -212,6 +212,7 @@ public:
     bool missionhudtweakshooks      = true;
     bool nativesettingshooks        = true;
     bool objecttracker              = true;
+    bool officerhidemaxhooks        = true;
     bool officerpresetsearchhooks   = true;
     bool officerresethooks          = true;
     bool officersorthooks           = true;
@@ -367,6 +368,8 @@ public:
     bool store_search = true;
     // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
     bool ship_can_build = true;
+    // Adds a "Hide max" checkbox to the Officers screen that hides the officers at their highest rank and level.
+    bool officer_hide_max = true;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Abbreviated cargo values use cargo_significant_decimals.
