@@ -86,6 +86,14 @@ void ShipHints()
   Shortcut::Set(std::move(custom));
   Check(Shortcut::Hint(ship_hint(Action::kSelectShip7)) == "^F8",
         "Gapped ship hint must use the actual custom binding, not a hardcoded number");
+
+  // System labels know the fleet ID. Two fleet IDs can share the same low 32 bits.
+  const std::array<int64_t, 9> ids{42, 0, 7, 8, 9, 0x10000002a, 10, 11, 12};
+  auto                         system_hint = [&](int64_t id) { return SystemFleetShortcut(id, ids); };
+  Check(system_hint(0x10000002a) == "^F8", "System labels match the full fleet ID across empty slots");
+  Check(system_hint(42).empty() && system_hint(0).empty(), "Unbound and missing fleets keep their dock letters");
+  Check(system_hint(12).empty() && system_hint(13).empty(),
+        "Fleets outside the selectable bar keep their native label");
 }
 
 void StringHelpers()

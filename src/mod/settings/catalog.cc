@@ -536,6 +536,8 @@ namespace
                "When the Missions HUD button shows."),
 
         // Fleet Labels
+        TOGGLE(kLabels, graphics, ship_hotkey_badges, "Ship shortcut badges", kLive,
+               "Show the shortcut for selecting each of your ships in place of its dock letter in System View."),
         Row{kLabels, "graphics", "zoom_label_player_detail", "Player label detail",
             "The detail shown on player fleet labels in System View.", Timing::kLive,
             Choice{kLabelDetailLabels, kLabelDetailValues,

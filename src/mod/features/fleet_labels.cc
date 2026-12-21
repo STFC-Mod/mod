@@ -1,17 +1,26 @@
 // [graphics] zoom_label_player_* and zoom_label_non_player_*: how much detail fleet labels in system view show. The
 // game picks each label's level of detail from the camera's zoom; these settings override that per fleet kind. The
 // camera's own hooks in camera.cc report the zoom here.
+// [graphics] ship_hotkey_badges replaces the player's dock letters with the current ship shortcuts.
 
 #include "config.h"
 #include "features/features.h"
+#include "features/ship_shortcut_hint.h"
 
 #include "game/navigation.h"
 
 #include <il2cpp/hook.h>
 #include <spdlog/spdlog.h>
+#include <unity/core.h>
+#include <unity/tracker.h>
 
+#include <array>
+#include <chrono>
 #include <optional>
+#include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -176,8 +185,179 @@ private:
   Camera                                                     camera_;
 } fleet_labels;
 
+// --- Ship shortcut badges ---
+
+using FleetShortcutIds = std::array<int64_t, kShipShortcutCount>;
+
+bool FleetShortcutsEnabled()
+{
+  const auto& config = Config::Get();
+  return config.graphics.ship_hotkey_badges && config.control.hotkeys_enabled && !config.control.use_scopely_hotkeys;
+}
+
+// Read the bar once per refresh, regardless of the number of visible labels.
+FleetShortcutIds FleetBarIds()
+{
+  FleetShortcutIds ids{};
+  auto*            bar     = unity::Newest<FleetBarViewController>();
+  auto*            context = bar ? bar->CanvasContext() : nullptr;
+  const auto       fleets  = il2cpp::Items(context ? context->FleetData() : nullptr);
+  for (size_t i = 0; i < ids.size() && i < fleets.size(); ++i)
+    if (auto* fleet = fleets[i])
+      ids[i] = fleet->Id();
+  return ids;
+}
+
+// Keep the actual localizer we changed. A pooled widget can replace it when the context changes.
+struct FleetShortcutBadge {
+  il2cpp::GcHandle widget, label;
+  uint64_t         generation;
+  // A write can fail or release the widget before it returns. Keep both values until we read the result.
+  std::string text, pending;
+
+  // Keep ownership through a transient read or clear failure so the next refresh can try again.
+  bool Restore() const
+  {
+    auto*      previous  = label.Get<TextLocalizer>();
+    const auto confirmed = text, requested = pending;
+    if (!unity::Alive(previous) || !previous->textOverride())
+      return true;
+    auto* rendered = previous->CurrentText();
+    if (!rendered)
+      return false;
+    const auto current = il2cpp::ToUtf8(rendered);
+    return current.empty() || (current != confirmed && current != requested)
+           || previous->TryCall<"ClearTextOverride">().succeeded;
+  }
+
+  void Forget()
+  {
+    label.Reset();
+    text.clear();
+    pending.clear();
+  }
+};
+
+std::unordered_map<NavigationFleetWidget*, FleetShortcutBadge> fleet_shortcuts;
+
+void ReleaseFleetShortcut(NavigationFleetWidget* widget)
+{
+  auto entry = fleet_shortcuts.extract(widget);
+  if (!entry.empty())
+    entry.mapped().Restore();
+}
+
+void RestoreFleetShortcut(NavigationFleetWidget* key)
+{
+  auto found = fleet_shortcuts.find(key);
+  if (found == fleet_shortcuts.end() || !found->second.label)
+    return;
+  const auto generation = found->second.generation;
+  if (!found->second.Restore())
+    return;
+  found = fleet_shortcuts.find(key);
+  if (found != fleet_shortcuts.end() && found->second.generation == generation)
+    found->second.Forget();
+}
+
+void UpdateFleetShortcut(NavigationFleetWidget* key, const FleetShortcutIds& ids)
+{
+  auto found = fleet_shortcuts.find(key);
+  if (found == fleet_shortcuts.end())
+    return;
+
+  const auto generation = found->second.generation;
+  auto*      widget     = found->second.widget.Get<NavigationFleetWidget>();
+  if (!unity::Alive(widget))
+    return ReleaseFleetShortcut(key);
+  auto*      fleet      = widget->Context();
+  const auto hint       = fleet && fleet->IsLocalPlayer() ? SystemFleetShortcut(fleet->Id(), ids) : std::string{};
+  auto*      label      = hint.empty() ? nullptr : widget->fleetLevel();
+  const bool available  = unity::Alive(label);
+  const bool overridden = available && label->textOverride();
+  auto*      rendered   = overridden ? label->CurrentText() : nullptr;
+  if (overridden && !rendered)
+    return;
+  const auto current = il2cpp::ToUtf8(rendered);
+
+  // Managed calls can release or rebind a widget. Only publish to the binding we read.
+  found = fleet_shortcuts.find(key);
+  if (found == fleet_shortcuts.end() || found->second.generation != generation)
+    return;
+  auto& badge = found->second;
+  if (!available || (badge.label && badge.label.Get() != label))
+    return RestoreFleetShortcut(key);
+  if (overridden) {
+    if (current.empty() || (current != badge.text && current != badge.pending)) {
+      // Another owner has written this label.
+      return badge.Forget();
+    }
+    badge.text = current;
+    badge.pending.clear();
+    if (current == hint)
+      return;
+  } else {
+    badge.text.clear();
+  }
+  if (!badge.label) {
+    badge.label = il2cpp::GcHandle::Weak(label);
+    if (!badge.label)
+      return;
+  }
+  badge.pending = hint;
+  label->OverrideLocalizedText(il2cpp::NewString(hint));
+}
+
+void BindFleetShortcut(NavigationFleetWidget* widget)
+{
+  static uint64_t generation = 0;
+  if (!Config::Get().patches.hotkeyhooks)
+    return;
+  auto* fleet = widget->Context();
+  if (!fleet || !fleet->IsLocalPlayer())
+    return;
+  // A missing override flag would read as false and let us overwrite somebody else's text.
+  static const bool can_restore = TextLocalizer::Class::HasField<"_textOverride", bool>()
+                                  && TextLocalizer::Class::Method<Il2CppString*()>("CurrentText")
+                                  && TextLocalizer::Class::Method<void()>("ClearTextOverride");
+  if (!can_restore)
+    return;
+  if (!fleet_shortcuts.contains(widget)) {
+    auto weak = il2cpp::GcHandle::Weak(widget);
+    if (!weak)
+      return;
+    fleet_shortcuts.emplace(widget, FleetShortcutBadge{std::move(weak), {}, ++generation, {}, {}});
+  }
+  if (FleetShortcutsEnabled())
+    UpdateFleetShortcut(widget, FleetBarIds());
+}
+
+void FleetShortcutFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  if (fleet_shortcuts.empty() || !throttle.Due())
+    return;
+  // Settings, bindings and bar order can change while the same labels stay visible.
+  const bool                          enabled = FleetShortcutsEnabled();
+  std::vector<NavigationFleetWidget*> keys;
+  for (const auto& [key, badge] : fleet_shortcuts)
+    if (enabled || badge.label)
+      keys.push_back(key);
+  if (enabled) {
+    const auto ids = FleetBarIds();
+    for (auto* key : keys)
+      UpdateFleetShortcut(key, ids);
+  } else {
+    for (auto* key : keys)
+      RestoreFleetShortcut(key);
+  }
+}
+
 void ResetFleetLabels()
-{ fleet_labels = {}; }
+{
+  fleet_shortcuts.clear();
+  fleet_labels = {};
+}
 
 // --- Hooks ---
 
@@ -196,22 +376,27 @@ void NavigationFleetWidget_OnEnable_Hook(auto original, NavigationFleetWidget* _
 {
   original(_this);
   fleet_labels.Track(_this);
+  BindFleetShortcut(_this);
 }
 
 void NavigationFleetWidget_OnDidBindContext_Hook(auto original, NavigationFleetWidget* _this)
 {
+  ReleaseFleetShortcut(_this);
   original(_this);
   fleet_labels.Track(_this);
+  BindFleetShortcut(_this);
 }
 
 void NavigationFleetWidget_OnDisable_Hook(auto original, NavigationFleetWidget* _this)
 {
+  ReleaseFleetShortcut(_this);
   fleet_labels.Untrack(_this);
   original(_this);
 }
 
 void NavigationFleetWidget_OnAboutToReleaseContext_Hook(auto original, NavigationFleetWidget* _this)
 {
+  ReleaseFleetShortcut(_this);
   fleet_labels.Untrack(_this);
   original(_this);
 }
@@ -239,4 +424,5 @@ void FleetLabelsFollowDepth(NavigationZoom* zoom, NodeDepth depth)
 void FleetLabelsAfterZoom(NavigationZoom* zoom)
 { fleet_labels.OnZoomed(zoom); }
 
-const Feature kFleetLabels{"FleetLabels", &Config::Patches::zoomhooks, InstallFleetLabels, nullptr, ResetFleetLabels};
+const Feature kFleetLabels{"FleetLabels", &Config::Patches::zoomhooks, InstallFleetLabels, FleetShortcutFrame,
+                           ResetFleetLabels};

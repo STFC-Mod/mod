@@ -71,6 +71,8 @@ struct FleetDeployedData : il2cpp::Object {
   { return Get<"FleetType", DeployedFleetType>(); }
   int64_t Id()
   { return Get<"ID", int64_t>(); }
+  bool IsLocalPlayer()
+  { return Get<"IsLocalPlayer", bool>(); }
   int32_t Level()
   { return Get<"Level", int32_t>(); }
   DeployedFleetState CurrentState()
