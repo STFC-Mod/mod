@@ -260,6 +260,7 @@ bool HandleShortcuts()
 {
   if (!hotkeys_installed)
     return false;
+  RetireFleetReplay();
   auto& config = Config::Get();
 
   // A panel of the mod's has the keyboard, and may be recording any key. Escape closes the panel, not the screen.

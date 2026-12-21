@@ -99,6 +99,8 @@ struct FleetDeployedData : il2cpp::Object {
 struct BattleTargetData : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BattleTargetData">;
 
+  int64_t TargetID()
+  { return Get<"TargetID", int64_t>(); }
   FleetDeployedData* TargetFleetDeployedData()
   { return Field<"TargetFleetDeployedData", FleetDeployedData*>(); }
   // The battle this is the report of; null for a target that has not been fought.

@@ -298,6 +298,9 @@ namespace
                "Protect and recover Kir'Shara queues after target or address changes."),
         TOGGLE(kControls, control, primary_requires_visible_target, "Require a visible primary target", kLive,
                "Only allow the primary action when the selected target is visible in the current view."),
+        TOGGLE(kControls, control, primary_protects_queue, "Protect queue from primary action", kLive,
+               "Block Primary Action while the selected ship has queued targets. "
+               "You can still add targets, clear the queue and cancel warp."),
         TOGGLE(kControls, control, repair_speedups, "Repair shortcut uses speedups", kLive,
                "After starting a repair and asking for help, further presses of the repair shortcut open the speedups, "
                "spend them down to the free time, and take the free repair."),
