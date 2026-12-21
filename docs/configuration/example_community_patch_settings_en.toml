@@ -416,6 +416,9 @@ queueaddressguardhooks = true
 # Enable automatic confirmation of the Excelsior Decloaking Deflector when configured.
 revealconfirmhooks = true
 
+# Enable the equipped technology icons on Swap Ship tiles.
+shiptechindicatorhooks = true
+
 # Enable searching store offers by name.
 storesearchhooks = true
 
@@ -1012,6 +1015,12 @@ officer_sort = true
 
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
+
+# Show equipped Forbidden Tech on the left and Chaos Tech on the right of each Swap Ship tile.
+show_ship_tech_indicators = true
+
+# Add a dark background behind the icons for contrast.
+show_ship_tech_indicator_backgrounds = false
 
 # Add a search box to filter store offers by name.
 store_search = true

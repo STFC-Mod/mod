@@ -210,9 +210,10 @@ struct BaseShip : il2cpp::Object {
 struct EntitySlot : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "EntitySlot">;
 
-  // The slot specs of a ship's forbidden tech and chaos tech slots, as the game's ship tech indicators read them.
-  static constexpr int64_t kForbiddenTechSlot = 3502081615;
-  static constexpr int64_t kChaosTechSlot     = 953301906;
+  // The slot specs in display order on Swap Ship and the battle report.
+  static constexpr int64_t    kForbiddenTechSlot = 3502081615;
+  static constexpr int64_t    kChaosTechSlot     = 953301906;
+  static constexpr std::array kShipTechSlots{kForbiddenTechSlot, kChaosTechSlot};
 
   int64_t Id()
   { return Get<"Id", int64_t>(); }
@@ -237,13 +238,24 @@ struct ForbiddenTechManager : MonoSingleton<ForbiddenTechManager> {
     ::FleetService* cached_service;
   };
 
-  bool TryGetActiveForbiddenTechSlot(int64_t ship_id, il2cpp::List<EntitySlot*>*& slots)
-  { return Call<"TryGetActiveForbiddenTechSlot", bool>(ship_id, std::ref(slots)); }
+  // A missing list means the ship's equipment is unavailable. An empty list is a successful lookup.
+  il2cpp::List<EntitySlot*>* ActiveShipTechSlots(int64_t ship_id)
+  {
+    il2cpp::List<EntitySlot*>* slots = nullptr;
+    return Call<"TryGetActiveForbiddenTechSlot", bool>(ship_id, std::ref(slots)) ? slots : nullptr;
+  }
   bool TryGetEntitySlotFromForbiddenTech(int64_t tech_id, EntitySlot*& slot)
   { return Call<"TryGetEntitySlotFromForbiddenTech", bool>(tech_id, std::ref(slot)); }
   // A tech the player owns, by its item id (EntitySlot.SlotItemId).
   ForbiddenTech* GetForbiddenTechById(int64_t tech_id)
   { return Call<"GetForbiddenTechById", ForbiddenTech*>(tech_id); }
+  ForbiddenTech* EquippedTech(EntitySlot* slot)
+  {
+    if (!slot)
+      return nullptr;
+    const auto item = slot->SlotItemId();
+    return item.has_value && item.value ? GetForbiddenTechById(item.value) : nullptr;
+  }
   ForbiddenTechSpec* GetForbiddenTechSpecById(int64_t spec_id)
   { return Call<"GetForbiddenTechSpecById", ForbiddenTechSpec*>(spec_id); }
   // A tech that no player owns, for showing a spec at a level and tier.
@@ -416,24 +428,26 @@ struct FleetPlayerData : il2cpp::Object {
   float GetMiningRate()
   { return Call<"GetMiningRate", float>(); }
 
+  ShipModel* Ship()
+  { return Get<"Ship", ShipModel*>(); }
+
   // A forbidden tech or chaos tech item is fitted to the ship.
   bool HasAppliedTech()
   {
-    auto*                      ship    = Get<"Ship", BaseShip*>();
-    auto*                      manager = ForbiddenTechManager::Instance();
-    il2cpp::List<EntitySlot*>* slots   = nullptr;
-    if (!ship || !manager || !manager->TryGetActiveForbiddenTechSlot(ship->Id(), slots))
+    auto* ship    = Get<"Ship", BaseShip*>();
+    auto* manager = ForbiddenTechManager::Instance();
+    if (!ship || !manager)
       return false;
-    static constexpr std::array kTechSlots{EntitySlot::kForbiddenTechSlot, EntitySlot::kChaosTechSlot};
-    return std::ranges::any_of(il2cpp::Items(slots), [](EntitySlot* slot) {
-      return slot && std::ranges::contains(kTechSlots, slot->SlotSpecId()) && slot->SlotItemId().has_value;
+    return std::ranges::any_of(il2cpp::Items(manager->ActiveShipTechSlots(ship->Id())), [](EntitySlot* slot) {
+      return slot && std::ranges::contains(EntitySlot::kShipTechSlots, slot->SlotSpecId())
+             && slot->SlotItemId().has_value;
     });
   }
 
   // Damage on the fleet's ship, so a docked ship's hull is known without the server. Empty without a ship.
   std::optional<float> HullDamage()
   {
-    auto* ship = Get<"Ship", ShipModel*>();
+    auto* ship = Ship();
     return ship ? std::optional(ship->HullDamage()) : std::nullopt;
   }
 
@@ -642,8 +656,18 @@ struct AssignShipsWidget : unity::Behaviour {
   { return Field<"_selectableList", SelectableList*>(); }
 };
 
+struct ShipSelectionViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipSelectionViewController">;
+
+  ShipManagementViewContext* Context()
+  { return Field<"m_context", ShipManagementViewContext*>(); }
+};
+
 struct ShipTileWidget : Widget<FleetPlayerData> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipTileWidget">;
+
+  ImageSelector* shipImage()
+  { return Field<"_shipImage", ImageSelector*>(); }
 };
 
 // Older clients lack this class; there the binding logs it once and ViewOwnHaven does nothing.

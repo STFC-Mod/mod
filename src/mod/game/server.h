@@ -408,6 +408,8 @@ enum class HullType : int32_t {
 struct IdRefs : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "IdRefs">;
 
+  int64_t ArtId()
+  { return Get<"ArtId", int64_t>(); }
   Il2CppString* locaStringId()
   { return Field<"_locaStringId", Il2CppString*>(); }
   int64_t locaId()
@@ -441,6 +443,8 @@ struct HullSpec : il2cpp::Object {
 
 // IShipModel, read on each ship's runtime class.
 struct ShipModel : il2cpp::Object {
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
   float HullDamage()
@@ -466,6 +470,8 @@ struct ForbiddenTechTier : il2cpp::Object {
 struct ForbiddenTechSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTechSpec">;
 
+  ::IdRefs* IdRefs()
+  { return Get<"IdRefs", ::IdRefs*>(); }
   int64_t Id()
   { return Get<"Id", int64_t>(); }
   // The kind of ship slot the tech fits: EntitySlot::kForbiddenTechSlot or kChaosTechSlot.
@@ -638,6 +644,8 @@ struct ResourceSpec : il2cpp::Object {
 struct ForbiddenTech : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTech">;
 
+  ::ForbiddenTechSpec* ForbiddenTechSpec()
+  { return Get<"ForbiddenTechSpec", ::ForbiddenTechSpec*>(); }
   int64_t Id()
   { return Get<"Id", int64_t>(); }
 };

@@ -145,6 +145,8 @@ struct ForbiddenTechSlotContext : il2cpp::Object {
 struct ForbiddenTechSlotWidget : Widget<ForbiddenTechSlotContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ForbiddenTechs", "ForbiddenTechSlotWidget">;
 
+  ImageSelector* tokenImage()
+  { return Field<"_tokenImage", ImageSelector*>(); }
   il2cpp::Object* DataProvider()
   { return Get<"DataProvider", il2cpp::Object*>(); }
   void BindDataContext(il2cpp::Object* provider, ForbiddenTechSlotContext* context)

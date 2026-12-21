@@ -200,8 +200,6 @@ constexpr float kBelowDeckTileGap   = 4.0f;
 // started and can be bound.
 constexpr int32_t kBelowDeckSettleFrames = 5;
 constexpr int32_t kBelowDeckStartFrames  = 2;
-// A ship's tech slots, in the order of TargetInfoWidget's slot widgets.
-constexpr int64_t kBelowDeckTechSlots[] = {EntitySlot::kForbiddenTechSlot, EntitySlot::kChaosTechSlot};
 
 unity::RectTransform* BelowDeckRectOf(il2cpp::Object* component)
 {
@@ -210,7 +208,7 @@ unity::RectTransform* BelowDeckRectOf(il2cpp::Object* component)
   return transform ? transform->As<unity::RectTransform>() : nullptr;
 }
 
-// The side's own widget for each of kBelowDeckTechSlots; a report leaves them off.
+// The side's own widgets in EntitySlot::kShipTechSlots order. A report leaves them off.
 std::array<ForbiddenTechSlotWidget*, 2> BelowDeckSlotWidgets(TargetInfoWidget* side)
 {
   return {side->techSlotWidget(), side->chaosTechSlotWidget()};
@@ -413,23 +411,22 @@ bool BelowDeckOwnTech(TargetData* target, ForbiddenTechManager* manager, std::ve
   ship_ids.append_range(il2cpp::Items(battle_fleet ? battle_fleet->shipLayout() : nullptr));
   ship_ids.append_range(il2cpp::Items(fleet ? fleet->ShipLayout() : nullptr));
   for (const auto ship_id : ship_ids) {
-    il2cpp::List<EntitySlot*>* own = nullptr;
-    if (!manager->TryGetActiveForbiddenTechSlot(ship_id, own) || !own)
+    auto* own = manager->ActiveShipTechSlots(ship_id);
+    if (!own)
       continue;
+    const auto equipped = il2cpp::Items(own);
     for (size_t i = 0; i < slots.size(); ++i) {
-      auto& slot  = slots[i];
-      auto  found = std::ranges::find_if(il2cpp::Items(own), [&](EntitySlot* each) {
-        return each && each->SlotSpecId() == kBelowDeckTechSlots[i];
-      });
+      auto& slot = slots[i];
       if (slot.tech)
         continue;
-      if (found == il2cpp::Items(own).end()) {
+      auto found = std::ranges::find_if(
+          equipped, [&](EntitySlot* each) { return each && each->SlotSpecId() == EntitySlot::kShipTechSlots[i]; });
+      if (found == equipped.end()) {
         slot.present = false;
         continue;
       }
-      const auto item = (*found)->SlotItemId();
-      slot.tech       = item.has_value && item.value ? manager->GetForbiddenTechById(item.value) : nullptr;
-      slot.known      = true;
+      slot.tech  = manager->EquippedTech(*found);
+      slot.known = true;
     }
     return true;
   }
@@ -442,7 +439,7 @@ bool BelowDeckOwnTech(TargetData* target, ForbiddenTechManager* manager, std::ve
 // player's own ship, its slots as they are now fill in the rest.
 std::vector<BelowDeckTechSlot> BelowDeckReportTech(TargetData* target, BattleResultData* battle, bool& own_ship)
 {
-  std::vector<BelowDeckTechSlot> slots(std::size(kBelowDeckTechSlots));
+  std::vector<BelowDeckTechSlot> slots(EntitySlot::kShipTechSlots.size());
   auto*                          manager = ForbiddenTechManager::Instance();
   own_ship                               = false;
   if (!manager)
@@ -463,7 +460,7 @@ std::vector<BelowDeckTechSlot> BelowDeckReportTech(TargetData* target, BattleRes
       continue;
     const auto wants = spec->RequiredSlotSpecId();
     for (size_t i = 0; i < slots.size(); ++i)
-      if (kBelowDeckTechSlots[i] == wants && !slots[i].tech)
+      if (EntitySlot::kShipTechSlots[i] == wants && !slots[i].tech)
         if ((slots[i].tech = manager->CreateSyntheticForbiddenTech(spec, 1, 1)))
           slots[i].known = true;
   }
@@ -478,16 +475,18 @@ std::vector<BelowDeckTechSlot> BelowDeckReportTech(TargetData* target, BattleRes
 // True when added: the officer row is laid out again before the below decks row is placed.
 bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
 {
-  auto*      context = side->Context();
-  auto*      target  = context ? context->targetData() : nullptr;
-  auto*      battle  = target ? target->battleResult() : nullptr;
-  const auto widgets = BelowDeckSlotWidgets(side);
+  auto* context = side->Context();
+  auto* target  = context ? context->targetData() : nullptr;
+  auto* battle  = target ? target->battleResult() : nullptr;
   // The scan screen, and any report whose slots the game shows itself, need nothing.
-  const auto shown = [](ForbiddenTechSlotWidget* slot) {
+  if (!battle || target->IsStarbase() || target->IsAllianceStarbase())
+    return false;
+  const auto widgets = BelowDeckSlotWidgets(side);
+  const auto shown   = [](ForbiddenTechSlotWidget* slot) {
     auto* rect = unity::Alive(slot) ? BelowDeckRectOf(slot) : nullptr;
     return rect && rect->gameObject()->activeSelf();
   };
-  if (!battle || target->IsStarbase() || target->IsAllianceStarbase() || std::ranges::any_of(widgets, shown))
+  if (std::ranges::any_of(widgets, shown))
     return false;
   bool       own_ship = false;
   const auto slots    = BelowDeckReportTech(target, battle, own_ship);
@@ -506,7 +505,7 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
     if (!copy_rect)
       break;
     copy_rect->SetSiblingIndex(original_rect->GetSiblingIndex() + 1);
-    slot_context->SetSlotSpecId(kBelowDeckTechSlots[i]);
+    slot_context->SetSlotSpecId(EntitySlot::kShipTechSlots[i]);
     // An empty slot is shown as one; a slot that may hold tech the report does not tell is marked once bound.
     auto* tech = slots[i].tech;
     slot_context->SetState(tech ? ForbiddenTechSlotState::Equipped : ForbiddenTechSlotState::Unlocked);
@@ -739,6 +738,8 @@ void BindBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
   if (!row.tiles.empty() && !std::exchange(reported, true))
     spdlog::info("[LowerDecks] showing {} below decks seats, {} with officers", row.tiles.size(), bound);
 
+  if (row.tech_slots.empty())
+    return;
   const auto widgets = BelowDeckSlotWidgets(side);
   size_t     slots   = 0;
   for (size_t i = 0; i < row.tech_slots.size(); ++i) {

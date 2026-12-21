@@ -223,6 +223,7 @@ public:
     bool protoschemahooks           = true;
     bool queueaddressguardhooks     = true;
     bool revealconfirmhooks         = true;
+    bool shiptechindicatorhooks     = true;
     bool syncpatches                = true;
     bool tempcrashfixes             = true;
     bool testpatches                = true;
@@ -353,6 +354,9 @@ public:
     std::vector<std::vector<std::string>> pinned_ships;
 
     bool double_click_to_assign_ship = false;
+    // Swap Ship tiles, one icon for each equipped technology.
+    bool show_ship_tech_indicators            = true;
+    bool show_ship_tech_indicator_backgrounds = false;
     // On the ship management screen, select the managed ship's dock slot as well.
     bool dock_syncmanagement = true;
     // Puts the dock letter after the level on each drydock platform in the station's exterior view.
