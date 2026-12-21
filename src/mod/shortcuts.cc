@@ -128,6 +128,13 @@ constexpr KeyChord::Modifier kModifiers[] = {
 };
 
 // Unity assigns contiguous codes to letters, digits, function keys and keypad digits.
+struct KeyRange {
+  std::string_view prefix;
+  int32_t          first, last;
+  unity::KeyCode   key;
+};
+constexpr KeyRange kKeyRanges[] = {{"F", 1, 15, unity::KeyCode::F1}, {"KEY", 0, 9, unity::KeyCode::Keypad0}};
+
 std::optional<KeyName> FindKey(std::string_view name)
 {
   if (name.size() == 1) {
@@ -135,13 +142,7 @@ std::optional<KeyName> FindKey(std::string_view name)
     if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
       return KeyName{name, static_cast<unity::KeyCode>(c >= 'A' ? c + ('a' - 'A') : c)};
   }
-  struct Range {
-    std::string_view prefix;
-    int32_t          first, last;
-    unity::KeyCode   key;
-  };
-  constexpr Range ranges[] = {{"F", 1, 15, unity::KeyCode::F1}, {"KEY", 0, 9, unity::KeyCode::Keypad0}};
-  for (const auto& range : ranges) {
+  for (const auto& range : kKeyRanges) {
     if (!name.starts_with(range.prefix))
       continue;
     const auto digits       = name.substr(range.prefix.size());
@@ -155,21 +156,21 @@ std::optional<KeyName> FindKey(std::string_view name)
   return it == std::end(kKeys) ? std::nullopt : std::optional(*it);
 }
 
-std::string DescribeChords(const std::vector<KeyChord>& chords)
+// Holding the keys of `chord` also holds every modifier that `needed` asks for; LSHIFT counts as SHIFT.
+bool HoldsModifiersOf(const KeyChord& chord, const KeyChord& needed)
 {
-  std::string text;
-  for (const auto& chord : chords)
-    text += (text.empty() ? "" : " | ") + chord.Text();
-  return text;
+  return std::ranges::all_of(needed.modifiers, [&chord](const auto* modifier) {
+    return std::ranges::any_of(chord.modifiers, [modifier](const auto* held) {
+      return std::ranges::all_of(held->keys,
+                                 [modifier](unity::KeyCode key) { return std::ranges::contains(modifier->keys, key); });
+    });
+  });
 }
 
 // --- Matching ---
 
 // The live bindings, replaced whole by Set. Game thread only, like the input they are matched against.
 Shortcut::Bindings bindings;
-
-const std::vector<KeyChord>& ChordsOf(Action action)
-{ return bindings[std::to_underlying(action)]; }
 
 // Keys that completed a binding with modifiers, until released. A plain binding on the same key waits for the
 // release, so letting go of CTRL before PGUP does not turn a held CTRL-PGUP into PGUP. At most one entry per key.
@@ -186,7 +187,7 @@ template <bool (*KeyState)(unity::KeyCode)> bool Matches(Action action)
   // Pruned on every match, not only when a plain chord's key is down: the dispatch matches every frame, so a key
   // released and pressed again between two of its checks is not mistaken for one still held.
   std::erase_if(used_keys, [](unity::KeyCode used) { return !unity::Key::Pressed(used); });
-  for (const auto& chord : ChordsOf(action)) {
+  for (const auto& chord : Shortcut::ChordsOf(action)) {
     if (chord.key == unity::KeyCode::None || !KeyState(chord.key))
       continue;
     if (chord.modifiers.empty()) {
@@ -205,18 +206,10 @@ template <bool (*KeyState)(unity::KeyCode)> bool Matches(Action action)
 
 // --- Settings ---
 
-// Which [control] switches a shortcut needs: hotkeys_extended, or that and enable_experimental.
-enum class Tier { kAlways, kExtended, kExperimental };
+using Shortcut::Setting;
+using Shortcut::Tier;
 
-struct Setting {
-  Action                          action;
-  std::string_view                key;
-  std::string_view                fallback;
-  Tier                            tier    = Tier::kAlways;
-  std::array<std::string_view, 2> aliases = {};
-};
-
-// Order is the order of the debug log; the TOML output is sorted by key anyway.
+// In the order of Action, which is also that of the debug log; the TOML output is sorted by key anyway.
 constexpr Setting kSettings[] = {
 #define SHORTCUT(action, ...) {Action::action, __VA_ARGS__},
 #include "shortcuts.def"
@@ -282,7 +275,7 @@ void BindSetting(const toml::table* shortcuts, toml::table& effective, toml::tab
     BindChords(chords, setting.key, setting.fallback);
     label = "default";
   }
-  record(DescribeChords(chords), label);
+  record(Shortcut::ChordsText(chords), label);
 }
 } // namespace
 
@@ -300,6 +293,19 @@ KeyChord KeyChord::Parse(std::string_view text)
     }
   }
   return chord;
+}
+
+std::string KeyChord::NameOf(unity::KeyCode key)
+{
+  const auto code = std::to_underlying(key);
+  if ((key >= unity::KeyCode::A && key <= unity::KeyCode::Z)
+      || (key >= unity::KeyCode::Alpha0 && key <= unity::KeyCode::Alpha9))
+    return AsciiStrToUpper(std::string(1, static_cast<char>(code)));
+  for (const auto& range : kKeyRanges)
+    if (const auto offset = code - std::to_underlying(range.key); offset >= 0 && offset <= range.last - range.first)
+      return std::format("{}{}", range.prefix, range.first + offset);
+  const auto it = std::ranges::find(kKeys, key, &KeyName::key);
+  return it == std::end(kKeys) ? std::string{} : std::string(it->name);
 }
 
 std::string KeyChord::Text() const
@@ -325,8 +331,37 @@ std::string KeyChord::Hint() const
   return hint;
 }
 
+bool KeyChord::SameAs(const KeyChord& other) const
+{ return key == other.key && HoldsModifiersOf(*this, other) && HoldsModifiersOf(other, *this); }
+
+bool KeyChord::Overlaps(const KeyChord& other) const
+{
+  return key == other.key && modifiers.empty() == other.modifiers.empty()
+         && (HoldsModifiersOf(*this, other) || HoldsModifiersOf(other, *this));
+}
+
 namespace Shortcut
 {
+const Setting& SettingOf(Action action)
+{ return kSettings[std::to_underlying(action)]; }
+
+std::vector<KeyChord> ParseChords(std::string_view text)
+{
+  std::vector<KeyChord> chords;
+  for (const auto& piece : StrSplit(text, '|'))
+    if (auto chord = KeyChord::Parse(piece); chord.key != unity::KeyCode::None)
+      chords.push_back(std::move(chord));
+  return chords;
+}
+
+std::string ChordsText(const std::vector<KeyChord>& chords)
+{
+  std::string text;
+  for (const auto& chord : chords)
+    text += (text.empty() ? "" : " | ") + chord.Text();
+  return text;
+}
+
 Bindings Parse(const toml::table& config, toml::table& parsed, bool extended, bool experimental)
 {
   Bindings    result;
@@ -342,6 +377,14 @@ Bindings Parse(const toml::table& config, toml::table& parsed, bool extended, bo
       continue;
     BindSetting(shortcuts, effective, sources, setting, result[std::to_underlying(setting.action)]);
   }
+  // Keep the player's existing View binding until the mining cycle is explicitly bound or disabled.
+  if (!shortcuts || !shortcuts->contains("cycle_mining_preview")) {
+    result[std::to_underlying(Action::kCycleMiningPreview)] = result[std::to_underlying(Action::kActionView)];
+    if (shortcuts && shortcuts->contains("action_view")) {
+      effective.insert_or_assign("cycle_mining_preview", effective["action_view"].value_or(std::string("NONE")));
+      sources.insert_or_assign("cycle_mining_preview", "inherited:action_view");
+    }
+  }
   return result;
 }
 
@@ -351,6 +394,15 @@ void Set(Bindings next) noexcept
   used_keys.clear();
 }
 
+void Bind(Action action, std::vector<KeyChord> chords)
+{
+  bindings[std::to_underlying(action)] = std::move(chords);
+  used_keys.clear();
+}
+
+const std::vector<KeyChord>& ChordsOf(Action action)
+{ return bindings[std::to_underlying(action)]; }
+
 bool IsPressed(Action action)
 { return Matches<unity::Key::Pressed>(action); }
 
@@ -358,7 +410,7 @@ bool IsDown(Action action)
 { return Matches<unity::Key::Down>(action); }
 
 std::string Describe(Action action)
-{ return DescribeChords(ChordsOf(action)); }
+{ return ChordsText(ChordsOf(action)); }
 
 std::string Hint(Action action)
 {

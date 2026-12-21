@@ -38,7 +38,8 @@ bool debug = true;
 #else
 bool debug = false;
 #endif
-bool trace = false;
+bool trace    = false;
+bool streamer = false;
 
 std::string ToUtf8(const std::filesystem::path& path)
 {
@@ -126,6 +127,8 @@ void Init()
       debug = true;
     else if (args[i] == "-trace")
       trace = true;
+    else if (args[i] == "-streamer")
+      streamer = true;
     else if (args[i] == "-ccm" && i + 1 < args.size())
       profile_path = FromUtf8(args[++i]);
   }
@@ -171,6 +174,9 @@ bool Debug()
 
 bool Trace()
 { return trace; }
+
+bool Streamer()
+{ return streamer; }
 
 std::filesystem::path Path(std::string_view name, bool create_dir)
 {

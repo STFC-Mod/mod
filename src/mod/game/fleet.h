@@ -71,6 +71,8 @@ struct FleetDeployedData : il2cpp::Object {
   { return Get<"FleetType", DeployedFleetType>(); }
   int64_t Id()
   { return Get<"ID", int64_t>(); }
+  bool IsLocalPlayer()
+  { return Get<"IsLocalPlayer", bool>(); }
   int32_t Level()
   { return Get<"Level", int32_t>(); }
   DeployedFleetState CurrentState()
@@ -97,6 +99,8 @@ struct FleetDeployedData : il2cpp::Object {
 struct BattleTargetData : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BattleTargetData">;
 
+  int64_t TargetID()
+  { return Get<"TargetID", int64_t>(); }
   FleetDeployedData* TargetFleetDeployedData()
   { return Field<"TargetFleetDeployedData", FleetDeployedData*>(); }
   // The battle this is the report of; null for a target that has not been fought.
@@ -204,14 +208,17 @@ struct BaseShip : il2cpp::Object {
   { return Get<"Id", int64_t>(); }
 };
 
-// An item slot on a ship, such as its forbidden tech slot.
+// An item slot, such as a ship's forbidden tech slot or a saved officer preset.
 struct EntitySlot : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "EntitySlot">;
 
-  // The slot specs of a ship's forbidden tech and chaos tech slots, as the game's ship tech indicators read them.
-  static constexpr int64_t kForbiddenTechSlot = 3502081615;
-  static constexpr int64_t kChaosTechSlot     = 953301906;
+  // The slot specs in display order on Swap Ship and the battle report.
+  static constexpr int64_t    kForbiddenTechSlot = 3502081615;
+  static constexpr int64_t    kChaosTechSlot     = 953301906;
+  static constexpr std::array kShipTechSlots{kForbiddenTechSlot, kChaosTechSlot};
 
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
   int64_t SlotSpecId()
   { return Get<"SlotSpecId", int64_t>(); }
   // Empty when nothing is fitted.
@@ -220,6 +227,9 @@ struct EntitySlot : il2cpp::Object {
   // Named after the property, so the type needs `::` here.
   ::ForbiddenTechSlotParams* ForbiddenTechSlotParams()
   { return Get<"ForbiddenTechSlotParams", ::ForbiddenTechSlotParams*>(); }
+  // Null for slots of other kinds.
+  ::OfficerPresetSlotParams* OfficerPresetSlotParams()
+  { return Get<"OfficerPresetSlotParams", ::OfficerPresetSlotParams*>(); }
 };
 
 struct ForbiddenTechManager : MonoSingleton<ForbiddenTechManager> {
@@ -230,13 +240,24 @@ struct ForbiddenTechManager : MonoSingleton<ForbiddenTechManager> {
     ::FleetService* cached_service;
   };
 
-  bool TryGetActiveForbiddenTechSlot(int64_t ship_id, il2cpp::List<EntitySlot*>*& slots)
-  { return Call<"TryGetActiveForbiddenTechSlot", bool>(ship_id, std::ref(slots)); }
+  // A missing list means the ship's equipment is unavailable. An empty list is a successful lookup.
+  il2cpp::List<EntitySlot*>* ActiveShipTechSlots(int64_t ship_id)
+  {
+    il2cpp::List<EntitySlot*>* slots = nullptr;
+    return Call<"TryGetActiveForbiddenTechSlot", bool>(ship_id, std::ref(slots)) ? slots : nullptr;
+  }
   bool TryGetEntitySlotFromForbiddenTech(int64_t tech_id, EntitySlot*& slot)
   { return Call<"TryGetEntitySlotFromForbiddenTech", bool>(tech_id, std::ref(slot)); }
   // A tech the player owns, by its item id (EntitySlot.SlotItemId).
   ForbiddenTech* GetForbiddenTechById(int64_t tech_id)
   { return Call<"GetForbiddenTechById", ForbiddenTech*>(tech_id); }
+  ForbiddenTech* EquippedTech(EntitySlot* slot)
+  {
+    if (!slot)
+      return nullptr;
+    const auto item = slot->SlotItemId();
+    return item.has_value && item.value ? GetForbiddenTechById(item.value) : nullptr;
+  }
   ForbiddenTechSpec* GetForbiddenTechSpecById(int64_t spec_id)
   { return Call<"GetForbiddenTechSpecById", ForbiddenTechSpec*>(spec_id); }
   // A tech that no player owns, for showing a spec at a level and tier.
@@ -301,6 +322,47 @@ struct StatusEffect : il2cpp::Object {
 
 struct Officer;
 
+// Digit.PrimeServer.Models.ActionType is a struct around a flag value, not an enum, so it crosses the
+// managed boundary as a 4-byte struct.
+struct ActionType {
+  int32_t flagValue;
+
+  friend bool operator==(ActionType, ActionType) = default;
+
+  static const ActionType Manage;
+  static const ActionType Repair;
+  static const ActionType Recall;
+};
+
+inline constexpr ActionType ActionType::Manage{-1997567611};
+inline constexpr ActionType ActionType::Repair{-1850668115};
+inline constexpr ActionType ActionType::Recall{-1851055311};
+
+// What a fleet or job can do next for an action; its in-progress values are the ones the game's button shows.
+enum class ActionStatus : int32_t {
+  Unsupported                 = -999,
+  Unknown                     = -1,
+  Disabled                    = 0,
+  Disabled_Locked             = 1,
+  Disabled_Cost               = 2,
+  Disabled_Requirement        = 3,
+  Disabled_InvalidState       = 4,
+  Disabled_Maximum            = 5,
+  Disabled_Battle             = 6,
+  Disabled_BulkJob_InProgress = 7,
+  Ready                       = 100,
+  Ready_Locked                = 101,
+  Ready_Cost                  = 102,
+  Ready_Requirement           = 103,
+  Ready_InvalidState          = 104,
+  Ready_Maximum               = 105,
+  Ready_Minimum               = 106,
+  InProgress                  = 200,
+  InProgress_Free             = 201,
+  InProgress_AskForHelp       = 202,
+  Complete                    = 300,
+};
+
 struct FleetPlayerData : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "FleetPlayerData">;
 
@@ -358,29 +420,36 @@ struct FleetPlayerData : il2cpp::Object {
   { return Get<"MiningData", IMiningSlot*>(); }
   ITimerData* Timer()
   { return Get<"Timer", ITimerData*>(); }
+  // The job running on the fleet, such as its repair; null without one. Named after the property.
+  ::Job* Job()
+  { return Get<"Job", ::Job*>(); }
+  ActionStatus GetActionStatus(ActionType type)
+  { return Call<"GetActionStatus", ActionStatus>(type); }
   int64_t GetLocaId()
   { return Call<"GetLocaId", int64_t>(); }
   float GetMiningRate()
   { return Call<"GetMiningRate", float>(); }
 
+  ShipModel* Ship()
+  { return Get<"Ship", ShipModel*>(); }
+
   // A forbidden tech or chaos tech item is fitted to the ship.
   bool HasAppliedTech()
   {
-    auto*                      ship    = Get<"Ship", BaseShip*>();
-    auto*                      manager = ForbiddenTechManager::Instance();
-    il2cpp::List<EntitySlot*>* slots   = nullptr;
-    if (!ship || !manager || !manager->TryGetActiveForbiddenTechSlot(ship->Id(), slots))
+    auto* ship    = Get<"Ship", BaseShip*>();
+    auto* manager = ForbiddenTechManager::Instance();
+    if (!ship || !manager)
       return false;
-    static constexpr std::array kTechSlots{EntitySlot::kForbiddenTechSlot, EntitySlot::kChaosTechSlot};
-    return std::ranges::any_of(il2cpp::Items(slots), [](EntitySlot* slot) {
-      return slot && std::ranges::contains(kTechSlots, slot->SlotSpecId()) && slot->SlotItemId().has_value;
+    return std::ranges::any_of(il2cpp::Items(manager->ActiveShipTechSlots(ship->Id())), [](EntitySlot* slot) {
+      return slot && std::ranges::contains(EntitySlot::kShipTechSlots, slot->SlotSpecId())
+             && slot->SlotItemId().has_value;
     });
   }
 
   // Damage on the fleet's ship, so a docked ship's hull is known without the server. Empty without a ship.
   std::optional<float> HullDamage()
   {
-    auto* ship = Get<"Ship", ShipModel*>();
+    auto* ship = Ship();
     return ship ? std::optional(ship->HullDamage()) : std::nullopt;
   }
 
@@ -388,22 +457,6 @@ struct FleetPlayerData : il2cpp::Object {
   std::string DisplayName()
   { return LocalizedShipName(Hull() ? GetLocaId() : 0); }
 };
-
-// Digit.PrimeServer.Models.ActionType is a struct around a flag value, not an enum, so it crosses the
-// managed boundary as a 4-byte struct.
-struct ActionType {
-  int32_t flagValue;
-
-  friend bool operator==(ActionType, ActionType) = default;
-
-  static const ActionType Manage;
-  static const ActionType Repair;
-  static const ActionType Recall;
-};
-
-inline constexpr ActionType ActionType::Manage{-1997567611};
-inline constexpr ActionType ActionType::Repair{-1850668115};
-inline constexpr ActionType ActionType::Recall{-1851055311};
 
 enum class ActionBehaviour : int32_t {
   Default             = 1,
@@ -533,6 +586,9 @@ struct CourseData : il2cpp::Object {
 
   FleetPlayerData* PlayerFleet()
   { return Get<"PlayerFleet", FleetPlayerData*>(); }
+  // Seconds, as the warp-or-jump prompt shows them.
+  float TotalDuration()
+  { return Get<"TotalDuration", float>(); }
 };
 
 // Places a ship model in system view; the hook scales it by ui_scale_ship.
@@ -602,8 +658,18 @@ struct AssignShipsWidget : unity::Behaviour {
   { return Field<"_selectableList", SelectableList*>(); }
 };
 
+struct ShipSelectionViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipSelectionViewController">;
+
+  ShipManagementViewContext* Context()
+  { return Field<"m_context", ShipManagementViewContext*>(); }
+};
+
 struct ShipTileWidget : Widget<FleetPlayerData> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipTileWidget">;
+
+  ImageSelector* shipImage()
+  { return Field<"_shipImage", ImageSelector*>(); }
 };
 
 // Older clients lack this class; there the binding logs it once and ViewOwnHaven does nothing.

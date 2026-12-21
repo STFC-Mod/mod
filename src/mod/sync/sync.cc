@@ -12,6 +12,7 @@
 
 #include "game/app.h"
 #include "game/server.h"
+#include "game/ui.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
@@ -86,11 +87,31 @@ namespace
       pending_jobs.Push({ProcessOwnProfile, std::move(input)});
   }
 
+  // The processor of a platform group the events stream reads, or null: the listed events, the score notifications
+  // the game sends after a scoring action, the dynamic translations (news that event texts changed) and the tournament
+  // chests.
+  Processor EventProcessor(PlatformEntityGroup::Kind kind)
+  {
+    switch (kind) {
+      case PlatformEntityGroup::Kind::EventsModel:
+        return ProcessEvents;
+      case PlatformEntityGroup::Kind::EventNotification:
+        return ProcessEventNotifications;
+      case PlatformEntityGroup::Kind::DynamicTranslations:
+        return ProcessTranslationNews;
+      case PlatformEntityGroup::Kind::TournamentBundles:
+        return ProcessEventChests;
+      default:
+        return nullptr;
+    }
+  }
+
   // Platform responses (store offers among them) pass through the same registry code as game server responses. Only
-  // the store groups are read from them, and only while a target wants a stream that reads them: unlike the
-  // categories above, a target that turns them on waits for the next store refresh. Each processor runs only for its
-  // own options, and a target receives only the streams it enables. Store bundles are also kept while only the
-  // order stream is on, because orders are resolved against the last snapshot.
+  // the store and event groups are read from them, and only while a target wants a stream that reads them: unlike the
+  // categories above, a target that turns them on waits for the next store or events refresh. Each processor runs
+  // only for its own options, and a target receives only the streams it enables. Store bundles are also kept while
+  // only the order stream is on, because orders are resolved against the last snapshot. Event rankings, which list
+  // other players, are never used, logged or sent.
   void HandlePlatformResponse(PlatformServiceResponse* response)
   {
     const auto  config  = Config::Sync::Get();
@@ -101,13 +122,22 @@ namespace
       const auto kind = entity_group->Type();
       const bool order_kind =
           kind == PlatformEntityGroup::Kind::OrderVirtualGood || kind == PlatformEntityGroup::Kind::OrdersVirtualGood;
-      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind ? entity_group->Group() : nullptr;
+      const auto event_processor = EventProcessor(kind);
+      if (event_processor && !options.events)
+        continue;
+      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind || event_processor
+                        ? entity_group->Group()
+                        : nullptr;
       if (!group)
         continue;
       const auto bytes = group->Span();
       const auto push  = [&](Processor process) {
         pending_jobs.Push({process, {.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}}});
       };
+      if (event_processor) {
+        push(event_processor);
+        continue;
+      }
       if (order_kind) {
         // One order, or the list of orders a bulk purchase arrives as.
         if (options.store_orders)
@@ -146,7 +176,7 @@ namespace
     } else if (service_response) {
       const auto  config  = Config::Sync::Get();
       const auto& options = config->options;
-      if (options.store_offers || options.store_bundles || options.store_orders)
+      if (options.store_offers || options.store_bundles || options.store_orders || options.events)
         if (auto* platform = service_response->As<PlatformServiceResponse>())
           HandlePlatformResponse(platform);
     }
@@ -223,11 +253,34 @@ namespace
     return true;
   }
 
+  // The game's own text for `key` in `category` (event texts and folder names). Game thread only. Nothing when the
+  // game could not be asked.
+  std::optional<std::string> LocalizedText(const std::string& category, const std::string& key)
+  {
+    auto* context = il2cpp::New<LocaleTextContext>(il2cpp::NewString(key), il2cpp::NewString(category));
+    auto* text    = context ? LocaleUtilities::Localize(context, false, false) : nullptr;
+    if (!text)
+      return std::nullopt;
+    return il2cpp::ToUtf8(text);
+  }
+
+  // Looks up the texts the processing thread asked for, a bounded number per frame; what was found goes back as a job.
+  void LookUpEventTexts()
+  {
+    if (!Config::Sync::Get()->options.events) {
+      DropEventTextQueue();
+      return;
+    }
+    if (const auto generation = PollEventTexts(LocalizedText, Clock::now()))
+      pending_jobs.Push({ProcessEventTextResults, {.generation = *generation}});
+  }
+
   // Frame work: settings changes reach the targets, then fleet state is polled.
   void SyncFrame()
   {
     FollowSettings();
     UpdateFleetSync();
+    LookUpEventTexts();
   }
 
   // --- Acknowledged battle journals ---

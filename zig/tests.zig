@@ -53,6 +53,13 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "occupied-node-cycle-tests", module);
     }
 
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/fleet_opc_sample_test.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "fleet-opc-sample-tests", module);
+    }
+
     // IL2CPP bindings and GC handles against a fake runtime API defined in each test file.
     {
         const module = ctx.createModule(true);
@@ -108,6 +115,8 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/config_save.cc",
                 "src/mod/file.cc",
                 "src/mod/features/notification_audio.cc",
+                "src/mod/settings/catalog.cc",
+                "src/mod/settings/shortcut_editing.cc",
             },
             .flags = mod_flags,
         });
@@ -134,6 +143,8 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/config.cc",
                 "src/mod/config_save.cc",
                 "src/mod/features/notification_audio.cc",
+                "src/mod/settings/catalog.cc",
+                "src/mod/settings/shortcut_editing.cc",
             },
             .flags = mod_flags,
         });

@@ -207,6 +207,17 @@ Settings and defaults live in `config.h` and `Config::Read`.
 Update the English example when changing a user-facing setting.
 Shortcut definitions live in `src/mod/shortcuts.def`; feature files retain dispatch order and context checks.
 
+### Update the contributors list
+
+The mod's popup on the General settings page lists contributors, those with the most merged pull requests first. With the
+[GitHub CLI](https://cli.github.com/) signed in, refresh `src/mod/settings/contributors.h` before a release:
+
+```sh
+python3 scripts/update-contributors.py
+```
+
+The Discord helpers are listed by hand in `src/mod/settings/discord_helpers.h`.
+
 ### Repair bindings after a game update
 
 Dump the new client with the [STFC-Mod Il2CppDumper fork](https://github.com/STFC-Mod/Il2CppDumper), which needs the

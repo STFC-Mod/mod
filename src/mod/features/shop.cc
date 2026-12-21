@@ -205,8 +205,14 @@ bool InstallArtifactExchange()
 }
 } // namespace
 
-bool SpeedupPopupShown()
-{ return ShownOneClickSpeedup() != nullptr; }
+std::optional<int32_t> SpeedupPopupJob()
+{
+  if (!ShownOneClickSpeedup())
+    return std::nullopt;
+  auto* context = unity::Newest<InventoryUsePopupViewController>()->CanvasContext();
+  auto* job     = context ? context->ActionableJob() : nullptr;
+  return job ? std::optional(job->Id()) : std::nullopt;
+}
 
 // Uses the same button as a normal click, including its confirmation flow.
 bool PressOneClickSpeedup()
@@ -222,7 +228,7 @@ bool PressOneClickSpeedup()
 // The primary action presses the speedup popup's one-click button.
 bool SpeedupShortcuts()
 {
-  if (!Shortcut::IsDown(Action::kActionPrimary) || !SpeedupPopupShown())
+  if (!Shortcut::IsDown(Action::kActionPrimary) || !ShownOneClickSpeedup())
     return false;
   PressOneClickSpeedup();
   // Consume the press even while unavailable, so it cannot command a fleet behind the popup.

@@ -1,10 +1,12 @@
-// Toast banners: [ui] disabled_banner_types hides banner types, [ui] notify_banner_types mirrors them to Windows
-// notifications with a readable body for battle results, and [audio] alert_* plays a cue for battle results.
+// Toast banners: [ui] disabled_banner_types hides banner types, [ui] notify_banner_types mirrors them to desktop
+// notifications on Windows and macOS, and [audio] alert_* plays a cue for battle results.
 
 #include "config.h"
+#include "features/desktop_notifications_mac.h"
 #include "features/features.h"
 #include "features/notification_audio.h"
 #include "features/toast_text.h"
+#include "mod.h"
 
 #include "game/server.h"
 #include "game/ui.h"
@@ -124,38 +126,6 @@ constexpr BattleType kPvpBattles[] = {BattleType::Fleet,       BattleType::Base,
 
 // --- Notification text ---
 
-// NPC and marauder profiles have no name of their own; the game names them by their localization id.
-std::string EnemyName(int64_t loca_id)
-{ return loca_id ? LocaleUtilities::Localize("marauder_name_only_{0}", "navigation", il2cpp::Box(loca_id)) : ""; }
-
-// A hull's display name: localized by numeric id, then by string id, then derived from its internal key.
-std::string HullName(BattleResultHeader* header, int64_t hull_id)
-{
-  if (hull_id == 0)
-    return "";
-  auto* specs = header->specService();
-  auto* hull  = specs ? specs->GetHull(hull_id) : nullptr;
-  if (!hull)
-    return fmt::format("Hull#{}", hull_id);
-
-  // An unknown id localizes to the identifier itself, which counts as no name.
-  const auto localized = [](Il2CppObject* id, const std::string& id_text) {
-    auto name = LocaleUtilities::Localize("ship_name_{0}", "ships", id);
-    return name == "ship_name_" + id_text ? std::string{} : name;
-  };
-  if (auto* ids = hull->idRefs()) {
-    if (const auto loca_id = ids->locaId())
-      if (auto name = localized(il2cpp::Box(loca_id), std::to_string(loca_id)); !name.empty())
-        return name;
-    if (auto* loca_string = ids->locaStringId(); loca_string && loca_string->length)
-      if (auto name = localized(reinterpret_cast<Il2CppObject*>(loca_string), il2cpp::ToUtf8(loca_string));
-          !name.empty())
-        return name;
-  }
-  auto* key = hull->name();
-  return key ? toast_text::HullKeyName(il2cpp::ToUtf8(key)) : fmt::format("Hull#{}", hull_id);
-}
-
 // "Player (Ship) vs Enemy (Ship)". Outside PvP a named enemy is enough; its hull class is noise.
 std::string BattleBody(BattleResultHeader* header)
 {
@@ -165,14 +135,14 @@ std::string BattleBody(BattleResultHeader* header)
   if (auto* profile = header->EnemyUserProfile()) {
     enemy = il2cpp::ToUtf8(profile->name());
     if (enemy.empty()) {
-      auto name = EnemyName(profile->locaId());
+      auto name = BattleEnemyName(profile->locaId());
       if (name != "Unknown")
         enemy = std::move(name);
     }
   }
   const bool pvp         = std::ranges::contains(kPvpBattles, header->Type());
-  const auto player_ship = toast_text::TitleCase(HullName(header, header->PlayerShipHullId()));
-  const auto enemy_ship  = toast_text::TitleCase(HullName(header, header->EnemyShipHullId()));
+  const auto player_ship = toast_text::TitleCase(BattleHullName(header, header->PlayerShipHullId()));
+  const auto enemy_ship  = toast_text::TitleCase(BattleHullName(header, header->EnemyShipHullId()));
 
   const auto side = [](const std::string& name, const std::string& ship) {
     return name.empty() ? ship : ship.empty() ? name : fmt::format("{} ({})", name, ship);
@@ -196,7 +166,7 @@ std::string ArmadaCreatedBody(ArmadaCreatedData* data)
   auto       owner_name  = owner ? il2cpp::ToUtf8(owner->name()) : std::string{};
   auto       target_name = target ? il2cpp::ToUtf8(target->name()) : std::string{};
   if (target_name.empty() && target)
-    target_name = EnemyName(target->locaId());
+    target_name = BattleEnemyName(target->locaId());
   if (owner_name.empty())
     owner_name = "An alliance member";
   if (target_name.empty() || target_name == "Unknown")
@@ -282,7 +252,15 @@ std::string NotificationBody(Toast* toast)
   return body;
 }
 
-// --- Windows notifications ---
+// --- Desktop notifications ---
+
+#if __APPLE__
+void ToastNotificationFrame()
+{
+  if (!Config::Get().ui.notify_banner_types.empty())
+    InitializeMacDesktopNotifications();
+}
+#endif
 
 #if _WIN32
 void ShowWindowsNotification(const char* title, const std::string& body)
@@ -315,17 +293,23 @@ void ShowWindowsNotification(const char* title, const std::string& body)
 }
 #endif
 
-// TODO: macOS has no notification delivery yet, so notify_banner_types does nothing there.
 void Notify(Toast* toast)
 {
-#if _WIN32
+#if _WIN32 || __APPLE__
   const auto  state = toast->State();
   const auto& types = Config::Get().ui.notify_banner_types;
   if (!std::ranges::contains(types, std::to_underlying(state)))
     return;
-  // notify_banner_types only holds states from the config catalog, and kTitles names every one of them.
   const auto title = std::ranges::find(kTitles, state, &std::pair<ToastState, const char*>::first);
+  if (title == std::end(kTitles))
+    return;
+#if _WIN32
   ShowWindowsNotification(title->second, NotificationBody(toast));
+#else
+  if (ModReloading())
+    return;
+  EmitMacDesktopNotification(title->second, NotificationBody(toast));
+#endif
 #else
   (void)toast;
 #endif
@@ -385,4 +369,41 @@ bool InstallToasts()
 }
 } // namespace
 
+// NPC and marauder profiles have no name of their own; the game names them by their localization id.
+std::string BattleEnemyName(int64_t loca_id)
+{ return loca_id ? LocaleUtilities::Localize("marauder_name_only_{0}", "navigation", il2cpp::Box(loca_id)) : ""; }
+
+// A hull's display name: localized by numeric id, then by string id, then derived from its internal key.
+std::string BattleHullName(BattleResultHeader* header, int64_t hull_id)
+{
+  if (hull_id == 0)
+    return "";
+  auto* specs = header->specService();
+  auto* hull  = specs ? specs->GetHull(hull_id) : nullptr;
+  if (!hull)
+    return fmt::format("Hull#{}", hull_id);
+
+  // An unknown id localizes to the identifier itself, which counts as no name.
+  const auto localized = [](Il2CppObject* id, const std::string& id_text) {
+    auto name = LocaleUtilities::Localize("ship_name_{0}", "ships", id);
+    return name == "ship_name_" + id_text ? std::string{} : name;
+  };
+  if (auto* ids = hull->idRefs()) {
+    if (const auto loca_id = ids->locaId())
+      if (auto name = localized(il2cpp::Box(loca_id), std::to_string(loca_id)); !name.empty())
+        return name;
+    if (auto* loca_string = ids->locaStringId(); loca_string && loca_string->length)
+      if (auto name = localized(reinterpret_cast<Il2CppObject*>(loca_string), il2cpp::ToUtf8(loca_string));
+          !name.empty())
+        return name;
+  }
+  auto* key = hull->name();
+  return key ? toast_text::HullKeyName(il2cpp::ToUtf8(key)) : fmt::format("Hull#{}", hull_id);
+}
+
+#if __APPLE__
+const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts, ToastNotificationFrame,
+                      mac_banners::Invalidate};
+#else
 const Feature kToasts{"Toasts", &Config::Patches::toastbannerhooks, InstallToasts};
+#endif

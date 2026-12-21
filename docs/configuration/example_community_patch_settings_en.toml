@@ -43,6 +43,9 @@ alert_armada_created = "none"
 # Optional notification sound; none disables the alert. Requires Toast Banner Hooks.
 alert_defeat = "none"
 
+# Optional sound for a new private message from an unmuted sender. Requires Chat Patches.
+alert_private_message = "none"
+
 # Optional notification sound; none disables the alert. Requires Toast Banner Hooks.
 alert_victory = "none"
 
@@ -109,6 +112,10 @@ macos_navigation_mouse = false
 # Only allow the primary action when the selected target is visible in the current view.
 primary_requires_visible_target = false
 
+# Block Primary Action while the selected ship has queued targets.
+# Add to Queue, Clear Queue and Cancel Warp still work, even on a shared key.
+primary_protects_queue = false
+
 # Double-tap window in ms for 1-8 ship select/locate. Lower = faster, higher = slower. Default 500
 select_timer = 500
 
@@ -126,6 +133,9 @@ queue_enabled = true
 
 # If you prefer to use Scopely's hotkeys set this to true
 use_scopely_hotkeys = false
+# Show the game's Settings > Modify Shortcuts entry while the mod's shortcuts are in use.
+# It always shows when use_scopely_hotkeys is true or hotkeys_enabled is false.
+show_modify_shortcuts = false
 
 # Subgroup: Options
 # -----------------
@@ -133,7 +143,7 @@ use_scopely_hotkeys = false
 # Enable experimental features
 enable_experimental = false
 
-# The repair shortcut also claims free repair speedups and spends speedups down to the free time.
+# After starting a repair and asking for help, further presses of the repair shortcut open the speedups, spend them down to the free time, and take the free repair.
 repair_speedups = true
 
 # Save changes made in the in-game Mod settings to the configuration file. When disabled, those changes apply only for the current session.
@@ -177,6 +187,10 @@ ui_scale_viewer = 1.2
 
 # Subgroup: Fleet Labels
 # ----------------------
+
+# Show the first mod shortcut for selecting each of your ships in System View.
+# Keep the dock letter when mod hotkeys are off or the ship has no shortcut.
+ship_hotkey_badges = true
 
 # Label detail shown for non-player and unknown fleets in System View
 #   "native" - Use Scopely's Near/Middle/Far behaviour
@@ -314,16 +328,24 @@ artifactexchangehooks = true
 artifactsearchhooks = true
 audioeventhooks = true
 
+# Enable searching the Inbox's battle reports.
+battlelogsearchhooks = true
+
 # Enable the buff fixes
 bufffixhooks = true
 
 # Enable the Can build filter in ship construction.
 canbuildfilterhooks = true
 cargoformathooks = true
+# Enable the hooks for own-fleet OPC highlighting and mining estimates.
+opcindicatorhooks = true
 chatpatches = true
 
 # Enable chat player-title visibility hooks.
 chattitledisplayhooks = true
+
+# Enable listing new avatars, frames and player titles first.
+cosmeticsorthooks = true
 
 # Enable per-faction bulk claiming for Daily Goals
 dailyfactionbulkclaimhooks = true
@@ -340,11 +362,16 @@ galacticanomalytimerhooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
+# Enable the hooks that find the selected Haven building's action arc.
+havenbuildingnamehooks = true
+
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
 
 # Enable Haven zoom hooks.
 havenzoomhooks = true
+
+# Enable shortcut hooks and prevent keyboard confirmation of popups while typing.
 hotkeyhooks = true
 
 # Show cargo totals immediately instead of counting up
@@ -363,7 +390,19 @@ missionhudtweakshooks = true
 # Enable the in-game Mod settings panel.
 nativesettingshooks = true
 objecttracker = true
+
+# Enable the Hide max filter on the Officers screen.
+officerhidemaxhooks = true
+
+# Enable searching Officer Presets.
+officerpresetsearchhooks = true
+
+# Enable the reset buttons on Assign Officers.
+officerresethooks = true
 officersorthooks = true
+
+# Enable fading unavailable officers on Assign Officers.
+officerunavailablehooks = true
 panhooks = true
 
 # SHIFT+click a fleet dock ship tile to pin or unpin it; updates pinned ships.
@@ -381,8 +420,14 @@ queueaddressguardhooks = true
 # Enable automatic confirmation of the Excelsior Decloaking Deflector when configured.
 revealconfirmhooks = true
 
+# Enable the equipped technology icons on Swap Ship tiles.
+shiptechindicatorhooks = true
+
 # Enable searching store offers by name.
 storesearchhooks = true
+
+# Enable streamer mode's hooks.
+streamermodehooks = true
 syncpatches = true
 
 # Enable searching Forbidden Tech and Chaos Tech by name.
@@ -549,6 +594,9 @@ action_secondary = "TAB|MOUSE4"
 
 # V or Mouse2
 action_view = "V|MOUSE2"
+
+# Cycle an occupied node, its ship and its cargo. Omit to follow action_view, or use NONE to unbind.
+# cycle_mining_preview = "V|MOUSE2"
 
 # Requires Kir'Shara artifact
 toggle_queue = "CTRL-Q"
@@ -789,6 +837,9 @@ only_show_first_popup = false
 # Show the newest Haven help-history entries first.
 reverse_haven_history = true
 
+# Show the selected Haven building's name above its arc of actions
+show_haven_building_name = true
+
 # Subgroup: Auto Confirm
 # ----------------------
 
@@ -816,13 +867,18 @@ instant_warp_auto_jump = ""
 # Comma-separated ship hull names to always regular warp; use "*" for all ships or leave blank for none
 instant_warp_auto_warp = ""
 
+# Jump instead of warping when the warp would take at least this many seconds; 0 turns this off
+#   The jump is paid for without asking. Ships in the three lists above follow their list instead, and
+#   auto_confirm_instant_warp answers for shorter warps and when the ship cannot jump or you cannot pay for it.
+instant_warp_jump_after = 0
+
 # Subgroup: Banners
 # -----------------
 
 # Specifies types of banners you don't want to see (comma separated)
 disabled_banner_types = ""
 
-# Specifies banner types that should trigger notifications (comma separated)
+# Comma-separated banner types to forward as desktop notifications on Windows and macOS.
 notify_banner_types = ""
 
 # Subgroup: Chat
@@ -842,6 +898,9 @@ disable_veil_chat = false
 
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Hide the system name and level in the HUD, most of the player ID (Copy still copies all of it) and the names of bookmarks shared in chat, which keep their first letter, and keep alliance side chat from opening on login. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
+streamer_mode = false
 
 # Subgroup: Chest Purchases
 # -------------------------
@@ -882,6 +941,9 @@ double_click_to_assign_ship = false
 # Comma-separated ship names to always show first in the fleet management dock; pinned ships retain the active sort order
 pinned_ships = ""
 
+# Show the dock letter after the level on each drydock platform in the station's exterior view, such as "69 A"
+show_dock_letters = true
+
 # Subgroup: HUD
 # -------------
 
@@ -915,6 +977,9 @@ hud_q_trials = "auto"
 # Add search and Hide max filtering to the Artifact Gallery.
 artifact_search = true
 
+# Add a search box to filter the Inbox's battle reports by player, alliance, NPC and ship names.
+battlelog_search = true
+
 # Hide the Exchange All button in the Artifact Gallery
 disable_exchange_all = false
 
@@ -930,14 +995,36 @@ forbidden_tech_ship_name = true
 # Format abbreviated cargo values using Cargo Significant Decimals
 format_cargo_values = true
 
-# Show below-decks officers on scans, battle reports and the ship screen, plus Forbidden Tech and Chaos Tech for both sides in battle reports.
+# Show player ships' below-decks officers on scans, battle reports and the ship screen, where clicking them opens Assign Officers,
+# plus Forbidden Tech and Chaos Tech for both sides in battle reports.
 lower_decks = true
+
+# List new avatars, frames and player titles first on the avatar selection screen.
+new_cosmetics_first = true
+
+# Fade the officers on Assign Officers' list that sit on a ship out in space or on an away team.
+officer_grey_unavailable = true
+
+# Add a Hide max checkbox to the Officers screen that hides officers at their highest rank and level.
+officer_hide_max = true
+
+# Add a search box to filter Officer Presets by preset, synergy group and officer names.
+officer_preset_search = true
+
+# Add reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter clears the filter.
+officer_reset_buttons = true
 
 # Restore the Below Deck Ability officer sort option
 officer_sort = true
 
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
+
+# Show equipped Forbidden Tech on the left and Chaos Tech on the right of each Swap Ship tile.
+show_ship_tech_indicators = true
+
+# Add a dark background behind the icons for contrast.
+show_ship_tech_indicator_backgrounds = false
 
 # Add a search box to filter store offers by name.
 store_search = true
@@ -972,6 +1059,19 @@ show_hostile_cargo = true
 # Set to true to always show the rewards for selected ships/stations
 show_player_cargo = true
 
+# Start inspecting other players' occupied mining nodes when player cargo opens automatically.
+# Turn this off to start the inspection only with the mining preview shortcut.
+mining_preview_auto_open = true
+
+# Start with cargo, then show ship strength, then the mining card. False swaps the first two views.
+mining_preview_cargo_first = true
+
+# Highlight your deployed ships when their cargo exceeds the protected capacity.
+highlight_opc_fleets = true
+
+# Show when your mining ship will exceed protected capacity or finish the node safely.
+fleet_hud_opc_eta = true
+
 # Set to true to always show the rewards for selected ships/stations
 show_station_cargo = true
 
@@ -1004,6 +1104,9 @@ buffs = false
 
 # Do you want to sync building data?
 buildings = false
+
+# Sync the live events the game lists, your own progress in them, their texts and the contents of their reward chests. Requires mod 1.1.11 or newer.
+events = false
 
 # Sync fleet deployment data.
 fleets = false
@@ -1052,6 +1155,10 @@ store_orders = false
 
 # Do you want to sync owned forbidden tech data?
 tech = false
+
+# Sync the territories your own alliance holds or is taking over: the systems they cover, tier, weekly takeover windows
+# and the last takeover window. Nothing about other alliances. Requires mod 1.1.11 or newer.
+territories = false
 
 # Do you want to sync trait data?
 traits = false

@@ -78,6 +78,26 @@ struct ChatMessageListLocalViewController : il2cpp::Object {
   { return Field<"_inputField", unity::TMP_InputField*>(); }
 };
 
+struct ChatMessage : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "Message">;
+
+  il2cpp::CallResult<Il2CppString*> TrySenderId()
+  { return TryCall<"get_SenderId", Il2CppString*>(); }
+  il2cpp::CallResult<Il2CppString*> TryMessageId()
+  { return TryCall<"get_MessageId", Il2CppString*>(); }
+  il2cpp::CallResult<bool> TryIsPrivate()
+  { return TryCall<"get_IsPrivate", bool()>(); }
+  il2cpp::CallResult<bool> TryIsMuted()
+  { return TryCall<"get_IsMuted", bool()>(); }
+};
+
+struct ChatService : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Services", "ChatService">;
+
+  Il2CppString* CachedLocalUserId()
+  { return Field<"_cacheLocalUserID", Il2CppString*>(); }
+};
+
 struct FullScreenChatViewController : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Chat", "FullScreenChatViewController">;
 
@@ -104,4 +124,7 @@ struct UserProfileWidget : unity::Component {
 
 struct ChatMessageWidget : unity::Component {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Chat", "ChatMessageWidget">;
+
+  void SetWidgetData()
+  { Call<"SetWidgetData">(); }
 };

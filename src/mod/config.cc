@@ -4,6 +4,7 @@
 #include "config.h"
 
 #include "config_save.h"
+#include "features/desktop_notifications_mac.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -374,16 +375,41 @@ void ReadSyncTargets(Reader& reader, std::map<std::string, SyncTargetConfig>& sy
 // --- Files and activation ---
 
 std::unique_ptr<Config> current_config;
-// Track the last accepted TOML node separately from the live value so unrelated reloads keep session edits.
-toml::table timer_file_value;
-bool        timer_is_temporary = false;
+// The settings file as last applied, so an in-game edit knows which file value it overrides.
+toml::table applied_file;
 
-toml::table TimerFileValue(const toml::table& file)
+// The file's value for [section] key, as a one-key table that is empty when the key is missing.
+toml::table FileValue(const toml::table& file, std::string_view section, std::string_view key)
 {
   toml::table result;
-  if (const auto* node = file["graphics"]["mirror_space_timer"].node())
-    result.insert("mirror_space_timer", *node);
+  if (const auto* node = file[section][key].node())
+    result.insert(key, *node);
   return result;
+}
+
+// An in-game change that was not saved. Reloads keep it while the file's own value for the key is unchanged, so an
+// unrelated manual edit does not undo it.
+struct SessionEdit {
+  std::string section;
+  std::string key;
+  // The value as a one-key table, like file_value.
+  toml::table value;
+  toml::table file_value;
+};
+std::vector<SessionEdit> session_edits;
+
+void ForgetSessionEdit(std::string_view section, std::string_view key)
+{
+  std::erase_if(session_edits, [&](const SessionEdit& edit) { return edit.section == section && edit.key == key; });
+}
+
+// Records a value just written to the settings file, ahead of the reload that will read it.
+void NoteSavedValue(std::string_view section, std::string_view key, const toml::node& value)
+{
+  if (!applied_file.contains(section))
+    applied_file.insert(section, toml::table{});
+  if (auto* group = applied_file[section].as_table())
+    group->insert_or_assign(key, value);
 }
 
 // Detached sync workers can still read during static teardown, so the publication slot lives until process exit.
@@ -424,12 +450,52 @@ size_t SettingsOffset(std::string_view text, toml::source_position pos)
   return offset;
 }
 
-std::string WithBooleanSetting(const std::string& text, std::string_view section, std::string_view key, bool enabled)
+// The value as a TOML literal: true, 12, 0.6 or "text". Floats take their shortest exact form.
+std::string Literal(const toml::node& value)
+{
+  if (const auto* flag = value.as_boolean())
+    return flag->get() ? "true" : "false";
+  if (const auto* integer = value.as_integer())
+    return std::format("{}", integer->get());
+  if (const auto* number = value.as_floating_point()) {
+    if (!std::isfinite(number->get()))
+      throw std::runtime_error("only finite numbers are written");
+    auto text = std::format("{}", number->get());
+    return text.find_first_of(".e") == text.npos ? text + ".0" : text;
+  }
+  if (const auto* string = value.as_string()) {
+    std::string text = "\"";
+    for (const char c : string->get()) {
+      if (c == '"' || c == '\\')
+        text += '\\';
+      if (static_cast<unsigned char>(c) < 0x20)
+        throw std::runtime_error("control characters are not written");
+      text += c;
+    }
+    return text + '"';
+  }
+  throw std::runtime_error("only booleans, numbers and strings are written");
+}
+
+// The kinds a key may change between: a float setting accepts an integer literal, so either number replaces either.
+bool SameKind(const toml::node& current, const toml::node& value)
+{ return current.type() == value.type() || (current.is_number() && value.is_number()); }
+
+bool SameValue(const toml::node& a, const toml::node& b)
+{
+  toml::table left, right;
+  left.insert("v", a);
+  right.insert("v", b);
+  return left == right;
+}
+
+std::string WithSetting(const std::string& text, std::string_view section, std::string_view key,
+                        const toml::node& value)
 {
   const auto        original   = toml::parse(text);
   const auto*       group      = original.get_as<toml::table>(section);
   const auto        header     = std::format("[{}]", section);
-  const std::string literal    = enabled ? "true" : "false";
+  const std::string literal    = Literal(value);
   const std::string newline    = text.contains("\r\n") ? "\r\n" : "\n";
   const std::string assignment = std::string(key) + " = " + literal;
   std::string       edited     = text;
@@ -440,9 +506,9 @@ std::string WithBooleanSetting(const std::string& text, std::string_view section
       edited += newline;
     edited += header + newline + assignment + newline;
   } else if (const auto* current = group->get(key)) {
-    if (!current->is_boolean())
-      throw std::runtime_error(std::format("{}.{} is not a boolean", section, key));
-    if (current->value<bool>() == enabled)
+    if (!SameKind(*current, value))
+      throw std::runtime_error(std::format("{}.{} holds a different kind of value", section, key));
+    if (SameValue(*current, value))
       return text;
     const auto begin = SettingsOffset(text, current->source().begin);
     const auto end   = SettingsOffset(text, current->source().end);
@@ -463,7 +529,11 @@ std::string WithBooleanSetting(const std::string& text, std::string_view section
     }
   }
   // The only edit is one literal replacement or insertion. Verify the assignment landed in the intended table.
-  const auto value_is_set = [&] { return toml::parse(edited)[section][key].value<bool>() == enabled; };
+  const auto value_is_set = [&] {
+    const auto  parsed  = toml::parse(edited);
+    const auto* written = parsed[section][key].node();
+    return written && SameValue(*written, value);
+  };
   try {
     if (value_is_set())
       return edited;
@@ -477,12 +547,12 @@ std::string WithBooleanSetting(const std::string& text, std::string_view section
   return edited;
 }
 
-bool SaveBooleanSetting(std::string_view section, std::string_view key, bool enabled)
+bool SaveSetting(std::string_view section, std::string_view key, const toml::node& value)
 {
   try {
     const auto path     = File::Path(File::Config());
     const auto original = ReadConfigText(path);
-    const auto edited   = WithBooleanSetting(original, section, key, enabled);
+    const auto edited   = WithSetting(original, section, key, value);
     if (edited == original || ReplaceConfigText(path, edited, original))
       return true;
     spdlog::warn("[ModSettings] Settings changed while saving {}.{}", section, key);
@@ -523,7 +593,11 @@ void SaveEffective(const toml::table& effective, bool create_settings)
 {
   if (create_settings) {
     spdlog::info("creating {} with the default settings", File::Config());
-    Save(effective, File::Config(), false);
+    auto defaults = effective;
+    // An omitted mining binding tracks Action View. Save its resolved chord only in the runtime vars.
+    if (auto* shortcuts = defaults["shortcuts"].as_table())
+      shortcuts->erase("cycle_mining_preview");
+    Save(defaults, File::Config(), false);
   }
   spdlog::info("writing the settings in effect to {}", File::Vars());
   Save(effective, File::Vars(), true);
@@ -534,6 +608,14 @@ std::string_view NotificationSoundName(NotificationSound sound)
 {
   const auto found = std::ranges::find(kNotificationSounds, sound, &Choice<NotificationSound>::value);
   return found == std::end(kNotificationSounds) ? "none" : found->name;
+}
+
+std::vector<BannerType> BannerTypes()
+{
+  std::vector<BannerType> types;
+  for (const auto& [name, state] : kBannerTypes)
+    types.push_back({name, std::to_underlying(state)});
+  return types;
 }
 
 std::unique_ptr<Config> Config::Parse(const toml::table& file, toml::table& effective, bool log_values)
@@ -548,8 +630,15 @@ std::shared_ptr<const Config::Sync> Config::Sync::Get()
 
 void Config::Activate(std::unique_ptr<Config> next)
 {
+  // -streamer holds streamer mode on through every reload.
+  if (File::Streamer())
+    next->ui.streamer_mode = true;
   Shortcut::Set(std::move(next->shortcuts_));
   std::atomic_store_explicit(&sync_config, next->sync_, std::memory_order_release);
+#if __APPLE__
+  if (current_config && current_config->ui.notify_banner_types != next->ui.notify_banner_types)
+    mac_banners::Invalidate();
+#endif
   current_config = std::move(next);
 }
 
@@ -565,8 +654,10 @@ Config& Config::Get()
     const auto  create_settings = !file && !std::filesystem::exists(File::Path(File::Config()));
     const auto  raw             = std::move(file).value_or(toml::table{});
     auto        config          = Parse(raw, effective, loaded);
+    if (File::Streamer())
+      spdlog::info("streamer mode is on: the game was started with -streamer");
     SaveEffective(effective, create_settings);
-    timer_file_value = TimerFileValue(create_settings ? effective : raw);
+    applied_file = create_settings ? effective : raw;
     Activate(std::move(config));
   }
   return *current_config;
@@ -582,16 +673,21 @@ bool Config::Reload()
   std::unique_ptr<Config> next;
   toml::table             effective;
   try {
-    next                      = Parse(*file, effective, true);
-    auto       incoming       = TimerFileValue(*file);
-    const bool keep_temporary = timer_is_temporary && incoming == timer_file_value;
-    if (keep_temporary) {
-      next->graphics.mirror_space_timer = Get().graphics.mirror_space_timer;
-      effective["graphics"].as_table()->insert_or_assign("mirror_space_timer", next->graphics.mirror_space_timer);
+    // In-game edits stay over the file's values until the file changes the key they override.
+    auto kept = session_edits;
+    std::erase_if(kept,
+                  [&](const SessionEdit& edit) { return FileValue(*file, edit.section, edit.key) != edit.file_value; });
+    auto settings = *file;
+    for (const auto& edit : kept) {
+      if (!settings.contains(edit.section))
+        settings.insert(edit.section, toml::table{});
+      if (auto* group = settings[edit.section].as_table())
+        group->insert_or_assign(edit.key, *edit.value.get(edit.key));
     }
+    next = Parse(settings, effective, true);
     SaveEffective(effective, false);
-    timer_file_value   = std::move(incoming);
-    timer_is_temporary = keep_temporary;
+    applied_file  = *file;
+    session_edits = std::move(kept);
   } catch (const std::exception& e) {
     spdlog::error("could not apply {}: {}; keeping the current settings", File::Config(), e.what());
     return false;
@@ -606,23 +702,53 @@ bool Config::Reload()
 
 bool Config::SetSaveSettings(bool enabled)
 {
-  if (!SaveBooleanSetting("control", "save_settings", enabled))
+  const toml::value<bool> value(enabled);
+  if (!SaveSetting("control", "save_settings", value))
     return false;
+  NoteSavedValue("control", "save_settings", value);
+  ForgetSessionEdit("control", "save_settings");
   Get().control.save_settings = enabled;
   return true;
 }
 
-bool Config::SetMirrorSpaceTimer(bool enabled)
+bool Config::SetValue(std::string_view section, std::string_view key, const toml::node& value,
+                      const std::function<void(Config&)>& apply)
 {
-  auto& config = Get();
-  if (config.control.save_settings) {
-    if (!SaveBooleanSetting("graphics", "mirror_space_timer", enabled))
+  if (Get().control.save_settings) {
+    if (!SaveSetting(section, key, value))
       return false;
-    timer_file_value.insert_or_assign("mirror_space_timer", enabled);
+    NoteSavedValue(section, key, value);
+    ForgetSessionEdit(section, key);
+  } else {
+    ForgetSessionEdit(section, key);
+    toml::table one;
+    one.insert(key, value);
+    session_edits.push_back(
+        {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
   }
-  timer_is_temporary                 = !config.control.save_settings;
-  config.graphics.mirror_space_timer = enabled;
+  // Reading the file again applies the value with its checks and derived settings, such as shortcut bindings. An
+  // unreadable file keeps the current settings, so the value is applied to them directly.
+  if (!Reload()) {
+#if __APPLE__
+    if (section == "ui" && key == "notify_banner_types")
+      mac_banners::Invalidate();
+#endif
+    apply(Get());
+  }
   return true;
+}
+
+std::string Config::SettingText(std::string_view section, std::string_view key)
+{
+  for (const auto& edit : session_edits)
+    if (edit.section == section && edit.key == key)
+      return edit.value[key].value_or(std::string());
+  return applied_file[section][key].value_or(std::string());
+}
+
+bool Config::SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled)
+{
+  return SetValue(section, key, toml::value<bool>(enabled), [&live, enabled](Config&) { live = enabled; });
 }
 
 void Config::ReloadIfChanged()
@@ -668,14 +794,18 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"artifactexchangehooks", &Patches::artifactexchangehooks},
       {"artifactsearchhooks", &Patches::artifactsearchhooks},
       {"audioeventhooks", &Patches::audioeventhooks},
+      {"battlelogsearchhooks", &Patches::battlelogsearchhooks},
       {"bufffixhooks", &Patches::bufffixhooks},
       {"cargoformathooks", &Patches::cargoformathooks},
+      {"opcindicatorhooks", &Patches::opcindicatorhooks},
       {"chatpatches", &Patches::chatpatches},
       {"chattitledisplayhooks", &Patches::chattitledisplayhooks},
+      {"cosmeticsorthooks", &Patches::cosmeticsorthooks},
       {"dailyfactionbulkclaimhooks", &Patches::dailyfactionbulkclaimhooks},
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
       {"exocompsearchhooks", &Patches::exocompsearchhooks},
       {"storesearchhooks", &Patches::storesearchhooks},
+      {"streamermodehooks", &Patches::streamermodehooks},
       {"canbuildfilterhooks", &Patches::canbuildfilterhooks},
       {"techsearchhooks", &Patches::techsearchhooks},
       {"forbiddentechconfirmhooks", &Patches::forbiddentechconfirmhooks},
@@ -684,6 +814,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"galacticanomalytimerhooks", &Patches::galacticanomalytimerhooks},
       {"game_version", &Patches::game_version},
       {"giftsbulkclaimhooks", &Patches::giftsbulkclaimhooks},
+      {"havenbuildingnamehooks", &Patches::havenbuildingnamehooks},
       {"havenhistoryhooks", &Patches::havenhistoryhooks},
       {"havenzoomhooks", &Patches::havenzoomhooks},
       {"hotkeyhooks", &Patches::hotkeyhooks},
@@ -696,13 +827,18 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"missionhudtweakshooks", &Patches::missionhudtweakshooks},
       {"nativesettingshooks", &Patches::nativesettingshooks},
       {"objecttracker", &Patches::objecttracker},
+      {"officerhidemaxhooks", &Patches::officerhidemaxhooks},
+      {"officerpresetsearchhooks", &Patches::officerpresetsearchhooks},
+      {"officerresethooks", &Patches::officerresethooks},
       {"officersorthooks", &Patches::officersorthooks},
+      {"officerunavailablehooks", &Patches::officerunavailablehooks},
       {"panhooks", &Patches::panhooks},
       {"pinnedshipclicktoggle", &Patches::pinnedshipclicktoggle},
       {"pinnedshiphooks", &Patches::pinnedshiphooks},
       {"protoschemahooks", &Patches::protoschemahooks},
       {"queueaddressguardhooks", &Patches::queueaddressguardhooks},
       {"revealconfirmhooks", &Patches::revealconfirmhooks},
+      {"shiptechindicatorhooks", &Patches::shiptechindicatorhooks},
       {"syncpatches", &Patches::syncpatches},
       {"tempcrashfixes", &Patches::tempcrashfixes},
       {"testpatches", &Patches::testpatches},
@@ -723,11 +859,13 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
                             "control.queue_address_guard", "advanced.queue.thin_queue_protection"})
       r.Retired(path, "control.kirshara_fixes switches all the queue fixes");
   r.Read("control", "primary_requires_visible_target", control.primary_requires_visible_target);
+  r.Read("control", "primary_protects_queue", control.primary_protects_queue);
   r.Read("control", "queue_enabled", control.queue_enabled);
   r.Read("control", "save_settings", control.save_settings);
   r.Read("control", "hotkeys_enabled", control.hotkeys_enabled);
   r.Read("control", "hotkeys_extended", control.hotkeys_extended);
   r.Read("control", "use_scopely_hotkeys", control.use_scopely_hotkeys);
+  r.Read("control", "show_modify_shortcuts", control.show_modify_shortcuts);
   r.Read("control", "macos_navigation_mouse", control.macos_navigation_mouse);
   r.Read("control", "select_timer", control.select_timer);
   r.Read("control", "repair_speedups", control.repair_speedups);
@@ -751,6 +889,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   };
   read_label("zoom_label_player", g.zoom_label_player);
   read_label("zoom_label_non_player", g.zoom_label_non_player);
+  r.Read("graphics", "ship_hotkey_badges", g.ship_hotkey_badges);
   r.Read("graphics", "free_resize", g.free_resize);
   r.Read("graphics", "allow_cursor", g.allow_cursor);
   r.Read("graphics", "keyboard_zoom_speed", g.keyboard_zoom_speed);
@@ -824,6 +963,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   // The alerts play from the toast hooks.
   if (has_audio_alert && !patches.toastbannerhooks)
     spdlog::warn("audio alerts need patches.toastbannerhooks = true; they stay silent");
+  r.Choose("audio", "alert_private_message", audio.alert_private_message, kNotificationSounds);
 
   // [ui]
   auto& u = ui;
@@ -833,6 +973,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_preview_recall", u.disable_preview_recall);
   r.Read("ui", "only_show_first_popup", u.only_show_first_popup);
   r.Read("ui", "reverse_haven_history", u.reverse_haven_history);
+  r.Read("ui", "show_haven_building_name", u.show_haven_building_name);
   r.Read("ui", "disable_move_keys", u.disable_move_keys);
   r.Read("ui", "disable_toast_banners", u.disable_toast_banners);
   r.ReadValid("ui", "default_chat_width", u.default_chat_width, [](float v) { return std::isfinite(v) && v >= 0.0f; });
@@ -840,25 +981,36 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_galaxy_chat", u.disable_galaxy_chat);
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "show_player_title", u.show_player_title);
+  r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);
   r.Choose("ui", "auto_confirm_instant_warp", u.auto_confirm_instant_warp, kInstantWarp);
+  r.Read("ui", "instant_warp_jump_after", u.instant_warp_jump_after);
   u.instant_warp_auto_jump  = ReadShipFilter(r, "instant_warp_auto_jump");
   u.instant_warp_auto_warp  = ReadShipFilter(r, "instant_warp_auto_warp");
   u.instant_warp_always_ask = ReadShipFilter(r, "instant_warp_always_ask");
   // "*" pins nothing.
   u.pinned_ships = ReadShipFilter(r, "pinned_ships").names;
+  r.Read("ui", "show_ship_tech_indicators", u.show_ship_tech_indicators);
+  r.Read("ui", "show_ship_tech_indicator_backgrounds", u.show_ship_tech_indicator_backgrounds);
   r.Read("ui", "double_click_to_assign_ship", u.double_click_to_assign_ship);
   r.Read("ui", "dock_syncmanagement", u.dock_syncmanagement);
+  r.Read("ui", "show_dock_letters", u.show_dock_letters);
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
+  r.Read("ui", "battlelog_search", u.battlelog_search);
+  r.Read("ui", "officer_preset_search", u.officer_preset_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);
+  r.Read("ui", "officer_hide_max", u.officer_hide_max);
   r.Read("ui", "tech_search", u.tech_search);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
+  r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);
+  r.Read("ui", "officer_reset_buttons", u.officer_reset_buttons);
+  r.Read("ui", "officer_grey_unavailable", u.officer_grey_unavailable);
   r.Read("ui", "lower_decks", u.lower_decks);
   r.Read("ui", "arrow_keys_to_select_ship", u.arrow_keys_to_select_ship);
   r.Read("ui", "auto_confirm_ft_upgrade", u.auto_confirm_ft_upgrade);
@@ -870,6 +1022,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "extend_donation_max", u.extend_donation_max);
   r.Read("ui", "show_cargo_default", u.show_cargo_default);
   r.Read("ui", "show_player_cargo", u.show_player_cargo);
+  r.Read("ui", "mining_preview_auto_open", u.mining_preview_auto_open);
+  r.Read("ui", "mining_preview_cargo_first", u.mining_preview_cargo_first);
+  r.Read("ui", "highlight_opc_fleets", u.highlight_opc_fleets);
+  r.Read("ui", "fleet_hud_opc_eta", u.fleet_hud_opc_eta);
   r.Read("ui", "show_station_cargo", u.show_station_cargo);
   r.Read("ui", "show_hostile_cargo", u.show_hostile_cargo);
   r.Read("ui", "show_armada_cargo", u.show_armada_cargo);

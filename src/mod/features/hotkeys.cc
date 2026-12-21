@@ -7,6 +7,7 @@
 #include "shortcuts.h"
 
 #include "game/app.h"
+#include "game/chat.h"
 #include "game/ui.h"
 
 #include <il2cpp/hook.h>
@@ -181,6 +182,39 @@ bool SwallowEscape()
   return false;
 }
 
+// --- Popup confirmation ---
+
+int32_t chat_submit_frame = -1;
+
+// Popup confirmation has its own input action, independent of the game's configurable shortcuts.
+void KeyboardConfirmHandler_OnConfirmPerformed_Hook(auto original, KeyboardConfirmHandler* _this,
+                                                    unity::InputActionCallbackContext context)
+{
+  const int32_t frame = unity::Time::frameCount();
+  // The original invokes the popup click. A chat submit still owns its Enter after TMP clears focus.
+  if (frame >= 0 && frame != chat_submit_frame && !unity::Key::IsInputFocused(frame))
+    original(_this, context);
+}
+
+void ChatMessageListLocalViewController_OnSubmit_Hook(auto original, ChatMessageListLocalViewController* _this,
+                                                      Il2CppString* text)
+{
+  // TMP deactivates the field after emitting submit. The popup can receive the same Enter after that.
+  chat_submit_frame = unity::Time::frameCount();
+  original(_this, text);
+}
+
+bool InstallKeyboardConfirm()
+{
+  il2cpp::HookSet hooks("KeyboardConfirm");
+  IL2CPP_STAGE(hooks,
+               KeyboardConfirmHandler::Class::Method<void(unity::InputActionCallbackContext)>("OnConfirmPerformed"),
+               KeyboardConfirmHandler_OnConfirmPerformed_Hook);
+  IL2CPP_STAGE(hooks, ChatMessageListLocalViewController::Class::Method<void(Il2CppString*)>("OnSubmit"),
+               ChatMessageListLocalViewController_OnSubmit_Hook);
+  return hooks.Commit();
+}
+
 // --- Scopely hotkeys ---
 
 // With Scopely hotkeys off, the game never registers its own input actions, so its shortcuts cannot fire.
@@ -226,7 +260,16 @@ bool HandleShortcuts()
 {
   if (!hotkeys_installed)
     return false;
+  RetireFleetReplay();
   auto& config = Config::Get();
+
+  // A panel of the mod's has the keyboard, and may be recording any key. Escape closes the panel, not the screen.
+  if (unity::Key::IsInputHeld()) {
+    if (!unity::Key::Pressed(unity::KeyCode::Escape))
+      return false;
+    unity::Key::ClearInputFocus();
+    return true;
+  }
 
   if (Shortcut::IsDown(Action::kDisableHotKeys)) {
     HideKeybindBadges();
@@ -302,3 +345,4 @@ bool HandleShortcuts()
 
 const Feature kHotkeys{"Hotkeys", &Config::Patches::hotkeyhooks, InstallHotkeys, SettingsTutorialInputFrame,
                        ResetHotkeys};
+const Feature kKeyboardConfirm{"KeyboardConfirm", &Config::Patches::hotkeyhooks, InstallKeyboardConfirm};

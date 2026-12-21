@@ -15,8 +15,34 @@
 #include <string>
 #include <vector>
 
+// An officer type's fixed data.
+struct OfficerSpec : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "OfficerSpec">;
+
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+  // The id that names the officer's synergy group in the game's texts.
+  int64_t SynergyLocaId()
+  { return Get<"SynergyLocaId", int64_t>(); }
+};
+
 struct Officer : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "Officer">;
+
+  // The officer's id, which its names are looked up by.
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
+  OfficerSpec* Spec()
+  { return Get<"Spec", OfficerSpec*>(); }
+
+  // At the officer's highest rank and level.
+  bool IsMaxed()
+  { return Call<"IsMaxed", bool>(); }
+  // The ship the officer sits on, or null. Named after the property, so the type needs `::` here.
+  ::FleetPlayerData* AssignedFleet()
+  { return Get<"AssignedFleet", ::FleetPlayerData*>(); }
+  bool IsAssignedToAwayTeam()
+  { return Get<"IsAssignedToAwayTeam", bool>(); }
 };
 
 // A scanned or own ship as the scan screen shows it.
@@ -34,6 +60,11 @@ struct TargetData : il2cpp::Object {
   { return Get<"PlayerFleetData", ::FleetPlayerData*>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
+  // A player's or an alliance's station, rather than a ship.
+  bool IsStarbase()
+  { return Get<"IsStarbase", bool>(); }
+  bool IsAllianceStarbase()
+  { return Get<"IsAllianceStarbase", bool>(); }
   // The ship's level, shown by its name.
   int32_t TargetLevel()
   { return Get<"TargetLevel", int32_t>(); }
@@ -56,6 +87,9 @@ struct TargetDataContext : il2cpp::Object {
 
   TargetData* targetData()
   { return Field<"TargetData", TargetData*>(); }
+  // The battle scanned for: a fight with hostiles or with players. A report reads its own.
+  ::BattleType battleType()
+  { return Field<"BattleType", ::BattleType>(); }
 };
 
 // One officer's portrait tile.
@@ -111,6 +145,8 @@ struct ForbiddenTechSlotContext : il2cpp::Object {
 struct ForbiddenTechSlotWidget : Widget<ForbiddenTechSlotContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ForbiddenTechs", "ForbiddenTechSlotWidget">;
 
+  ImageSelector* tokenImage()
+  { return Field<"_tokenImage", ImageSelector*>(); }
   il2cpp::Object* DataProvider()
   { return Get<"DataProvider", il2cpp::Object*>(); }
   void BindDataContext(il2cpp::Object* provider, ForbiddenTechSlotContext* context)

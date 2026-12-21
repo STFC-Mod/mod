@@ -27,6 +27,19 @@
 
 namespace il2cpp
 {
+// Checked calls distinguish an observed zero or null reference from a failed observation.
+template <typename R> struct CallResult {
+  bool     succeeded = false;
+  R        value{};
+  explicit operator bool() const noexcept
+  { return succeeded; }
+};
+template <> struct CallResult<void> {
+  bool     succeeded = false;
+  explicit operator bool() const noexcept
+  { return succeeded; }
+};
+
 // --- Diagnostics ---
 
 // Missing classes and members, and signatures that no longer match the binding, are reported
@@ -295,6 +308,31 @@ namespace detail
     return R();
   }
 
+  template <typename R, typename... A>
+  CallResult<R> TryInvoke(const MethodInfo* method, Il2CppObject* target, A... args)
+  {
+    if (!method || !target)
+      return {};
+    if (method->flags & METHOD_ATTRIBUTE_VIRTUAL)
+      method = il2cpp_object_get_virtual_method(target, method);
+    if (!method || !method->invoker_method)
+      return {};
+    void* argv[]    = {ToBoxedArgument(args)..., nullptr};
+    void* receiver  = il2cpp_class_is_valuetype(method->klass) ? il2cpp_object_unbox(target) : target;
+    bool  succeeded = false;
+    auto* result    = InvokeBoxed(method, receiver, argv, &succeeded);
+    if (!succeeded)
+      return {};
+    if constexpr (std::is_void_v<R>) {
+      return {true};
+    } else {
+      if constexpr (!std::is_pointer_v<R>)
+        if (!result)
+          return {};
+      return {true, FromBoxed<R>(result)};
+    }
+  }
+
   // Call<"Name", F>: F is either the result type, with parameters taken from the argument types (CallOf<R, A...>),
   // or a full signature R(P...). Param converts each argument to P with brace initialization, which rejects
   // narrowing, and turns a T& parameter into the std::reference_wrapper the deduced form uses for ref/out.
@@ -317,6 +355,11 @@ namespace detail
     {
       static_assert(sizeof...(A) == sizeof...(P), "argument count does not match the signature");
       return Invoke<R, typename Param<P>::Type...>(method, target, Param<P>::From(std::forward<A>(args))...);
+    }
+    template <typename... A> static CallResult<R> TryRun(const MethodInfo* method, Il2CppObject* target, A&&... args)
+    {
+      static_assert(sizeof...(A) == sizeof...(P), "argument count does not match the signature");
+      return TryInvoke<R, typename Param<P>::Type...>(method, target, Param<P>::From(std::forward<A>(args))...);
     }
   };
   template <typename F, typename... A> struct CallOf : MethodCall<F(A...)> {};
@@ -504,6 +547,12 @@ struct Object : Il2CppObject {
     auto* method = detail::Lookup<Self>(self, [](Il2CppClass* klass) { return Sig::Resolve(klass, N.View(), false); });
     return Sig::Run(method, &self, std::forward<A>(args)...);
   }
+  template <Name N, typename F = void, typename Self, typename... A> auto TryCall(this Self& self, A&&... args)
+  {
+    using Sig    = detail::CallOf<F, std::decay_t<A>...>;
+    auto* method = detail::Lookup<Self>(self, [](Il2CppClass* klass) { return Sig::Resolve(klass, N.View(), false); });
+    return Sig::TryRun(method, &self, std::forward<A>(args)...);
+  }
 
   template <typename T> bool Is() const
   {
@@ -525,6 +574,18 @@ template <typename T, typename... A> T* New(A... args)
     return nullptr;
   auto* object = static_cast<T*>(il2cpp_object_new(T::Class::Raw()));
   detail::Invoke<void>(ctor, object, args...);
+  return object;
+}
+
+// A new instance of a runtime class that has no binding, such as an inflated generic named by a parameter type,
+// built by its parameterless constructor. Null when the class or constructor is missing.
+inline Object* NewInstance(Il2CppClass* klass)
+{
+  const auto* ctor = klass ? detail::ResolveMethod(klass, ".ctor", detail::SignatureOf<void>(), false) : nullptr;
+  if (!ctor)
+    return nullptr;
+  auto* object = static_cast<Object*>(il2cpp_object_new(klass));
+  detail::Invoke<void>(ctor, object);
   return object;
 }
 
@@ -631,6 +692,8 @@ template <typename T> struct List : Object {
   { Call<"set_Item">(index, value); }
   void Add(T value)
   { Call<"Add">(value); }
+  void Insert(int32_t index, T value)
+  { Call<"Insert">(index, value); }
   void RemoveAt(int32_t index)
   { Call<"RemoveAt">(index); }
   void Clear()

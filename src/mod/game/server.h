@@ -4,12 +4,20 @@
 // server models and services the mod reads, such as battle results, hull specs, buffs and events.
 
 #include "app.h"
+#include "ui.h"
 
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
 #include <span>
 #include <string>
+
+struct Job : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "Job">;
+
+  int32_t Id()
+  { return Get<"Id", int32_t>(); }
+};
 
 struct ByteString : il2cpp::Object {
   using Class = il2cpp::Class<"Google.Protobuf", "Google.Protobuf", "ByteString">;
@@ -400,6 +408,8 @@ enum class HullType : int32_t {
 struct IdRefs : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "IdRefs">;
 
+  int64_t ArtId()
+  { return Get<"ArtId", int64_t>(); }
   Il2CppString* locaStringId()
   { return Field<"_locaStringId", Il2CppString*>(); }
   int64_t locaId()
@@ -433,6 +443,8 @@ struct HullSpec : il2cpp::Object {
 
 // IShipModel, read on each ship's runtime class.
 struct ShipModel : il2cpp::Object {
+  int64_t Id()
+  { return Get<"Id", int64_t>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
   float HullDamage()
@@ -458,6 +470,8 @@ struct ForbiddenTechTier : il2cpp::Object {
 struct ForbiddenTechSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTechSpec">;
 
+  ::IdRefs* IdRefs()
+  { return Get<"IdRefs", ::IdRefs*>(); }
   int64_t Id()
   { return Get<"Id", int64_t>(); }
   // The kind of ship slot the tech fits: EntitySlot::kForbiddenTechSlot or kChaosTechSlot.
@@ -506,6 +520,14 @@ struct UserProfileManager : MonoSingleton<UserProfileManager> {
   { return Call<"GetLocalUserProfile", UserProfile*>(); }
 };
 
+// Shows the local player's id; SetPlayerIdToText(enabled) fills its label.
+struct PlayerIdViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.UI", "PlayerIdViewController">;
+
+  TextLocalizer* textLocalizer()
+  { return Field<"_textLocalizer", TextLocalizer*>(); }
+};
+
 enum class BattleType : int32_t {
   Fleet                       = 0,
   Base                        = 1,
@@ -524,9 +546,20 @@ enum class BattleType : int32_t {
   PvpCuttingBeam              = 14,
   PveChainShot                = 15,
   PvpChainShot                = 16,
+  ArmadaOutpost               = 17,
+  DefensiveOutpost            = 18,
 };
 
-// What a battle toast's Data is.
+struct AllianceProfile : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "AllianceProfile">;
+
+  Il2CppString* name()
+  { return Field<"name_", Il2CppString*>(); }
+  Il2CppString* tag()
+  { return Field<"tag_", Il2CppString*>(); }
+};
+
+// What a battle toast's Data is, and what the Inbox lists battle reports by.
 struct BattleResultHeader : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BattleResultHeader">;
 
@@ -535,6 +568,11 @@ struct BattleResultHeader : il2cpp::Object {
   { return static_cast<UserProfile*>(Get<"PlayerUserProfile", Il2CppObject*>()); }
   UserProfile* EnemyUserProfile()
   { return static_cast<UserProfile*>(Get<"EnemyUserProfile", Il2CppObject*>()); }
+  // Null when the enemy has no alliance.
+  AllianceProfile* EnemyAllianceProfile()
+  { return static_cast<AllianceProfile*>(Get<"EnemyAllianceProfile", Il2CppObject*>()); }
+  int64_t ID()
+  { return Get<"ID", int64_t>(); }
   SpecService* specService()
   { return static_cast<SpecService*>(Field<"_specService", Il2CppObject*>()); }
   // The BattleType property; named Type so it does not hide the enum.
@@ -606,6 +644,8 @@ struct ResourceSpec : il2cpp::Object {
 struct ForbiddenTech : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ForbiddenTech">;
 
+  ::ForbiddenTechSpec* ForbiddenTechSpec()
+  { return Get<"ForbiddenTechSpec", ::ForbiddenTechSpec*>(); }
   int64_t Id()
   { return Get<"Id", int64_t>(); }
 };
@@ -618,6 +658,17 @@ struct ForbiddenTechSlotParams : il2cpp::Object {
   { return Get<"OwnerId", int64_t>(); }
 };
 
+// A saved officer preset as the server keeps it.
+struct OfficerPresetSlotParams : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "OfficerPresetSlotParams">;
+
+  Il2CppString* Name()
+  { return Get<"Name", Il2CppString*>(); }
+  // The crew by seat, captain first. A RepeatedField<long>, which lists like a List.
+  il2cpp::List<int64_t>* OfficerIds()
+  { return Get<"OfficerIds", il2cpp::List<int64_t>*>(); }
+};
+
 // What an exocomp is and does.
 struct ConsumableSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ConsumableSpec">;
@@ -626,6 +677,8 @@ struct ConsumableSpec : il2cpp::Object {
   std::string Name()
   { return il2cpp::ToUtf8(Get<"Name", Il2CppString*>()); }
 };
+
+struct Officer;
 
 struct InventoryItem : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "InventoryItem">;
@@ -653,6 +706,9 @@ struct InventoryItem : il2cpp::Object {
   // Named after the property, so the type needs `::` here.
   ::ForbiddenTech* ForbiddenTech()
   { return Get<"ForbiddenTech", ::ForbiddenTech*>(); }
+  // Set for officers.
+  ::Officer* Officer()
+  { return Get<"Officer", ::Officer*>(); }
 };
 
 // The context of a cargo bar.

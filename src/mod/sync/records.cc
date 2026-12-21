@@ -5,6 +5,7 @@
 #include "text.h"
 
 #include <Digit.PrimePlatform.Content.pb.h>
+#include <Digit.PrimePlatform.Models.pb.h>
 #include <Digit.PrimeServer.Models.pb.h>
 #include <google/protobuf/repeated_field.h>
 #include <stfc.sync.pb.h>
@@ -717,6 +718,12 @@ namespace
         Update::kReplace);
   }
 
+  // The territory processors, defined below with the own alliance they filter by.
+  void ProcessTerritoryStaticData(const Input& input);
+  void ProcessTerritoryAllianceSlots(const Input& input);
+  void ProcessAllTerritoryTakeovers(const Input& input);
+  void ProcessTerritoryTakeover(const Input& input);
+
   // The processor for each response kind.
   struct Route {
     EntityGroup::Kind type;
@@ -732,6 +739,10 @@ namespace
       {EntityGroup::Kind::AllianceProfiles, CacheAllianceNames, true},
       {EntityGroup::Kind::AllianceDetails, ProcessAllianceLeague},
       {EntityGroup::Kind::GlobalActiveBuffs, ProcessBuffs},
+      {EntityGroup::Kind::TerritoryStaticData, ProcessTerritoryStaticData},
+      {EntityGroup::Kind::TerritoryAllianceSlots, ProcessTerritoryAllianceSlots},
+      {EntityGroup::Kind::TerritoryAllTakeovers, ProcessAllTerritoryTakeovers},
+      {EntityGroup::Kind::TerritoryTakeover, ProcessTerritoryTakeover},
       {EntityGroup::Kind::AllianceGetGameProperties, ProcessAllianceGameProperties},
       {EntityGroup::Kind::StarbaseModules, ProcessStarbaseModules},
       {EntityGroup::Kind::MyDeployedFleets, ProcessDeployedFleets},
@@ -835,6 +846,159 @@ namespace
     uint64_t generation = 0;
     int64_t  id         = 0;
   } own_alliance;
+
+  // What this session's territory responses said, kept because the own alliance's territories are assembled from
+  // several of them and they arrive in any order. Static data and takeover windows cover every territory; only the
+  // own alliance's are ever published, and nothing else about the other territories is kept: no owner, no score.
+  struct TerritoryCache {
+    uint64_t generation = 0;
+    // Territory id -> {node_ids, tier, takeover_periods}, from the static data.
+    std::map<int64_t, json> specs;
+    bool                    has_specs = false;
+    // The territory slots of one alliance: territory id -> slot state.
+    int64_t                slots_alliance = 0;
+    std::map<int64_t, int> slots;
+    bool                   has_slots = false;
+    // Territory id -> the last takeover window the game reported, as epoch seconds {start, end}.
+    std::map<int64_t, std::pair<int64_t, int64_t>> windows;
+    // The last own alliance the profile listed in this session, 0 until it listed one.
+    int64_t alliance_seen = 0;
+  } territory_cache;
+
+  TerritoryCache& Territories(uint64_t generation)
+  {
+    if (territory_cache.generation != generation) {
+      territory_cache            = {};
+      territory_cache.generation = generation;
+    }
+    return territory_cache;
+  }
+
+  // One record per territory the own alliance holds or is taking over, replacing the previous set: a territory that
+  // is no longer in it is reported as lost. Nothing is sent until the own alliance is known, its slots have arrived
+  // for that alliance and the static data has been read.
+  void PublishTerritories(uint64_t generation)
+  {
+    const auto& cache = Territories(generation);
+    if (own_alliance.generation != generation || own_alliance.id <= 0 || !cache.has_specs || !cache.has_slots
+        || cache.slots_alliance != own_alliance.id)
+      return;
+    RecordSet records;
+    for (const auto& [id, state] : cache.slots) {
+      const auto spec = cache.specs.find(id);
+      if (spec == cache.specs.end()) {
+        logging::Debug("process", "territory", "not sent: the static data does not list the territory");
+        continue;
+      }
+      // A state this version does not know goes out as its number, so a new one is not lost.
+      const json name   = state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_OWNED      ? json("owned")
+                          : state == pb::AllianceAssignedTerritorySlot::TERRITORYSLOTSTATE_TAKEOVER ? json("takeover")
+                                                                                                    : json(state);
+      auto       record = spec->second;
+      record["territory_id"]  = id;
+      record["state"]         = name;
+      const auto window       = cache.windows.find(id);
+      record["last_takeover"] = window == cache.windows.end()
+                                    ? json(nullptr)
+                                    : json{{"start", window->second.first}, {"end", window->second.second}};
+      records[id]             = std::move(record);
+    }
+    Publish(Stream::kTerritories, std::move(records), generation, Update::kReplace);
+  }
+
+  // The territory the response is about, from the static data: the nodes (systems) it covers, its tier and its
+  // weekly takeover windows (weekday 0 is Sunday, the start hour is UTC).
+  void ProcessTerritoryStaticData(const Input& input)
+  {
+    const auto response = Parse<pb::TerritoriesStaticDataResponse>(input, "territory static data");
+    if (!response)
+      return;
+    auto& cache = Territories(input.generation);
+    for (const auto& [key, territory] : response->territories()) {
+      auto periods = json::array();
+      for (const auto& period : territory.takeoverperiods())
+        periods.push_back({{"weekday", period.weekday()},
+                           {"start_hour_utc", period.starthour()},
+                           {"duration_min", period.duration()},
+                           {"type", period.type()}});
+      // Merged, not replaced: a response that lists fewer territories must not make held ones unknown.
+      cache.specs[territory.territoryid() ? territory.territoryid() : key] = {
+          {"node_ids", territory.nodeids()}, {"tier", territory.tier()}, {"takeover_periods", std::move(periods)}};
+    }
+    cache.has_specs = true;
+    PublishTerritories(input.generation);
+  }
+
+  // The territories one alliance holds or is taking over. Only the own alliance's slots are used.
+  void ProcessTerritoryAllianceSlots(const Input& input)
+  {
+    const auto response = Parse<pb::AllianceTerritorySlotsResponse>(input, "territory alliance slots");
+    if (!response || !response->has_allianceterritoryslots())
+      return;
+    const auto& slots = response->allianceterritoryslots();
+    // Once the own alliance is known another alliance's slots are not even cached.
+    if (own_alliance.generation == input.generation && own_alliance.id > 0 && slots.allianceid() != own_alliance.id)
+      return;
+    auto& cache          = Territories(input.generation);
+    cache.slots_alliance = slots.allianceid();
+    cache.slots.clear();
+    for (const auto& [key, slot] : slots.assignedslots())
+      cache.slots[slot.territoryid()] = static_cast<int>(slot.state());
+    cache.has_slots = true;
+    PublishTerritories(input.generation);
+  }
+
+  // The own profile listed `id` as the own alliance. Leaving the alliance or joining another one ends the old set: the
+  // cached slots go and an empty set replaces the records, so each held territory is reported as lost. Only a change
+  // from an alliance this session has seen counts, so a profile that lists none (or one not yet filled in) at login
+  // removes nothing; the new alliance's own slots, if already read, are kept.
+  void OwnAllianceListed(uint64_t generation, int64_t id)
+  {
+    auto&         cache  = Territories(generation);
+    const int64_t before = std::exchange(cache.alliance_seen, std::max<int64_t>(id, 0));
+    if (before == 0 || before == cache.alliance_seen || cache.slots_alliance == cache.alliance_seen)
+      return;
+    cache.slots.clear();
+    cache.has_slots = false;
+    Publish(Stream::kTerritories, {}, generation, Update::kReplace);
+  }
+
+  // Remembers a takeover window of any territory; its scores are never read. False when it changed nothing.
+  bool RememberTakeover(TerritoryCache& cache, const pb::TerritoryTakeover& takeover)
+  {
+    if (takeover.territoryid() == 0 || !takeover.has_starttime() || !takeover.has_endtime()
+        || takeover.starttime().seconds() <= 0 || takeover.endtime().seconds() <= 0)
+      return false;
+    const std::pair window{takeover.starttime().seconds(), takeover.endtime().seconds()};
+    auto&           known = cache.windows[takeover.territoryid()];
+    if (known == window)
+      return false;
+    known = window;
+    return true;
+  }
+
+  // Every territory's takeover, on the map screen.
+  void ProcessAllTerritoryTakeovers(const Input& input)
+  {
+    const auto response = Parse<pb::AllTerritoryTakeoversResponse>(input, "territory takeovers");
+    if (!response)
+      return;
+    auto& cache   = Territories(input.generation);
+    bool  changed = false;
+    for (const auto& [key, takeover] : response->territorytakeovers())
+      changed |= RememberTakeover(cache, takeover);
+    if (changed)
+      PublishTerritories(input.generation);
+  }
+
+  // One territory's takeover, for a territory screen.
+  void ProcessTerritoryTakeover(const Input& input)
+  {
+    const auto response = Parse<pb::TerritoryTakeoverResponse>(input, "territory takeover");
+    if (response && response->has_territorytakeover()
+        && RememberTakeover(Territories(input.generation), response->territorytakeover()))
+      PublishTerritories(input.generation);
+  }
 } // namespace
 
 // A realtime slot update: the same record as the protobuf EntitySlot, from the realtime channel's JSON. The cases
@@ -1066,6 +1230,735 @@ void ProcessStoreOrders(const Input& input)
     Publish(Stream::kStoreOrders, std::move(records), input.generation);
 }
 
+// --- Events ---
+
+namespace
+{
+  namespace models = Digit::PrimePlatform::Models;
+
+  // Event times are epoch seconds, 0 when the game sends none.
+  int64_t EventTime(bool has, const google::protobuf::Timestamp& time)
+  { return has ? time.seconds() : 0; }
+
+  // "generic::player" is "player". A source outside the known three is not sent: its value could name someone.
+  std::optional<std::string> EventSource(std::string_view source)
+  {
+    constexpr std::string_view kPrefix = "generic::";
+    if (!source.starts_with(kPrefix))
+      return std::nullopt;
+    source.remove_prefix(kPrefix.size());
+    if (source != "player" && source != "alliance" && source != "instance")
+      return std::nullopt;
+    return std::string(source);
+  }
+
+  // Whole scores as integers; a score past 2^53 or with a fraction stays a double.
+  json EventScore(double score)
+  {
+    if (std::trunc(score) == score && std::abs(score) < 9.0e15)
+      return static_cast<int64_t>(score);
+    return score;
+  }
+
+  // The folder of the Events screen an event is listed in: its bucket, when it has one whose translation id is a short
+  // token. The id and the art id are never read; an event without a usable bucket has no folder.
+  const content::Bucket* EventBucket(const models::EventModel& event)
+  {
+    if (!event.has_metadata() || !event.metadata().has_bucket())
+      return nullptr;
+    const auto& bucket = event.metadata().bucket();
+    const auto& id     = bucket.transid();
+    const bool  valid  = !id.empty() && id.size() <= 64 && std::ranges::all_of(id, [](unsigned char c) {
+      return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.'
+             || c == ':' || c == '-';
+    });
+    return valid ? &bucket : nullptr;
+  }
+
+  // What an event is: its schedule and rewards. It leaves out the player's own ranking and entry state, which change
+  // all the time, so an events group the game re-sends unchanged changes nothing. Every event has one segment; its
+  // rewards are score thresholds for a milestone event and rank ranges otherwise.
+  std::optional<json> Event(const models::EventModel& event)
+  {
+    auto source = EventSource(event.source());
+    if (event.configid().empty() || !source)
+      return std::nullopt;
+    const auto& schedule = event.schedule();
+    const auto& meta     = event.metadata();
+    auto        term     = schedule.term();
+    if (term.empty() || term == "None")
+      term = "none";
+    const bool milestone = event.placementtype() == models::PLACEMENTTYPE_MILESTONE;
+    auto       rewards   = json::array();
+    if (event.segments_size() > 0)
+      for (const auto& reward : event.segments(0).rewards()) {
+        // Indexed like the game's claimed index, so a reward without a position keeps its place.
+        const int64_t first = reward.position_size() > 0 ? reward.position(0) : 0;
+        if (milestone)
+          rewards.push_back({{"at", first}, {"reward", reward.type()}, {"amount", reward.amount()}});
+        else
+          rewards.push_back({{"from", first},
+                             {"to", reward.position_size() > 1 ? reward.position(1) : first},
+                             {"reward", reward.type()},
+                             {"amount", reward.amount()}});
+      }
+    const auto& parent = event.categorygroupid();
+    const auto& asset  = meta.visualassetfilename();
+    json        record{{"cid", event.configid()},
+                       {"parent", parent == "None" ? "" : parent},
+                       {"source", std::move(*source)},
+                       {"category", static_cast<int32_t>(event.category())},
+                       {"placement", static_cast<int32_t>(event.placementtype())},
+                       {"term", std::move(term)},
+                       {"round", schedule.roundnumber()},
+                       {"announce", EventTime(schedule.has_announce(), schedule.announce())},
+                       {"start", EventTime(schedule.has_start(), schedule.start())},
+                       {"display", EventTime(schedule.has_display(), schedule.display())},
+                       {"delay", EventTime(schedule.has_delay(), schedule.delay())},
+                       {"end", EventTime(schedule.has_end(), schedule.end())},
+                       {"next_start", EventTime(schedule.has_nextstart(), schedule.nextstart())},
+                       {"priority", meta.priority()},
+                       {"asset", asset == "None" ? "" : asset}};
+    record[milestone ? "milestones" : "ranks"] = std::move(rewards);
+    if (const auto* folder = EventBucket(event)) {
+      record["bucket"]      = folder->transid();
+      record["bucket_sort"] = folder->sortorder();
+    }
+    // What it costs to unlock the rewards, when the game says so: the amount (the wide field when the narrow one is
+    // 0) and the resource id, digits only. Anything else leaves the field out.
+    if (event.has_metadata() && event.metadata().has_rewardunlockcost()) {
+      const auto& cost   = event.metadata().rewardunlockcost();
+      const auto  amount = cost.amount() > 0 ? static_cast<uint64_t>(cost.amount()) : cost.amountulong();
+      const auto& rid    = cost.id();
+      // A JSON number is exact up to 2^53 - 1; a larger amount leaves the field out.
+      if (amount > 0 && amount <= (uint64_t{1} << 53) - 1 && !rid.empty() && rid.size() <= 20
+          && std::ranges::all_of(rid, [](unsigned char c) { return c >= '0' && c <= '9'; }))
+        record["unlock_cost"] = {{"rid", rid}, {"amount", amount}};
+    }
+    return record;
+  }
+
+  // The player's own progress in a listed event, from an events group or a score notification. Only the own row is
+  // read: its id and instance never leave the mod. The record holds nothing but the game's own state, no time the mod
+  // stamps, so the same progress gives the same record in every session. Within one round (same start) the claimed
+  // index only grows, and so does the own score: a notification can report a stale claimed index or no score, and an
+  // events group can lag a notification or list the event without a ranking, in which case the last score, position
+  // and rank stay. A group (alliance or instance) score is the game's own total and is taken as it is, since it can
+  // drop when the player changes group. Position and rank only mean something in ranked events; in milestone events
+  // they drift with other players' play. Nothing is sent for an event without a ranking, registration or claim,
+  // unless an earlier record has to be reset for a new round.
+  std::optional<json> EventProgress(const json& event, const models::EventRank* rank,
+                                    const models::EventEntryData* entry, const json* last)
+  {
+    const bool engaged =
+        rank || (entry && (entry->isregistered() || entry->canclaim() || entry->lastclaimedrewardindex() >= 0));
+    if (!engaged && !last)
+      return std::nullopt;
+    const auto start      = event.at("start").get<int64_t>();
+    const bool same_round = last && last->at("start").get<int64_t>() == start;
+    double     score      = rank ? (rank->scoredouble() != 0 ? rank->scoredouble() : rank->score()) : 0;
+    const bool has_score  = rank && (rank->scoredouble() != 0 || rank->score() != 0);
+    int32_t    claimed    = entry ? entry->lastclaimedrewardindex() : -1;
+    if (same_round) {
+      // A row without a score keeps the last one; a group total is otherwise taken as the game reports it.
+      if (!has_score || event.at("source") == "player")
+        score = std::max(score, last->at("score").get<double>());
+      claimed = std::max(claimed, last->at("claimed").get<int32_t>());
+    }
+    const bool registered = entry ? entry->isregistered() : same_round && last->at("registered").get<bool>();
+    const bool can_claim  = entry ? entry->canclaim() : same_round && last->at("can_claim").get<bool>();
+    json       record{{"cid", event.at("cid")},   {"start", start},         {"score", EventScore(score)},
+                      {"registered", registered}, {"can_claim", can_claim}, {"claimed", claimed}};
+    if (event.at("placement").get<int32_t>() != models::PLACEMENTTYPE_MILESTONE) {
+      record["position"] = rank ? rank->position() : same_round ? last->value("position", 0) : 0;
+      record["rank"]     = rank ? rank->rank() : same_round ? last->value("rank", 0) : 0;
+    }
+    return record;
+  }
+
+  // The progress record a response builds on: one from earlier in the same response, else the stored one.
+  const json* LastProgress(const RecordSet& progress, const std::string& cid, std::shared_ptr<const json>& stored,
+                           uint64_t generation)
+  {
+    if (const auto found = progress.find(cid); found != progress.end())
+      return &found->second;
+    stored = LoadRecord(Stream::kEventProgress, cid, generation);
+    return stored.get();
+  }
+
+  // Event texts are not read from the network or from a file: the game's own localization is asked for them, at
+  // runtime, for the events the game has listed. The game thread can ask (IL2CPP is never called anywhere else), the
+  // processing thread knows which keys are needed. This is the hand-over between them, guarded by one mutex: the
+  // processing thread queues keys (WantEventTexts), the game thread takes a bounded number per frame, looks them up
+  // and leaves what it found (PollEventTexts), and the processing thread picks that up through a job
+  // (ProcessEventTextResults). A key is asked for once when it is first needed. One the game does not have yet answers
+  // with its placeholder text: it is asked again after 5 s, 15 s, 60 s and then every 5 min, and given up after
+  // kEventTextMaxPending such answers. News that translations changed asks every key that is not waiting for a retry
+  // again. Everything here belongs to one session, and the keys stay for it, like the event records they belong to.
+  struct EventTextKey {
+    std::string category, key;
+    auto        operator<=>(const EventTextKey&) const = default;
+  };
+  constexpr int kEventTextMaxPending = 8;
+  // The placeholder question is retried with the same backoff; after this many tries without a usable answer the
+  // session looks nothing up, rather than take answers it cannot check.
+  constexpr int kEventTextMaxProbes = 5;
+  // After a changed translation section the game may not have applied the change yet when the news arrives; and
+  // sections change often, so a refresh follows the previous one by at least a minute.
+  constexpr Clock::duration kEventTextSettleDelay     = std::chrono::seconds(2);
+  constexpr Clock::duration kEventTextRefreshInterval = std::chrono::seconds(60);
+  // A key that no event has in category `event`; the game's answer for it is its placeholder for a missing text.
+  constexpr const char* kEventTextProbe = "title_placeholder_probe_not_an_event";
+  // The hashes the game gives the `event` translation section and the `buckets` one (the Events screen's folders).
+  constexpr int32_t kEventSectionHash        = TranslationKeyHash("event");
+  constexpr int32_t kEventBucketsSectionHash = TranslationKeyHash("buckets");
+
+  Clock::duration EventTextRetryDelay(int pending)
+  {
+    switch (pending) {
+      case 1:
+        return std::chrono::seconds(5);
+      case 2:
+        return std::chrono::seconds(15);
+      case 3:
+        return std::chrono::seconds(60);
+      default:
+        return std::chrono::minutes(5);
+    }
+  }
+
+  struct EventTextEntry {
+    std::string       cid; // the event a key belongs to; empty for a folder name
+    bool              queued = true;
+    Clock::time_point due{};           // default: at once
+    int               pending = 0;     // answers of "not yet" since the last real answer
+    bool              stale   = false; // asked again after a language change: an old text must not outlive it
+  };
+  struct EventTextResult {
+    EventTextKey key;
+    std::string  cid;
+    std::string  text; // empty: the game has no such text
+  };
+  struct EventTextState {
+    std::mutex                             mutex;
+    uint64_t                               generation = 0;
+    std::map<EventTextKey, EventTextEntry> entries;
+    std::optional<std::string>             placeholder; // the game's text for a missing text, once learned
+    bool                                   probed         = false;
+    int                                    probe_failures = 0;
+    int                                    given_up       = 0;
+    Clock::time_point                      probe_retry{};
+    // Bumped by news of changed sections and by a new session; a lookup that was under way across a bump is not
+    // written back.
+    uint64_t                     epoch             = 0;
+    bool                         refresh_requested = false, refresh_scheduled = false, refreshed = false;
+    Clock::time_point            refresh_at{}, last_refresh{};
+    std::vector<EventTextResult> results;
+  };
+  EventTextState& EventTextQueue()
+  {
+    static auto& queue = *new EventTextState; // Leaked, like the threads that use it.
+    return queue;
+  }
+
+  void ResetEventTexts(uint64_t generation)
+  {
+    auto&            queue = EventTextQueue();
+    std::scoped_lock lock(queue.mutex);
+    queue.generation = generation;
+    queue.entries.clear();
+    queue.placeholder.reset();
+    queue.probed         = false;
+    queue.probe_failures = queue.given_up = 0;
+    queue.probe_retry                     = {};
+    ++queue.epoch;
+    queue.refresh_requested = queue.refresh_scheduled = queue.refreshed = false;
+    queue.refresh_at = queue.last_refresh = {};
+    queue.results.clear();
+  }
+
+  // What event texts and chests are built from: the texts the game's localization gave for the listed events and
+  // their folders (the key is the identifier looked up, an empty text means the game has none), the contents of each
+  // tournament chest, and, for the current session, the scoring block ids of each listed event, its folder and the
+  // reward strings listed events name. Texts, chests and event lists arrive in any order and in parts, so they are
+  // joined here, and a record is published once both it and an event that uses it are known. Chests are game
+  // content, the same for every player, and live as long as the process: a new session sends them again once its
+  // events are listed. Texts are asked for again every session. Processing thread only; leaked, like that thread.
+  struct EventCatalog {
+    uint64_t                                              generation = 0;
+    std::map<EventTextKey, std::string>                   texts;
+    std::unordered_map<std::string, json>                 chests;
+    std::unordered_map<std::string, std::vector<int32_t>> scoring;
+    std::set<std::string>                                 rewards;
+    // The folder (translation id) of each listed event that has one, for the current session.
+    std::unordered_map<std::string, std::string> folders;
+  };
+
+  // The catalog for the response's session, or null for a response from an older one. A new session forgets which
+  // events are listed and their texts, and keeps the chests.
+  EventCatalog* EventCatalogFor(uint64_t generation)
+  {
+    static auto& catalog = *new EventCatalog;
+    if (generation < catalog.generation)
+      return nullptr;
+    if (generation != catalog.generation) {
+      catalog.texts.clear();
+      catalog.scoring.clear();
+      catalog.folders.clear();
+      catalog.rewards.clear();
+      catalog.generation = generation;
+      ResetEventTexts(generation);
+    }
+    return &catalog;
+  }
+
+  // Texts keep the game's markup; only Windows line ends become "\n".
+  std::string EventTextValue(std::string_view text)
+  {
+    std::string value;
+    value.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i)
+      if (text[i] != '\r' || i + 1 >= text.size() || text[i + 1] != '\n')
+        value.push_back(text[i]);
+    return value;
+  }
+
+  // The keys the texts of one event are looked up by, in category `event`: `title_<cid>` is the name, `desc_<cid>`
+  // the short label, `desc_long_<cid>` the description, and each scoring block of the event has
+  // `scoring_info_title_<id>_<cid>` and `scoring_info_table_<id>_<cid>`, the table one line per scoring action. Only
+  // the scoring ids the event's metadata lists are asked for; the subtitle is not part of the record and not asked.
+  std::vector<std::string> EventKeys(const std::string& cid, const std::vector<int32_t>& scoring_ids)
+  {
+    std::vector<std::string> keys{"title_" + cid, "desc_" + cid, "desc_long_" + cid};
+    for (const auto id : scoring_ids) {
+      const auto suffix = std::to_string(id) + "_" + cid;
+      keys.push_back("scoring_info_title_" + suffix);
+      keys.push_back("scoring_info_table_" + suffix);
+    }
+    return keys;
+  }
+
+  // Queues the keys for the game thread (processing thread). Only a key never asked for is queued, at once; asking
+  // again belongs to the retries and to the refresh after news that translations changed.
+  void WantEventTexts(const std::vector<std::pair<EventTextKey, std::string>>& wanted, uint64_t generation)
+  {
+    auto&            queue = EventTextQueue();
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != generation)
+      return;
+    for (const auto& [key, cid] : wanted)
+      queue.entries.try_emplace(key).first->second.cid = cid;
+  }
+
+  // The game changed translations of the `event` or `buckets` section. The keys that are not waiting for a retry are
+  // asked again (PollEventTexts, once a minute at most, and after a short wait for the game to have applied the
+  // change).
+  void RefreshEventTexts(uint64_t generation)
+  {
+    auto&            queue = EventTextQueue();
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != generation)
+      return;
+    queue.refresh_requested = true;
+    ++queue.epoch;
+  }
+
+  // The texts of one listed event, as found by the game's localization. An empty text counts as absent: a text that
+  // becomes empty leaves its field out of the next full record, which stays a record (`cid` alone) once one was sent
+  // for the event, so a target does not keep old text. Nothing when the event has no text of its own yet.
+  std::optional<json> EventText(const EventCatalog& catalog, const std::string& cid, bool sent_before)
+  {
+    const auto scoring = catalog.scoring.find(cid);
+    if (scoring == catalog.scoring.end())
+      return std::nullopt;
+    const auto text = [&](const std::string& category, const std::string& key) -> const std::string* {
+      const auto found = catalog.texts.find({category, key});
+      return found == catalog.texts.end() || found->second.empty() ? nullptr : &found->second;
+    };
+    json record{{"cid", cid}};
+    for (const auto& [prefix, field] :
+         {std::pair{"title_", "name"}, std::pair{"desc_", "label"}, std::pair{"desc_long_", "description"}})
+      if (const auto* value = text("event", prefix + cid))
+        record[field] = *value;
+    auto blocks = json::array();
+    for (const auto id : scoring->second) {
+      const auto  suffix = std::to_string(id) + "_" + cid;
+      const auto* title  = text("event", "scoring_info_title_" + suffix);
+      const auto* table  = text("event", "scoring_info_table_" + suffix);
+      if (!title && !table)
+        continue;
+      auto block = json::object();
+      if (title)
+        block["title"] = *title;
+      if (table) {
+        auto lines = json::array();
+        for (size_t start = 0;;) {
+          const auto end = table->find('\n', start);
+          lines.push_back(table->substr(start, end == std::string::npos ? std::string::npos : end - start));
+          if (end == std::string::npos)
+            break;
+          start = end + 1;
+        }
+        // A table that ends in a line break has no empty last line; empty lines within it stay.
+        while (!lines.empty() && lines.back().get_ref<const std::string&>().empty())
+          lines.erase(lines.end() - 1);
+        block["lines"] = std::move(lines);
+      }
+      blocks.push_back(std::move(block));
+    }
+    if (!blocks.empty())
+      record["scoring_blocks"] = std::move(blocks);
+    // An event with no text of its own sends no record unless it had one, whatever its folder is called.
+    if (record.size() == 1 && !sent_before)
+      return std::nullopt;
+    // An event in a folder also has the folder's name, from the `buckets` category.
+    if (const auto folder = catalog.folders.find(cid); folder != catalog.folders.end())
+      if (const auto* name = text("buckets", folder->second))
+        record["bucket_name"] = *name;
+    return record;
+  }
+
+  void PublishEventTexts(const EventCatalog& catalog, const std::set<std::string>& cids, uint64_t generation)
+  {
+    RecordSet records;
+    for (const auto& cid : cids)
+      if (auto record = EventText(catalog, cid, LoadRecord(Stream::kEventTexts, cid, generation) != nullptr))
+        records[cid] = std::move(*record);
+    if (!records.empty())
+      Publish(Stream::kEventTexts, std::move(records), generation);
+  }
+
+  // A tournament chest's contents as `chest_<bundle id>`, the name event rewards give it. Each item says which list
+  // it comes from: the fixed contents, the multiplied ones, one of the pools the game picks from (numbered from 0),
+  // or the showcase the event screen highlights. Quantities are sent as the game has them, negative ones too.
+  // Requirements and cost are not sent, nor are the gifts, customized and inviter lists.
+  json EventChest(const content::Bundle& bundle)
+  {
+    auto       items = json::array();
+    const auto add   = [&](const content::ContentItemList& list, const char* kind, int pool) {
+      for (const auto& item : list.items()) {
+        json entry{{"id", item.id()}, {"type", AsciiStrToLower(item.type())}, {"qty", item.quantity()}, {"kind", kind}};
+        if (pool >= 0)
+          entry["pool"] = pool;
+        items.push_back(std::move(entry));
+      }
+    };
+    const auto& contents = bundle.content();
+    add(contents.static_(), "static", -1);
+    add(contents.multiplied(), "multiplied", -1);
+    for (int pool = 0; pool < contents.dynamic_size(); ++pool)
+      add(contents.dynamic(pool), "dynamic", pool);
+    add(contents.showcase(), "showcase", -1);
+    json record{{"chest", "chest_" + std::to_string(bundle.bundleid())}, {"items", std::move(items)}};
+    if (const auto& multiplier = bundle.metadata().bundlemultiplier(); !multiplier.empty())
+      record["multiplier"] = multiplier;
+    return record;
+  }
+} // namespace
+
+// An events group lists some categories of events; another group lists the others, so records merge and nothing is
+// removed. An event the game stops listing has ended: its record stays for the session, nothing is sent to end it,
+// and its `delay` says when the round is over. The texts and reward chests of the listed events follow when known.
+void ProcessEvents(const Input& input)
+{
+  const auto parsed = Parse<models::Events>(input, "events");
+  if (!parsed)
+    return;
+  auto*                                             catalog = EventCatalogFor(input.generation);
+  RecordSet                                         events, progress, chests;
+  std::vector<std::pair<EventTextKey, std::string>> wanted;
+  std::set<std::string>                             listed;
+  size_t                                            unknown = 0;
+  for (const auto& event : parsed->tournaments()) {
+    if (!EventSource(event.source())) {
+      ++unknown;
+      continue;
+    }
+    auto record = Event(event);
+    if (!record)
+      continue;
+    std::shared_ptr<const json> stored;
+    const auto*                 last = LastProgress(progress, event.configid(), stored, input.generation);
+    if (auto own = EventProgress(*record, event.has_ranking() ? &event.ranking() : nullptr,
+                                 event.has_entrydata() ? &event.entrydata() : nullptr, last))
+      progress[event.configid()] = std::move(*own);
+    if (catalog) {
+      if (const auto* folder = EventBucket(event))
+        catalog->folders[event.configid()] = folder->transid();
+      else
+        catalog->folders.erase(event.configid());
+      auto& ids = catalog->scoring[event.configid()];
+      ids.clear();
+      for (const auto& info : event.metadata().scoringinfo())
+        if (std::ranges::find(ids, info.id()) == ids.end())
+          ids.push_back(info.id());
+      for (const auto* list : {"milestones", "ranks"})
+        if (record->contains(list))
+          for (const auto& reward : record->at(list)) {
+            const auto& name = reward.at("reward").get_ref<const std::string&>();
+            if (!catalog->rewards.insert(name).second)
+              continue;
+            if (const auto chest = catalog->chests.find(name); chest != catalog->chests.end())
+              chests[name] = chest->second;
+          }
+      listed.insert(event.configid());
+      for (const auto& key : EventKeys(event.configid(), ids))
+        wanted.push_back({{"event", key}, event.configid()});
+      if (const auto folder = catalog->folders.find(event.configid()); folder != catalog->folders.end())
+        wanted.push_back({{"buckets", folder->second}, ""});
+    }
+    events[event.configid()] = std::move(*record);
+  }
+  if (unknown)
+    logging::Debug("process", "events", "{} events of an unknown source not sent", unknown);
+  if (events.empty())
+    return;
+  Publish(Stream::kEvents, std::move(events), input.generation);
+  if (!progress.empty())
+    Publish(Stream::kEventProgress, std::move(progress), input.generation);
+  if (catalog)
+    PublishEventTexts(*catalog, listed, input.generation);
+  if (catalog)
+    WantEventTexts(wanted, input.generation);
+  if (!chests.empty())
+    Publish(Stream::kEventChests, std::move(chests), input.generation);
+}
+
+// Score notifications carry the own row of one event each. Many are about events no events group lists; nothing
+// can describe those, so their progress is dropped. A notification names no round, so it counts only when its time
+// falls within the scoring window (start to display, or to end when the event has no display time) of the listed
+// round: one from just after a reset, before the new round is listed, or a late one from an earlier round, is
+// dropped. The notification's time is used for that check only and is not part of the record.
+void ProcessEventNotifications(const Input& input)
+{
+  const auto parsed = Parse<models::EventNotificationResponse>(input, "event notifications");
+  if (!parsed)
+    return;
+  RecordSet progress;
+  for (const auto& notification : parsed->tournamentnotifications()) {
+    const auto event = LoadRecord(Stream::kEvents, notification.configid(), input.generation);
+    if (!event)
+      continue;
+    const auto server_time = EventTime(notification.has_modified(), notification.modified());
+    const auto display     = event->at("display").get<int64_t>();
+    const auto window_end  = display > 0 ? display : event->at("end").get<int64_t>();
+    if (server_time < event->at("start").get<int64_t>() || (window_end > 0 && server_time > window_end))
+      continue;
+    std::shared_ptr<const json> stored;
+    const auto*                 last = LastProgress(progress, notification.configid(), stored, input.generation);
+    if (auto own = EventProgress(*event, notification.has_playerrank() ? &notification.playerrank() : nullptr,
+                                 notification.has_entrydata() ? &notification.entrydata() : nullptr, last))
+      progress[notification.configid()] = std::move(*own);
+  }
+  if (!progress.empty())
+    Publish(Stream::kEventProgress, std::move(progress), input.generation);
+}
+
+// The game's translation sections the events stream follows: the event texts and the folder names. The game changes
+// them over the network (only the changes are sent); the rows are not used, the mod asks the game's own localization
+// again, so this is only the news that something changed. The generated message cannot skip the rows, so the payload
+// is parsed whole.
+void ProcessTranslationNews(const Input& input)
+{
+  const auto parsed = Parse<content::DynamicTranslationsContainer>(input, "dynamic translations");
+  if (!parsed || !EventCatalogFor(input.generation))
+    return;
+  for (const auto& section : parsed->sections()) {
+    const bool by_hash = section.section().empty();
+    if (by_hash ? section.sectionhash() == kEventSectionHash || section.sectionhash() == kEventBucketsSectionHash
+                : section.section() == "event" || section.section() == "buckets") {
+      RefreshEventTexts(input.generation);
+      return;
+    }
+  }
+}
+
+void DropEventTextQueue()
+{
+  auto&            queue = EventTextQueue();
+  std::scoped_lock lock(queue.mutex);
+  queue.entries.clear();
+  queue.results.clear();
+  queue.refresh_requested = queue.refresh_scheduled = false;
+  ++queue.epoch;
+}
+
+std::optional<uint64_t> PollEventTexts(const TextLookup& lookup, Clock::time_point now, size_t limit)
+{
+  auto&    queue      = EventTextQueue();
+  uint64_t generation = 0, epoch = 0;
+  bool     refresh = false;
+  {
+    std::scoped_lock lock(queue.mutex);
+    // Without a placeholder to check answers against, nothing is taken as a text.
+    if (queue.probe_failures >= kEventTextMaxProbes)
+      return std::nullopt;
+    generation = queue.generation;
+    epoch      = queue.epoch;
+    if (queue.refresh_requested && !queue.refresh_scheduled) {
+      queue.refresh_scheduled = true;
+      queue.refresh_at        = now + kEventTextSettleDelay;
+      if (queue.refreshed)
+        queue.refresh_at = std::max(queue.refresh_at, queue.last_refresh + kEventTextRefreshInterval);
+    }
+    refresh = queue.probed && queue.refresh_scheduled && now >= queue.refresh_at;
+  }
+  if (refresh) {
+    // Asking the placeholder again tells a change of the game's language: the answer then differs, and every key
+    // starts over. Otherwise the keys that are not waiting for a retry are asked again.
+    const auto       answer = lookup("event", kEventTextProbe);
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != generation)
+      return std::nullopt;
+    queue.refresh_scheduled = false;
+    if (queue.epoch == epoch)
+      queue.refresh_requested = false;
+    queue.refreshed     = true;
+    queue.last_refresh  = now;
+    const bool usable   = answer && !answer->empty() && *answer != kEventTextProbe;
+    const bool language = usable && answer != queue.placeholder;
+    if (usable)
+      queue.placeholder = answer;
+    for (auto& [key, entry] : queue.entries) {
+      if (language)
+        entry.stale = true;
+      else if (entry.queued)
+        continue;
+      entry.queued  = true;
+      entry.pending = 0;
+      entry.due     = now;
+    }
+    return std::nullopt;
+  }
+
+  std::vector<EventTextKey> batch;
+  bool                      probe = false;
+  {
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != generation)
+      return std::nullopt;
+    epoch = queue.epoch;
+    for (const auto& [key, entry] : queue.entries)
+      if (entry.queued && entry.due <= now && batch.size() < limit)
+        batch.push_back(key);
+    probe = !batch.empty() && !queue.probed;
+    if (probe && now < queue.probe_retry)
+      return std::nullopt;
+  }
+  if (batch.empty())
+    return std::nullopt;
+  // Once per session, what the game answers for an event text it does not have: its placeholder. An empty or missing
+  // answer, or the key itself, is not that: it is tried again later, and given up after kEventTextMaxProbes tries.
+  if (probe) {
+    const auto       answer = lookup("event", kEventTextProbe);
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != generation)
+      return std::nullopt;
+    if (!answer || answer->empty() || *answer == kEventTextProbe) {
+      queue.probe_retry = now + EventTextRetryDelay(++queue.probe_failures);
+      if (queue.probe_failures >= kEventTextMaxProbes)
+        logging::Debug("sync", "events", "event texts not looked up: no usable placeholder after {} tries",
+                       queue.probe_failures);
+      return std::nullopt;
+    }
+    queue.placeholder = *answer;
+    queue.probed      = true;
+  }
+  std::vector<std::optional<std::string>> answers;
+  answers.reserve(batch.size());
+  for (const auto& key : batch)
+    answers.push_back(lookup(key.category, key.key));
+
+  std::scoped_lock lock(queue.mutex);
+  // News of changed sections, or a new session, arrived while the game was asked: these answers may be stale. The
+  // keys stay queued and are asked again.
+  if (queue.generation != generation || queue.epoch != epoch)
+    return std::nullopt;
+  bool found = false;
+  for (size_t i = 0; i < batch.size(); ++i) {
+    const auto item = queue.entries.find(batch[i]);
+    if (item == queue.entries.end())
+      continue;
+    auto& entry = item->second;
+    // Not there yet: no answer, the key itself (the game's answer for an unknown identifier) or the game's placeholder
+    // for a missing text, in any category. An empty answer is a text the game does not have.
+    if (!answers[i] || *answers[i] == batch[i].key || (queue.placeholder && *answers[i] == *queue.placeholder)) {
+      if (++entry.pending >= kEventTextMaxPending) {
+        entry.queued = false;
+        logging::Debug("sync", "events", "an event text was not found after {} tries ({} given up)", entry.pending,
+                       ++queue.given_up);
+      } else {
+        entry.due = now + EventTextRetryDelay(entry.pending);
+      }
+      if (std::exchange(entry.stale, false)) {
+        queue.results.push_back({batch[i], entry.cid, std::string()});
+        found = true;
+      }
+      continue;
+    }
+    entry.queued  = false;
+    entry.pending = 0;
+    entry.stale   = false;
+    queue.results.push_back({batch[i], entry.cid, *answers[i]});
+    found = true;
+  }
+  return found ? std::optional<uint64_t>(generation) : std::nullopt;
+}
+
+// The texts the game thread found, one job per frame that found any. A key whose text did not change is not
+// published; neither is a record that comes out the same.
+void ProcessEventTextResults(const Input& input)
+{
+  auto* catalog = EventCatalogFor(input.generation);
+  if (!catalog)
+    return;
+  std::vector<EventTextResult> results;
+  {
+    auto&            queue = EventTextQueue();
+    std::scoped_lock lock(queue.mutex);
+    if (queue.generation != input.generation)
+      return;
+    results.swap(queue.results);
+  }
+  std::set<std::string> changed;
+  for (auto& result : results) {
+    auto value = EventTextValue(result.text);
+    auto found = catalog->texts.find(result.key);
+    if (found == catalog->texts.end() ? value.empty() : found->second == value)
+      continue;
+    catalog->texts.insert_or_assign(result.key, std::move(value));
+    if (result.key.category == "event") {
+      changed.insert(result.cid);
+      continue;
+    }
+    // A folder name: every listed event in that folder is sent again.
+    for (const auto& [cid, folder] : catalog->folders)
+      if (folder == result.key.key)
+        changed.insert(cid);
+  }
+  PublishEventTexts(*catalog, changed, input.generation);
+}
+
+// Tournament bundles hold the chests event rewards name. Only the chests some listed event names are sent; the
+// others are kept in case an event that names them is listed later.
+void ProcessEventChests(const Input& input)
+{
+  const auto parsed  = Parse<content::TournamentBundlesResponse>(input, "tournament bundles");
+  auto*      catalog = parsed ? EventCatalogFor(input.generation) : nullptr;
+  if (!catalog)
+    return;
+  RecordSet chests;
+  for (const auto& bundle : parsed->bundles()) {
+    auto       record = EventChest(bundle);
+    const auto name   = record.at("chest").get<std::string>();
+    if (catalog->rewards.contains(name))
+      chests[name] = record;
+    catalog->chests.insert_or_assign(name, std::move(record));
+  }
+  if (!chests.empty())
+    Publish(Stream::kEventChests, std::move(chests), input.generation);
+}
+
 // AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
 // The group may describe an alliance the player is looking at, so it counts only when it is the alliance the own
 // profile record lists; before that record has been read, nothing is sent. Nothing resets the record, so after
@@ -1096,6 +1989,7 @@ void ProcessOwnProfile(const Input& input)
   if (own == profiles.end())
     return;
   own_alliance = {input.generation, own->allianceid()};
+  OwnAllianceListed(input.generation, own->allianceid());
   RecordSet records;
   records[input.user_id] = {{"uid", input.user_id},
                             {"level", input.level},
@@ -1103,6 +1997,8 @@ void ProcessOwnProfile(const Input& input)
                             {"military_might", own->militarymight()},
                             {"planetary_base_unlocked", own->planetarybaseunlocked()}};
   Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
+  // Territories may have been read before the own alliance was known.
+  PublishTerritories(input.generation);
 }
 
 // Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
