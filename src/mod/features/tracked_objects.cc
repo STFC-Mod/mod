@@ -8,6 +8,7 @@
 #include "game/inventory.h"
 #include "game/navigation.h"
 #include "game/officers.h"
+#include "game/ship_upgrade.h"
 #include "game/starbase.h"
 #include "game/ui.h"
 #include "game/viewers.h"
@@ -40,7 +41,9 @@ bool InstallObjectTracker()
   unity::Track<OfficerAssignmentViewController>();
   unity::Track<PreScanTargetWidget>();
   unity::Track<ShipManagementScreenStateViewController>();
+  unity::Track<ShipManagementUpgradeViewController>();
   unity::Track<ShipManagementViewController>();
+  unity::Track<ShipTierUpWidget>();
   unity::Track<StarNodeObjectViewerWidget>();
   // Pooled: shown and hidden rather than created and destroyed.
   unity::Track<StationFloatyDetailsWidget>("OnEnable", "OnDisable");

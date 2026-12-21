@@ -220,6 +220,9 @@ extern const Feature kShortcutsEntry;
 // ship_tech_indicators.cc
 extern const Feature kShipTechIndicators;
 
+// ship_upgrades.cc
+extern const Feature kShipUpgrades;
+
 // shop.cc
 extern const Feature kGiftsAutoOpen;
 extern const Feature kShopLimits;

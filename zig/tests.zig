@@ -60,6 +60,14 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "fleet-opc-sample-tests", module);
     }
 
+    // The ship upgrade shortcut's steps and component choice, header-only.
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/ship_upgrade_steps.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "ship-upgrade-steps-tests", module);
+    }
+
     // IL2CPP bindings and GC handles against a fake runtime API defined in each test file.
     {
         const module = ctx.createModule(true);

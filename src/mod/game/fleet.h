@@ -338,6 +338,9 @@ inline constexpr ActionType ActionType::Manage{-1997567611};
 inline constexpr ActionType ActionType::Repair{-1850668115};
 inline constexpr ActionType ActionType::Recall{-1851055311};
 
+// ActionType's static members, for the values the mod reads at runtime rather than fixes, such as Promote.
+using ActionTypes = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ActionType">;
+
 // What a fleet or job can do next for an action; its in-progress values are the ones the game's button shows.
 enum class ActionStatus : int32_t {
   Unsupported                 = -999,
@@ -565,6 +568,17 @@ struct FleetsManager : MonoSingleton<FleetsManager> {
   { return Call<"RequestAction", bool>(target, type, index, behaviourMask, callback); }
   void RequestViewFleet(FleetPlayerData* fleetData, bool showSystemInfo = false)
   { Call<"RequestViewFleet">(fleetData, showSystemInfo); }
+  // The ship upgrade screen's component upgrade request. It takes a CallbackContainer<IShip>, built here from the
+  // method's own parameter type: another instantiation crashes the client's response handler. The semaphore ints are
+  // what the screen's own request carries. Nothing is sent when that type cannot be built.
+  void RequestUpgrade(ShipModel* ship, int32_t slotIndex, ComponentSpec* originalSpec, int32_t semaphoreCategory,
+                      int32_t semaphoreInstance)
+  {
+    static const auto method = Class::Method("RequestUpgrade", 6);
+    if (auto* callbacks = il2cpp::NewForParameter(method, 5))
+      Call<"RequestUpgrade", void(ShipModel*, int32_t, ComponentSpec*, int32_t, int32_t, il2cpp::Object*)>(
+          ship, slotIndex, originalSpec, semaphoreCategory, semaphoreInstance, static_cast<il2cpp::Object*>(callbacks));
+  }
 };
 
 struct DeploymentManager : MonoSingleton<DeploymentManager> {
@@ -643,6 +657,9 @@ struct ShipManagementScreenStateViewController : unity::Behaviour {
 
   unity::Button* officerIconButton()
   { return Field<"_officerIconButton", unity::Button*>(); }
+  // What the screen's Upgrade button does: opens the ship upgrade screen for the ship shown.
+  void DoUpgradeShip()
+  { Call<"DoUpgradeShip">(); }
   unity::Button* swapShipButton()
   { return Field<"_swapShipButton", unity::Button*>(); }
 };
