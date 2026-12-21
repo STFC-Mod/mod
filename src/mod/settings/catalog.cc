@@ -240,6 +240,8 @@ namespace
   constexpr std::string_view kHidden        = "Hidden Banners";
 #if _WIN32
   constexpr std::string_view kNotify = "Windows Notifications";
+#elif __APPLE__
+  constexpr std::string_view kNotify = "Mac Notifications";
 #endif
   constexpr std::string_view kHud      = "HUD Buttons";
   constexpr std::string_view kLabels   = "Fleet Labels";
@@ -252,7 +254,7 @@ namespace
       {kInterface, kRootTitle},  {kTravel, kRootTitle},   {kPreviews, kRootTitle},  {kClaims, kRootTitle},
       {kOfficers, kRootTitle},   {kSearch, kRootTitle},   {kChat, kRootTitle},      {kNotifications, kRootTitle},
       {kHidden, kNotifications},
-#if _WIN32
+#if _WIN32 || __APPLE__
       {kNotify, kNotifications},
 #endif
       {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},   {kAdvanced, kRootTitle},
@@ -595,9 +597,9 @@ namespace
     };
     AddBanners<&Config::Ui::disabled_banner_types>(rows, kHidden, "disabled_banner_types",
                                                    "On hides this type of banner.");
-#if _WIN32
+#if _WIN32 || __APPLE__
     AddBanners<&Config::Ui::notify_banner_types>(rows, kNotify, "notify_banner_types",
-                                                 "On also shows this type of banner as a Windows notification.");
+                                                 "Also send this type of banner as a desktop notification.");
 #endif
     for (const auto& shortcut : ShortcutLabels())
       rows.push_back({shortcut.page, "shortcuts", Shortcut::SettingOf(shortcut.action).key, shortcut.label,

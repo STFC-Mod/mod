@@ -940,6 +940,10 @@ void ModSettingsCatalog()
   for (const auto& row : Rows())
     Check(row.section.empty() || (finds(row.label, row.key) && finds(row.key, row.key)),
           "a setting is found by its name and its TOML name");
+#if _WIN32 || __APPLE__
+  Check(std::ranges::count(Rows(), "notify_banner_types", &Row::key) == std::ssize(BannerTypes()),
+        "every banner has a desktop notification switch");
+#endif
   Check(finds("ZOOM preset", "system_zoom_preset_1") && finds("graphics.ui_scale", "ui_scale"),
         "search takes any case and the full TOML name");
   Check(SearchRows("  ").empty() && SearchRows("-").empty() && SearchRows("zoom zzz").empty(),

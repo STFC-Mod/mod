@@ -1,6 +1,7 @@
 // Real reloads against an isolated filesystem boundary, including readers that outlive a settings replacement.
 #include "config.h"
 #include "config_save.h"
+#include "features/desktop_notifications_mac.h"
 #include "file.h"
 #include "settings/catalog.h"
 #include "settings/shortcut_editing.h"
@@ -8,6 +9,7 @@
 #include <spdlog/spdlog.h>
 #include <toml++/toml.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -242,6 +244,24 @@ int main()
     Check(RestoreConfigBackupIfMissing(recovery, backup, original) && ReadConfigText(recovery) == original
               && !std::filesystem::exists(backup),
           "the original TOML is restored byte for byte after a partial Windows replacement");
+#endif
+
+#if __APPLE__
+    write_bytes("[control]\nsave_settings = false\n");
+    Check(Config::Reload(), "start with desktop notifications off");
+    const auto rows   = mod_settings::Rows();
+    const auto banner = std::ranges::find(rows, "notify_banner_types", &mod_settings::Row::key);
+    Check(banner != rows.end() && mod_settings::SetToggle(*banner, true), "enable one Mac banner");
+    const auto pending = mac_banners::generation.load();
+    Check(Config::Reload() && mac_banners::generation.load() == pending, "unrelated reload keeps pending banners");
+    Check(mod_settings::SetToggle(*banner, false) && pending != mac_banners::generation.load(),
+          "a disabled banner is stale before the next game frame");
+    Check(mod_settings::SetToggle(*banner, true), "enable one Mac banner again");
+    const auto fallback = mac_banners::generation.load();
+    fail_vars = true;
+    Check(mod_settings::SetToggle(*banner, false) && fallback != mac_banners::generation.load(),
+          "a session edit still retires old banners when a reload fails");
+    fail_vars = false;
 #endif
 
     // Numbers and named choices save as TOML literals and apply through the reader, like the switches.
