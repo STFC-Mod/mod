@@ -839,6 +839,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"queueaddressguardhooks", &Patches::queueaddressguardhooks},
       {"revealconfirmhooks", &Patches::revealconfirmhooks},
       {"shiptechindicatorhooks", &Patches::shiptechindicatorhooks},
+      {"shipupgradehooks", &Patches::shipupgradehooks},
       {"syncpatches", &Patches::syncpatches},
       {"tempcrashfixes", &Patches::tempcrashfixes},
       {"testpatches", &Patches::testpatches},

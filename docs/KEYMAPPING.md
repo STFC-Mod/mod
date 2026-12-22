@@ -113,6 +113,7 @@ Empty docks and ships unavailable in the management list leave the current ship 
 | Settings, Officers | `SHIFT-S`, `SHIFT-O` | `show_settings`, `show_officers` |
 | Officer Presets, Officer Swap | `CTRL-O`, `ALT-O` | `show_officerpresets`, `show_officerswap` |
 | Manage ship, build ship, swap ship | `N`, `SHIFT-N`, `ALT-N` | `show_ships`, `show_shipconstruction`, `show_shipswap` |
+| Tier up ship, one step per press | `SHIFT-U` | `tier_up_ship` |
 | Peace Shield selection | `CTRL-S` | `show_shields` |
 | Battle Reports | `SHIFT-B` | `show_battlelogs` |
 | Focus search | `CTRL-F` | `focus_search` |

@@ -597,6 +597,11 @@ template <typename T> T* Allocate()
   return klass ? static_cast<T*>(il2cpp_object_new(klass)) : nullptr;
 }
 
+// A zero-initialised instance of the class a method's parameter is declared with, no constructor run. For a parameter
+// typed as a closed generic the client builds itself, such as a callback container, where a different instantiation
+// crashes the game's own handlers. Null for a missing method, an index past its parameters, or a missing class.
+Il2CppObject* NewForParameter(const Method& method, uint32_t index);
+
 // System.Object, the element class of object[].
 Il2CppClass* ObjectClass();
 

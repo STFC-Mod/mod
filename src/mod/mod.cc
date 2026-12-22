@@ -194,6 +194,8 @@ constexpr const Feature* kFeatures[] = {
     &kShortcutsEntry,
     // ship_tech_indicators.cc
     &kShipTechIndicators,
+    // ship_upgrades.cc
+    &kShipUpgrades,
     // shop.cc
     &kGiftsAutoOpen,
     &kShopLimits,

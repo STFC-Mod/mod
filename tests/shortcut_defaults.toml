@@ -90,6 +90,7 @@ show_stationinterior = "SHIFT-H"
 show_haven = "ALT-H"
 toggle_queue = "CTRL-Q"
 toggle_instant_warp = "ALT-I"
+tier_up_ship = "SHIFT-U"
 
 [extended]
 show_alliance = "ALT-'"
