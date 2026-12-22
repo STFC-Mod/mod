@@ -816,6 +816,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"giftsbulkclaimhooks", &Patches::giftsbulkclaimhooks},
       {"havenbuildingnamehooks", &Patches::havenbuildingnamehooks},
       {"havenhistoryhooks", &Patches::havenhistoryhooks},
+      {"haventhemeloadinghooks", &Patches::haventhemeloadinghooks},
       {"havenzoomhooks", &Patches::havenzoomhooks},
       {"hotkeyhooks", &Patches::hotkeyhooks},
       {"instantcargocounterhooks", &Patches::instantcargocounterhooks},
@@ -878,6 +879,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("graphics", "ui_scale_ship", g.ui_scale_ship);
   r.Read("graphics", "ui_scale_viewer", g.ui_scale_viewer);
   r.Read("graphics", "zoom", g.zoom);
+  r.Read("graphics", "use_haven_winter_theme", g.use_haven_winter_theme);
   r.ReadValid("graphics", "haven_zoom", g.haven_zoom, [](float v) { return std::isfinite(v) && v >= 0.0f; });
   r.ReadValid("graphics", "interior_zoom_scale", g.interior_zoom_scale,
               [](float v) { return std::isfinite(v) && v >= 1.0f; });

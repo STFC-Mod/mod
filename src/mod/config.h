@@ -201,6 +201,7 @@ public:
     bool giftsbulkclaimhooks        = true;
     bool havenbuildingnamehooks     = true;
     bool havenhistoryhooks          = true;
+    bool haventhemeloadinghooks     = true;
     bool havenzoomhooks             = true;
     bool hotkeyhooks                = true;
     bool instantcargocounterhooks   = true;
@@ -262,6 +263,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
+    // Snow, Christmas trees and ice in the Haven.
+    bool use_haven_winter_theme = false;
     // A multiple of the station interior's own zoom-out distance, at least 1.
     float             interior_zoom_scale = 2.0f;
     float             fr_scale            = 2.0f;

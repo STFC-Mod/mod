@@ -32,3 +32,6 @@ assets/LoadingScreens/*.psd
 /.xmake/
 /vsxmake2022/
 /zig-build-error.log
+
+# Python packages for scripts/haven_theme.
+/.venv-haven/

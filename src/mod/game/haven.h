@@ -15,6 +15,30 @@ struct PlanetaryHelpHistoryContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.PlanetaryBase", "PlanetaryHelpHistoryContext">;
 };
 
+// The fog over the ground that is still locked. Its material knows where the fog has been cleared.
+struct FogVolume : unity::Component {
+  using Class = il2cpp::Class<"Assembly-CSharp", "", "FogVolume">;
+
+  // Null while no Haven is loaded.
+  static FogVolume* Instance()
+  { return Class::Get<"Instance", FogVolume*>(); }
+  unity::Component* fogParticleSystem()
+  { return Field<"fogParticleSystem", unity::Component*>(); }
+};
+
+// Loads and holds the Haven's ground and buildings. The loading screen stays until get_AreInitialVisualsReady says so.
+struct PlanetaryStarbaseManager : unity::Component {
+  using Class =
+      il2cpp::Class<"Assembly-CSharp", "Digit.Prime.PlanetaryBase.PlanetaryStarbase", "PlanetaryStarbaseManager">;
+
+  // The object that everything visible is loaded under, or null while no Haven is shown.
+  static unity::GameObject* Visuals()
+  { return unity::GameObject::Find("StarbaseRoot/StarbaseManager/StarbasePlanetaryVisualsHolder"); }
+  // On that same object.
+  unity::Component* prefabsLoader()
+  { return Field<"_prefabsLoader", unity::Component*>(); }
+};
+
 // A Haven building's static definition.
 struct PlanetaryBaseSpec : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "PlanetaryBaseSpec">;

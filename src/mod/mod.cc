@@ -161,6 +161,9 @@ constexpr const Feature* kFeatures[] = {
     &kHavenZoom,
     &kHavenHistory,
     &kHavenBuildingName,
+    // haven_theme.cc
+    &kHavenTheme,
+    &kHavenThemeLoading,
     // hotkeys.cc
     &kHotkeys,
     &kKeyboardConfirm,

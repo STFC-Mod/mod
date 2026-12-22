@@ -149,6 +149,17 @@ extern const Feature kGameConfigOverrides;
 extern const Feature kHavenZoom;
 extern const Feature kHavenHistory;
 extern const Feature kHavenBuildingName;
+namespace unity
+{
+struct GameObject;
+} // namespace unity
+// Keeps the roads under `root`, which holds the Haven's visuals, drawn above the ground from the first frame on. The
+// zoom's own check comes too late for that.
+void PrepareHavenRoads(unity::GameObject* root);
+
+// haven_theme.cc
+extern const Feature kHavenTheme;
+extern const Feature kHavenThemeLoading;
 
 // hotkeys.cc
 extern const Feature kHotkeys;

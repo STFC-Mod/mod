@@ -52,6 +52,7 @@ Outputs use `zig-out`, generated sources use `.zig-cache`, and SDKs use `.cache/
 | `src/mod/features/` | One file per feature domain, with its hooks, shortcuts, and state |
 | `src/mod/game/` | Header-only STFC bindings, grouped by domain |
 | `src/mod/game/proto/` | Protobuf definitions for sync |
+| `src/mod/haven/` | The winter theme's files, and painting snow from the game's asset bundles; runs without the game |
 | `src/mod/sync/` | Response processing, records, acknowledgements, uploads, battle journals, and fleet state |
 | `src/mod/text.h`, `features/toast_text.h` | Game-free text helpers used by tests |
 | `src/platform/` | Windows proxy DLL, macOS dylib entry point, and macOS loader |
