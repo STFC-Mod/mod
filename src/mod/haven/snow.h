@@ -11,6 +11,9 @@
 #include <utility>
 #include <vector>
 
+// The folders at or directly inside `folder` that hold the Haven's asset bundles, last changed first.
+std::vector<std::filesystem::path> FindHavenCaches(const std::filesystem::path& folder);
+
 // Several threads may use one at once.
 class HavenSnowPainter
 {

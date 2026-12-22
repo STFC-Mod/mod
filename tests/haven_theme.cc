@@ -6,6 +6,7 @@
 
 #undef NDEBUG
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -507,8 +508,18 @@ void TestPainting()
   assert(tint("roof_diff", 3, 12) < 0.02f);
   assert(tint("wall_diff", 3, 3) < 0.02f);
 
+  assert(FindHavenCaches(cache) == std::vector{cache});
   fs::remove_all(cache);
   assert(HavenSnowPainter(cache).Names().empty());
+  assert(FindHavenCaches(cache).empty() && FindHavenCaches({}).empty());
+
+  // Two games beside each other, one of them installed twice.
+  fs::create_directories(cache / "Other Ltd_Game" / "textures");
+  fs::create_directories(cache / "Company Ltd__Old" / "prefab_planetary_1_textures");
+  fs::create_directories(cache / "Company Ltd__New" / "prefab_planetary_1_textures");
+  fs::last_write_time(cache / "Company Ltd__Old", fs::file_time_type::clock::now() - std::chrono::hours(1));
+  assert((FindHavenCaches(cache) == std::vector{cache / "Company Ltd__New", cache / "Company Ltd__Old"}));
+  fs::remove_all(cache);
 }
 } // namespace
 

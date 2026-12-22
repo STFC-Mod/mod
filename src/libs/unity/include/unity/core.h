@@ -85,10 +85,29 @@ struct Application {
   { return il2cpp::ToUtf8(Class::Get<"persistentDataPath", Il2CppString*>()); }
   static std::string Identifier()
   { return il2cpp::ToUtf8(Class::Get<"identifier", Il2CppString*>()); }
-  static std::string CompanyName()
-  { return il2cpp::ToUtf8(Class::Get<"companyName", Il2CppString*>()); }
-  static std::string ProductName()
-  { return il2cpp::ToUtf8(Class::Get<"productName", Il2CppString*>()); }
+};
+
+struct Caching {
+  // The folder where Unity keeps downloaded asset bundles, or empty when it does not say. The game leaves out
+  // Cache.path, so this asks the engine the way that property does.
+  static std::string DefaultPath()
+  {
+    // UnityEngine.Bindings.ManagedSpanWrapper: UTF-16 text that the engine allocated.
+    struct Span {
+      void*   begin  = nullptr;
+      int32_t length = 0;
+    };
+    using Marshaller = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine.Bindings", "OutStringMarshaller">;
+    static const il2cpp::ICall<void(int32_t*)>       default_cache{"UnityEngine.Caching::get_defaultCache_Injected"};
+    static const il2cpp::ICall<void(int32_t, Span*)> get_path{"UnityEngine.Cache::Cache_GetPath_Injected"};
+    int32_t                                          cache = 0;
+    Span                                             path;
+    default_cache(&cache);
+    if (cache)
+      get_path(cache, &path);
+    // Also frees the text.
+    return path.begin ? il2cpp::ToUtf8(Marshaller::Call<"GetStringAndDispose", Il2CppString*(Span)>(path)) : "";
+  }
 };
 
 // UnityEngine.Object's static members. il2cpp::ObjectClass() is System.Object, a different class.

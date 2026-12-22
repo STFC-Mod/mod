@@ -9,6 +9,7 @@
 #include <complex>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <mutex>
 #include <numbers>
@@ -72,6 +73,28 @@ std::vector<fs::path> Versions(const fs::path& bundle)
   for (auto& [time, path] : found)
     paths.push_back(std::move(path));
   return paths;
+}
+
+// Not string(), which on Windows throws for names outside the system's code page.
+std::string FileName(const fs::path& path)
+{
+  const auto text = path.filename().u8string();
+  return {text.begin(), text.end()};
+}
+
+constexpr std::string_view kSuffix = "_textures";
+
+// Whether a bundle of this name holds a building's textures.
+bool IsBuilding(std::string_view name)
+{ return name.starts_with("prefab_planetary_") && name.ends_with(kSuffix); }
+
+bool HoldsBuildings(const fs::path& cache)
+{
+  std::error_code error;
+  for (fs::directory_iterator folder(cache, error), end; !error && folder != end; folder.increment(error))
+    if (IsBuilding(FileName(folder->path())))
+      return true;
+  return false;
 }
 
 // A Fourier transform in place, for a power of two of values.
@@ -223,16 +246,32 @@ void Blur(Mask& mask, size_t size, float radius)
 }
 } // namespace
 
+std::vector<fs::path> FindHavenCaches(const fs::path& folder)
+{
+  if (folder.empty())
+    return {};
+  if (HoldsBuildings(folder))
+    return {folder};
+  std::vector<std::pair<fs::file_time_type, fs::path>> found;
+  std::error_code                                      error;
+  for (fs::directory_iterator inside(folder, error), end; !error && inside != end; inside.increment(error)) {
+    std::error_code missing;
+    if (HoldsBuildings(inside->path()))
+      found.emplace_back(fs::last_write_time(inside->path(), missing), inside->path());
+  }
+  std::ranges::sort(found, std::greater{});
+  std::vector<fs::path> caches;
+  for (auto& [time, path] : found)
+    caches.push_back(std::move(path));
+  return caches;
+}
+
 HavenSnowPainter::HavenSnowPainter(const fs::path& cache)
 {
-  constexpr std::string_view kPrefix = "prefab_planetary_", kSuffix = "_textures";
-
   std::error_code error;
   for (fs::directory_iterator folder(cache, error), end; !error && folder != end; folder.increment(error)) {
-    // Not string(), which on Windows throws for names outside the system's code page.
-    const auto        text = folder->path().filename().u8string();
-    const std::string name(text.begin(), text.end());
-    if (!name.starts_with(kPrefix) || !name.ends_with(kSuffix))
+    const auto name = FileName(folder->path());
+    if (!IsBuilding(name))
       continue;
     Job job{.bundles = Versions(folder->path()), .building = true};
     for (auto& path : Versions(cache / (name.substr(0, name.size() - kSuffix.size()) + "_models_qlt4")))

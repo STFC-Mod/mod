@@ -418,15 +418,16 @@ std::string HavenMaterialName(unity::Material* material)
 
 // --- Painted snow ---
 
-// The game's asset cache, which it does not name. Unity's default differs by platform.
+// Where the game's asset cache may be: where Unity says, or else around its default for the platform.
 std::vector<std::filesystem::path> HavenCaches()
 {
   using unity::Application;
-  std::vector<std::filesystem::path> caches{File::FromUtf8(Application::TemporaryCachePath())};
+  std::vector<std::filesystem::path> caches{File::FromUtf8(unity::Caching::DefaultPath()),
+                                            File::FromUtf8(Application::TemporaryCachePath())};
 #if _WIN32
-  // The player's data is in LocalLow/<company>/<product>.
-  caches.push_back(File::FromUtf8(Application::PersistentDataPath()).parent_path().parent_path() / "Unity"
-                   / File::FromUtf8(Application::CompanyName() + "_" + Application::ProductName()));
+  // The cache is in a folder of LocalLow/Unity named after the company and product, though not to the letter. The
+  // player's data is in LocalLow/<company>/<product>.
+  caches.push_back(File::FromUtf8(Application::PersistentDataPath()).parent_path().parent_path() / "Unity");
 #else
   if (const char* home = std::getenv("HOME"))
     caches.push_back(std::filesystem::path(home) / "Library/Caches" / Application::Identifier());
@@ -437,12 +438,10 @@ std::vector<std::filesystem::path> HavenCaches()
 // Looks for bundles in the first cache that has any.
 std::shared_ptr<const HavenSnowPainter> FindHavenPainter(const std::vector<std::filesystem::path>& caches)
 {
-  for (const auto& cache : caches) {
-    if (cache.empty())
-      continue;
-    if (auto painter = std::make_shared<const HavenSnowPainter>(cache); !painter->Names().empty())
-      return painter;
-  }
+  for (const auto& place : caches)
+    for (const auto& cache : FindHavenCaches(place))
+      if (auto painter = std::make_shared<const HavenSnowPainter>(cache); !painter->Names().empty())
+        return painter;
   return nullptr;
 }
 
@@ -459,8 +458,16 @@ void SearchHavenBundles(HavenPainting& painting, std::unique_lock<std::mutex>& l
     spdlog::warn("[HavenTheme] cannot look for the game's textures: {}", error.what());
   }
   lock.lock();
-  if (!painting.scanned && names.empty())
-    spdlog::warn("[HavenTheme] no snow on buildings and roads: the game's downloaded textures were not found");
+  if (!painting.scanned && names.empty()) {
+    std::string places;
+    for (const auto& cache : painting.caches) {
+      // Without what comes before, which names the player's account.
+      const auto text = (cache.parent_path().filename() / cache.filename()).generic_u8string();
+      places += fmt::format("{}\"{}\"", places.empty() ? "" : ", ", std::string(text.begin(), text.end()));
+    }
+    spdlog::warn("[HavenTheme] no snow on buildings and roads yet: the game's downloaded textures are not in {}",
+                 places);
+  }
   painting.painter = std::move(painter);
   painting.names   = {names.begin(), names.end()};
   painting.scanned = true;
