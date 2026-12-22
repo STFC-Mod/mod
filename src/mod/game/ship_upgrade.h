@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-// The upgrade of one component slot: what is fitted, what it upgrades to and what that costs.
+// The upgrade of one component slot of a ship, and what is fitted there now.
 struct ComponentUpgradeContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ShipManagement", "ComponentUpgradeContext">;
 
@@ -23,22 +23,15 @@ struct ComponentUpgradeContext : il2cpp::Object {
   { return Field<"SlotIndex", int32_t>(); }
   ComponentSpec* Spec()
   { return Field<"Spec", ComponentSpec*>(); }
-  ComponentSpec* UpgradeSpec()
-  { return Field<"UpgradeSpec", ComponentSpec*>(); }
-  // An IList of ResourceCostData, read on the list's runtime class. The entries are checked as they are used.
-  il2cpp::List<il2cpp::Object*>* UpgradeCost()
-  { return Field<"UpgradeCost", il2cpp::List<il2cpp::Object*>*>(); }
-  bool IsUpgradeUnavailable()
-  { return Get<"IsUpgradeUnavailable", bool>(); }
 };
 
-// The native button of one component slot. Its state is 0 when the upgrade is unavailable and 1 when it can be paid.
-struct ComponentButtonWidget : il2cpp::Object {
+// The tile of one component slot.
+struct ComponentButtonWidget : Widget<ComponentUpgradeContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ShipManagement", "ComponentButtonWidget">;
 
-  // Older clients lack the field; HasState tells that apart from state 0.
-  static bool HasState()
-  { return Class::HasField<"_state", int32_t>(); }
+  // The state of a component whose upgrade can be paid from stock (ComponentCanAffordState).
+  static constexpr int32_t kPayable = 1;
+
   int32_t state()
   { return Field<"_state", int32_t>(); }
 };
@@ -48,9 +41,6 @@ struct ShipUpgradeContext : il2cpp::Object {
 
   ShipModel* CurrentShip()
   { return Get<"CurrentShip", ShipModel*>(); }
-  // An IList of ComponentUpgradeContext, read on the list's runtime class. The entries are checked as they are used.
-  il2cpp::List<il2cpp::Object*>* UpgradeableComponentList()
-  { return Field<"UpgradeableComponentList", il2cpp::List<il2cpp::Object*>*>(); }
 };
 
 struct ShipManagementUpgradeViewController : unity::Behaviour {
@@ -59,12 +49,6 @@ struct ShipManagementUpgradeViewController : unity::Behaviour {
   // m_context lives on the generic ViewController`1 base; field lookup walks the parents.
   ShipUpgradeContext* Context()
   { return Field<"m_context", ShipUpgradeContext*>(); }
-  il2cpp::Array<ComponentButtonWidget*>* componentButtons()
-  { return Field<"_componentButtons", il2cpp::Array<ComponentButtonWidget*>*>(); }
-
-  // A component popup is open anywhere in the game.
-  static bool ComponentPopupShowing()
-  { return Class::Get<"ComponentPopupShowing", bool>(); }
   // 1 when every component of the tier is done and the ship can be tiered up.
   int32_t GetScreenState()
   { return Call<"GetScreenState", int32_t>(); }

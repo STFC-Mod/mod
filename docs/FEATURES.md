@@ -55,6 +55,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 | Cargo numbers | Choose decimal places for abbreviated totals. Supported Windows clients can skip the count-up animation. |
 | Mining protection | Highlight your deployed ships when their cargo exceeds protected capacity. The mining HUD shows an estimate, `SAFE` when the remaining node fits, or `OPC` after exceeding protection. Configure highlighting and estimates separately under `[ui]`. |
 | Ship assignment | Select adjacent ships with arrow keys, double-click to assign, and pin named ships while preserving sort order. Shift+click a ship tile to pin or unpin it; only the `pinned_ships` line of the settings file changes. |
+| Ship upgrades | Shift+click a component on the ship upgrade screen to upgrade it from stock without a popup. `tier_up_ship` then tiers the ship up with speedups, one step per press. Neither spends Latinum. |
 | Officer sorting | Restore **Below Deck Ability** in roster and assignment screens. |
 | Ship power | Show out-of-dock power while a ship is docked. |
 | Swap Ship | See each ship's equipped Forbidden Tech on the left and Chaos Tech on the right. Turn on **Technology indicator backgrounds** for more contrast. |

@@ -119,9 +119,9 @@ namespace
       {Action::kShowShields, kScreens, "Open shields", "Open the peace shields."},
       {Action::kShowShipConstruction, kScreens, "Open ship construction", "Open the shipyard's Build Ship screen."},
       {Action::kShowShips, kScreens, "Manage selected ship", "Open Manage Ships for the selected ship."},
-      {Action::kUpgradeTierComponents, kScreens, "Upgrade and tier up step by step",
-       "On the ship upgrade screen, each press does the next step: upgrade one component, start the tier-up, then "
-       "spend speedups on it. It never spends Latinum."},
+      {Action::kTierUpShip, kScreens, "Tier up ship",
+       "Tier the ship up one step per press: open the tier-up, start it, then finish it with speedups. It never spends "
+       "Latinum."},
 
       {Action::kFocusSearch, kInterface, "Focus search", "Start typing in the search box on the screen."},
       {Action::kToggleShortcutHints, kInterface, "Show or hide shortcut hints",

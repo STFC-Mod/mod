@@ -462,14 +462,6 @@ struct ComponentSpec : il2cpp::Object {
   { return Get<"Id", int64_t>(); }
 };
 
-// One resource a purchase or upgrade costs.
-struct ResourceCostData : il2cpp::Object {
-  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ResourceCostData">;
-
-  bool CanAfford()
-  { return Get<"CanAfford", bool>(); }
-};
-
 struct FleetService : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Services", "FleetService">;
 

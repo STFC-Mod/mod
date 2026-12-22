@@ -1,15 +1,16 @@
-// The upgrade_tier_components shortcut: upgrading a ship and tiering it up with speedups, one step per press, as the
-// repair key repairs.
+// Upgrading ships on the ship upgrade screen:
+// - Shift+click on a component upgrades it at once, without the game's component popup;
+// - the tier_up_ship shortcut tiers the ship up with speedups, one step per press, as the repair key repairs.
 //
-// Each press does the step the ship is at: from the ship screen, its Upgrade button; on the ship upgrade screen, one
-// component that can be paid from stock; once all are done, the game's tier-up popup, then its Tier Up button, which
-// starts the timed tier-up; then the speedup popup, then its one-click button, whose speedups stop at the free time;
-// then the free finish. Speedups that do not reach the free time leave the rest to the player, and the instant
-// buttons, which pay with Latinum, are never pressed.
+// Neither spends Latinum. Shift+click only upgrades a component that can be paid from stock; any other opens the
+// game's popup as a plain click does. The shortcut never presses the instant buttons: from the ship screen it opens the
+// upgrades; once every component is done, the game's tier-up popup, then its Tier Up button, which starts the timed
+// tier-up; then the speedup popup, then its one-click button, whose speedups stop at the free time; then the free
+// finish. Speedups that do not reach the free time leave the rest to the player.
 
 #include "config.h"
 #include "features/features.h"
-#include "features/ship_upgrade_steps.h"
+#include "features/ship_tier_up_steps.h"
 #include "shortcuts.h"
 
 #include "game/fleet.h"
@@ -23,23 +24,75 @@
 #include <unity/input.h>
 #include <unity/tracker.h>
 
-#include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace
 {
 using Clock = std::chrono::steady_clock;
-using ship_upgrades::PressStep;
+using ship_tier_up::PressStep;
 
 constexpr int32_t kScreenStateReadyToTierUp = 1;
 
+// --- Shift+click on a component ---
+
 // The semaphore of the game's component upgrade request: the pair seen on every real upgrade so far, until the
-// observer below sees the game send another.
-std::atomic<int32_t> upgrade_sem_category{-2004973561};
-std::atomic<int32_t> upgrade_sem_instance{-503705004};
-bool                 upgrade_by_mod = false;
+// game sends another.
+int32_t upgrade_sem_category = -2004973561;
+int32_t upgrade_sem_instance = -503705004;
+
+void FleetsManager_RequestUpgrade_Hook(auto original, FleetsManager* _this, ShipModel* ship, int32_t slot_index,
+                                       ComponentSpec* original_spec, int32_t semaphore_category,
+                                       int32_t semaphore_instance, il2cpp::Object* callbacks)
+{
+  upgrade_sem_category = semaphore_category;
+  upgrade_sem_instance = semaphore_instance;
+  original(_this, ship, slot_index, original_spec, semaphore_category, semaphore_instance, callbacks);
+}
+
+// A component upgrade sent to the game: the ship, its slot and the component there, which changes once it is upgraded.
+struct SentUpgrade {
+  int64_t           ship = 0;
+  int32_t           slot = 0;
+  int64_t           spec = 0;
+  Clock::time_point at{};
+};
+std::vector<SentUpgrade> sent_upgrades;
+
+// The server takes about a second to answer. Until then the tile still shows the old component, and another click must
+// not send its upgrade again.
+constexpr auto kUpgradeAnswer = std::chrono::seconds(5);
+
+// Upgrades the component without its popup. False when there is nothing to send, which leaves the click to the game.
+bool UpgradeComponent(ComponentUpgradeContext* component)
+{
+  auto* fleets = FleetsManager::Instance();
+  auto* ship   = component ? component->ship() : nullptr;
+  auto* spec   = component ? component->Spec() : nullptr;
+  if (!fleets || !ship || !spec)
+    return false;
+  const SentUpgrade upgrade{ship->Id(), component->SlotIndex(), spec->Id(), Clock::now()};
+  std::erase_if(sent_upgrades, [&](const SentUpgrade& sent) { return upgrade.at - sent.at > kUpgradeAnswer; });
+  for (const auto& sent : sent_upgrades)
+    if (sent.ship == upgrade.ship && sent.slot == upgrade.slot && sent.spec == upgrade.spec)
+      return true;
+  sent_upgrades.push_back(upgrade);
+  spdlog::info("[ShipUpgrades] upgrading component {} of ship {}", upgrade.slot, upgrade.ship);
+  fleets->RequestUpgrade(ship, upgrade.slot, spec, upgrade_sem_category, upgrade_sem_instance);
+  return true;
+}
+
+void ComponentButtonWidget_OnClick_Hook(auto original, ComponentButtonWidget* _this)
+{
+  unity::Key::Poll();
+  const bool shift = unity::Key::Pressed(unity::KeyCode::LeftShift) || unity::Key::Pressed(unity::KeyCode::RightShift);
+  if (shift && _this->state() == ComponentButtonWidget::kPayable && UpgradeComponent(_this->Context()))
+    return;
+  original(_this);
+}
 
 // --- Screens ---
 
@@ -74,90 +127,6 @@ FleetPlayerData* FleetOfShip(int64_t ship_id)
         return fleet;
   }
   return nullptr;
-}
-
-// --- Components ---
-
-// Every cost can be paid from stock. A cost that cannot be read counts as unpayable.
-bool CostsPayable(il2cpp::List<il2cpp::Object*>* costs)
-{
-  for (auto* entry : il2cpp::Items(costs)) {
-    auto* cost = entry ? entry->As<ResourceCostData>() : nullptr;
-    if (entry && (cost == nullptr || !cost->CanAfford()))
-      return false;
-  }
-  return true;
-}
-
-// The first component of the screen that can be upgraded from stock; null when none can.
-ComponentUpgradeContext* NextComponent(ShipManagementUpgradeViewController* screen)
-{
-  auto*         context = screen->Context();
-  auto*         list    = context ? context->UpgradeableComponentList() : nullptr;
-  auto*         tiles   = screen->componentButtons();
-  const int32_t count   = list ? list->Count() : 0;
-  const bool    by_tile = tiles && static_cast<int64_t>(tiles->size()) == count && ComponentButtonWidget::HasState();
-  for (int32_t i = 0; i < count; ++i) {
-    auto* slot = (*list)[i] ? (*list)[i]->As<ComponentUpgradeContext>() : nullptr;
-    if (slot == nullptr || slot->ship() == nullptr)
-      continue;
-    ship_upgrades::SlotView view{.has_upgrade = slot->UpgradeSpec() != nullptr,
-                                 .unavailable = slot->IsUpgradeUnavailable(),
-                                 .has_spec    = slot->Spec() != nullptr};
-    if (auto* tile = by_tile ? il2cpp::At(tiles, i) : nullptr; tile && tile->Is<ComponentButtonWidget>())
-      view.tile_state = tile->state();
-    if (ship_upgrades::NeedsCostCheck(view.tile_state))
-      view.costs_payable = CostsPayable(slot->UpgradeCost());
-    if (ship_upgrades::CanUpgradeSlot(view))
-      return slot;
-  }
-  return nullptr;
-}
-
-int64_t ComponentSpecOf(ShipManagementUpgradeViewController* screen, int32_t slot_index)
-{
-  auto* context = screen->Context();
-  for (auto* object : il2cpp::Items(context ? context->UpgradeableComponentList() : nullptr))
-    if (auto* slot = object ? object->As<ComponentUpgradeContext>() : nullptr;
-        slot && slot->ship() && slot->SlotIndex() == slot_index)
-      return slot->Spec() ? slot->Spec()->Id() : 0;
-  return 0;
-}
-
-// The component upgrade request that is out: its slot, which shows the next spec once the game has taken it.
-struct PendingUpgrade {
-  int32_t           slot = -1;
-  int64_t           ship = 0, spec = 0;
-  Clock::time_point sent{};
-};
-PendingUpgrade pending_upgrade;
-
-bool UpgradeComponent(ComponentUpgradeContext* slot, Clock::time_point now)
-{
-  auto* fleets = FleetsManager::Instance();
-  if (fleets == nullptr)
-    return false;
-  pending_upgrade = {slot->SlotIndex(), slot->ship()->Id(), slot->Spec()->Id(), now};
-  upgrade_by_mod  = true;
-  fleets->RequestUpgrade(slot->ship(), slot->SlotIndex(), slot->Spec(), upgrade_sem_category, upgrade_sem_instance);
-  upgrade_by_mod = false;
-  return true;
-}
-
-void WatchPendingUpgrade(Clock::time_point now)
-{
-  if (pending_upgrade.slot < 0)
-    return;
-  auto*      screen = Shown<ShipManagementUpgradeViewController>();
-  auto*      ship   = UpgradeScreenShip(screen);
-  const auto spec   = ship && ship->Id() == pending_upgrade.ship ? ComponentSpecOf(screen, pending_upgrade.slot) : 0;
-  if (spec != 0 && spec != pending_upgrade.spec) {
-    spdlog::info("[ShipUpgrades] upgraded a component of ship {}", pending_upgrade.ship);
-    pending_upgrade = {};
-  } else if (ship == nullptr || now - pending_upgrade.sent > ship_upgrades::kRequestTimeout) {
-    spdlog::warn("[ShipUpgrades] the game did not take the component upgrade of ship {}", pending_upgrade.ship);
-    pending_upgrade = {};
-  }
 }
 
 // --- Tier-up ---
@@ -213,16 +182,17 @@ void AskTierUpSpeedup(Job* job, int64_t ship_id)
   }
 }
 
-// --- One press ---
+// --- The shortcut ---
 
-bool              ship_tier_steps = false;
-PressStep         last_ship_press = PressStep::kNone;
+// The tier-up popup, the jobs manager and the object tracker, which finds the screens, are there.
+bool              tier_up_available = false;
+PressStep         last_ship_press   = PressStep::kNone;
 Clock::time_point last_ship_press_at{};
 int32_t           speedups_spent_job = 0;
 // The ship whose tier-up a press started, for the presses that follow off the upgrade screen.
 int64_t tier_up_ship = 0;
 
-void PressShipUpgrade(Clock::time_point now)
+void PressTierUpShip(Clock::time_point now)
 {
   auto* screen = Shown<ShipManagementUpgradeViewController>();
   auto* ship   = UpgradeScreenShip(screen);
@@ -232,41 +202,31 @@ void PressShipUpgrade(Clock::time_point now)
   auto*         fleet       = context ? context->CurrentFleet() : nullptr;
   auto*         fleet_ship  = fleet ? fleet->Ship() : nullptr;
   const int64_t ship_id     = ship ? ship->Id() : fleet_ship ? fleet_ship->Id() : tier_up_ship;
-  auto*         job         = ship_tier_steps && ship_id != 0 ? TierUpJob(ship_id) : nullptr;
-  if (ShipManagementUpgradeViewController::ComponentPopupShowing()) {
-    spdlog::info("[ShipUpgrades] a component popup is open; close it first");
-    return;
-  }
+  auto*         job         = ship_id != 0 ? TierUpJob(ship_id) : nullptr;
 
-  auto*      tier_button = ship && ship_tier_steps && job == nullptr ? TierUpButton() : nullptr;
-  auto*      component   = ship ? NextComponent(screen) : nullptr;
+  auto*      tier_button = ship && job == nullptr ? TierUpButton() : nullptr;
   const auto popup       = job ? SpeedupPopupJob() : std::nullopt;
-  const auto step        = ship_upgrades::NextPressStep({
+  const auto step        = ship_tier_up::NextPressStep({
       .upgrade_screen = ship != nullptr,
       .ship_screen    = fleet != nullptr,
-      .component      = component != nullptr,
-      .ready          = ship && ship_tier_steps && screen->GetScreenState() == kScreenStateReadyToTierUp,
+      .ready          = ship && screen->GetScreenState() == kScreenStateReadyToTierUp,
       .job            = job != nullptr,
       .tier_popup     = tier_button != nullptr,
       .speedup_popup  = job && popup == job->Id(),
       .spent          = job && speedups_spent_job == job->Id(),
   });
-  if (now - last_ship_press_at < ship_upgrades::PressWait(last_ship_press, step)) {
+  if (now - last_ship_press_at < ship_tier_up::PressWait(last_ship_press, step)) {
     spdlog::info("[ShipUpgrades] waiting for the game to answer the last step");
     return;
   }
 
   switch (step) {
     case PressStep::kNone:
-      spdlog::info("[ShipUpgrades] nothing to upgrade or tier up here without Latinum");
+      spdlog::info("[ShipUpgrades] no tier-up is ready here");
       return;
     case PressStep::kOpenUpgrade:
       if (auto* state = Shown<ShipManagementScreenStateViewController>())
         state->DoUpgradeShip();
-      break;
-    case PressStep::kUpgradeComponent:
-      if (!UpgradeComponent(component, now))
-        return;
       break;
     case PressStep::kOpenTierUp:
       screen->OnTierUpButtonPressed();
@@ -303,55 +263,37 @@ void ShipUpgradesFrame()
   static Clock::time_point last_hotkey{};
   const auto               now     = Clock::now();
   const auto&              control = Config::Get().control;
-  WatchPendingUpgrade(now);
   // Like the other shortcuts, left to the game when the mod's hotkeys are off or text is being typed.
-  if (!control.hotkeys_enabled || control.use_scopely_hotkeys || unity::Key::IsInputFocused()
-      || !Shortcut::IsDown(Action::kUpgradeTierComponents) || now - last_hotkey < std::chrono::seconds(1))
+  if (!tier_up_available || !control.hotkeys_enabled || control.use_scopely_hotkeys || unity::Key::IsInputFocused()
+      || !Shortcut::IsDown(Action::kTierUpShip) || now - last_hotkey < std::chrono::seconds(1))
     return;
   last_hotkey = now;
-  if (pending_upgrade.slot >= 0)
-    spdlog::info("[ShipUpgrades] waiting for the game to answer the last step");
-  else
-    PressShipUpgrade(now);
+  PressTierUpShip(now);
 }
 
 void ResetShipUpgrades()
 {
-  pending_upgrade    = {};
+  sent_upgrades.clear();
   last_ship_press    = PressStep::kNone;
   speedups_spent_job = 0;
   tier_up_ship       = 0;
-}
-
-// --- Request observation ---
-
-// Learns the semaphore of the game's own component upgrade requests, which a press's requests reuse.
-void FleetsManager_RequestUpgrade_Hook(auto original, FleetsManager* _this, ShipModel* ship, int32_t slot_index,
-                                       ComponentSpec* original_spec, int32_t semaphore_category,
-                                       int32_t semaphore_instance, il2cpp::Object* callbacks)
-{
-  original(_this, ship, slot_index, original_spec, semaphore_category, semaphore_instance, callbacks);
-  if (!upgrade_by_mod) {
-    upgrade_sem_category = semaphore_category;
-    upgrade_sem_instance = semaphore_instance;
-  }
 }
 
 // --- Install ---
 
 bool InstallShipUpgrades()
 {
-  if (!Config::Get().patches.objecttracker) {
-    spdlog::warn("[ShipUpgrades] object tracking is off, so the upgrade screen cannot be found");
-    return false;
-  }
-  ship_tier_steps = static_cast<bool>(ShipManagementUpgradeViewController::Class::Method("OnTierUpButtonPressed", 0))
-                    && static_cast<bool>(JobsManager::Class::Method("GetJobs", 2))
-                    && static_cast<bool>(InventoryManager::Class::Method("ShowSpeedupPopup", 3));
-  if (!ship_tier_steps)
-    spdlog::warn("[ShipUpgrades] the shortcut cannot tier up: the tier-up popup or the jobs manager is missing");
+  tier_up_available =
+      Config::Get().patches.objecttracker
+      && static_cast<bool>(ShipManagementUpgradeViewController::Class::Method("OnTierUpButtonPressed", 0))
+      && static_cast<bool>(JobsManager::Class::Method("GetJobs", 2))
+      && static_cast<bool>(InventoryManager::Class::Method("ShowSpeedupPopup", 3));
+  if (!tier_up_available)
+    spdlog::warn(
+        "[ShipUpgrades] tier_up_ship is off: it needs object tracking, the tier-up popup and the jobs manager");
 
   il2cpp::HookSet hooks("ShipUpgrades");
+  IL2CPP_STAGE(hooks, ComponentButtonWidget::Class::Method("OnClick", 0), ComponentButtonWidget_OnClick_Hook);
   IL2CPP_STAGE(
       hooks,
       (FleetsManager::Class::Method<void(ShipModel*, int32_t, ComponentSpec*, int32_t, int32_t, il2cpp::Object*)>(

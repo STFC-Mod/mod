@@ -423,7 +423,8 @@ revealconfirmhooks = true
 # Enable the equipped technology icons on Swap Ship tiles.
 shiptechindicatorhooks = true
 
-# Enable the upgrade_tier_components shortcut's ship upgrades and tier-ups.
+# Enable SHIFT+click on a component of the ship upgrade screen to upgrade it from stock without a popup, and the
+# tier_up_ship shortcut.
 shipupgradehooks = true
 
 # Enable searching store offers by name.
@@ -478,11 +479,11 @@ toggle_cargo_station = "ALT-3"
 # Cycle instant-warp auto-confirm between none, warp, and jump
 toggle_instant_warp = "ALT-I"
 
-# Upgrade a ship step by step, one step per press: from the ship screen, open its upgrades; upgrade one component that
-# can be paid from stock; once all are done, open the tier-up and press Tier Up; open the speedup popup and spend
-# speedups with its one-click button; take the free finish. It never spends Latinum: without speedups, or when they do
-# not reach the free time, the rest is yours. "NONE" turns it off.
-upgrade_tier_components = "SHIFT-U"
+# Tier up a ship whose components are all upgraded, one step per press: from the ship screen, open its upgrades; open the
+# tier-up and press Tier Up; open the speedup popup and spend speedups with its one-click button; take the free finish.
+# It never spends Latinum: without speedups, or when they do not reach the free time, the rest is yours. "NONE" turns it
+# off.
+tier_up_ship = "SHIFT-U"
 
 # Whether to allow locate when previews are displayed
 toggle_preview_locate = "CTRL-R"
