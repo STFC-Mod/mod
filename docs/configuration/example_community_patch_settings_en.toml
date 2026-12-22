@@ -275,6 +275,10 @@ default_system_zoom = 1750.0
 # Galaxy-view panning speed multiplier.
 galaxy_pan_speed = 1
 
+# Cover your Haven in snow, with frozen water, Christmas trees and falling snowflakes.
+# Only you see it.
+use_haven_winter_theme = false
+
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.
 haven_zoom = 4000.0
 
@@ -367,6 +371,9 @@ havenbuildingnamehooks = true
 
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
+
+# Enable the hook that keeps the loading screen until the Haven's roads and winter theme are ready.
+haventhemeloadinghooks = true
 
 # Enable Haven zoom hooks.
 havenzoomhooks = true
