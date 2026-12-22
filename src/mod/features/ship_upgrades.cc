@@ -39,19 +39,9 @@ constexpr int32_t kScreenStateReadyToTierUp = 1;
 
 // --- Shift+click on a component ---
 
-// The semaphore of the game's component upgrade request: the pair seen on every real upgrade so far, until the
-// game sends another.
-int32_t upgrade_sem_category = -2004973561;
-int32_t upgrade_sem_instance = -503705004;
-
-void FleetsManager_RequestUpgrade_Hook(auto original, FleetsManager* _this, ShipModel* ship, int32_t slot_index,
-                                       ComponentSpec* original_spec, int32_t semaphore_category,
-                                       int32_t semaphore_instance, il2cpp::Object* callbacks)
-{
-  upgrade_sem_category = semaphore_category;
-  upgrade_sem_instance = semaphore_instance;
-  original(_this, ship, slot_index, original_spec, semaphore_category, semaphore_instance, callbacks);
-}
+// The game locks the buttons that listen to a request's semaphore until the server answers, and its own component
+// request locks every tile. Under a category no button listens to, the other components can be clicked meanwhile.
+constexpr int32_t kUpgradeSemaphoreCategory = 0x53544643;
 
 // A component upgrade sent to the game: the ship, its slot and the component there, which changes once it is upgraded.
 struct SentUpgrade {
@@ -81,7 +71,7 @@ bool UpgradeComponent(ComponentUpgradeContext* component)
       return true;
   sent_upgrades.push_back(upgrade);
   spdlog::info("[ShipUpgrades] upgrading component {} of ship {}", upgrade.slot, upgrade.ship);
-  fleets->RequestUpgrade(ship, upgrade.slot, spec, upgrade_sem_category, upgrade_sem_instance);
+  fleets->RequestUpgrade(ship, upgrade.slot, spec, kUpgradeSemaphoreCategory, upgrade.slot + 1);
   return true;
 }
 
@@ -294,11 +284,6 @@ bool InstallShipUpgrades()
 
   il2cpp::HookSet hooks("ShipUpgrades");
   IL2CPP_STAGE(hooks, ComponentButtonWidget::Class::Method("OnClick", 0), ComponentButtonWidget_OnClick_Hook);
-  IL2CPP_STAGE(
-      hooks,
-      (FleetsManager::Class::Method<void(ShipModel*, int32_t, ComponentSpec*, int32_t, int32_t, il2cpp::Object*)>(
-          "RequestUpgrade")),
-      FleetsManager_RequestUpgrade_Hook);
   return hooks.Commit();
 }
 } // namespace

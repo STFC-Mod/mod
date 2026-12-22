@@ -569,8 +569,9 @@ struct FleetsManager : MonoSingleton<FleetsManager> {
   void RequestViewFleet(FleetPlayerData* fleetData, bool showSystemInfo = false)
   { Call<"RequestViewFleet">(fleetData, showSystemInfo); }
   // The ship upgrade screen's component upgrade request. It takes a CallbackContainer<IShip>, built here from the
-  // method's own parameter type: another instantiation crashes the client's response handler. The semaphore ints are
-  // what the screen's own request carries. Nothing is sent when that type cannot be built.
+  // method's own parameter type: another instantiation crashes the client's response handler. The semaphore
+  // locks the buttons that listen to it until the server answers; an instance of 0 stands for all of its category.
+  // Nothing is sent when the callback type cannot be built.
   void RequestUpgrade(ShipModel* ship, int32_t slotIndex, ComponentSpec* originalSpec, int32_t semaphoreCategory,
                       int32_t semaphoreInstance)
   {
