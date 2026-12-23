@@ -181,6 +181,8 @@ constexpr const Feature* kFeatures[] = {
     &kLowerDecks,
     &kOfficerReset,
     &kOfficerUnavailable,
+    // orbit_menus.cc
+    &kOrbitMenus,
     // proto_schemas.cc
     &kProtoSchemas,
     // search_boxes.cc

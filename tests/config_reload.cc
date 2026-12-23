@@ -278,7 +278,7 @@ int main()
           "a disabled banner is stale before the next game frame");
     Check(mod_settings::SetToggle(*banner, true), "enable one Mac banner again");
     const auto fallback = mac_banners::generation.load();
-    fail_vars = true;
+    fail_vars           = true;
     Check(mod_settings::SetToggle(*banner, false) && fallback != mac_banners::generation.load(),
           "a session edit still retires old banners when a reload fails");
     fail_vars = false;
@@ -300,6 +300,13 @@ int main()
     Check(Config::SetSaveSettings(true) && set_scale(0.6) && ReadConfigText(path).contains("ui_scale = 0.6 # scale")
               && Config::Get().graphics.ui_scale == 0.6f,
           "a saved number replaces only its literal");
+    // A scale stepped with a shortcut survives saving another setting, and gives way to an edit of its own key.
+    Config::Get().graphics.ui_scale = 1.25f;
+    Config::KeepForSession("graphics", "ui_scale", toml::value<double>(1.25));
+    Check(set_hud("always") && Config::Get().graphics.ui_scale == 1.25f
+              && ReadConfigText(path).contains("ui_scale = 0.6 # scale"),
+          "a value set by a shortcut survives a change to another setting, unsaved");
+    Check(set_scale(0.6) && Config::Get().graphics.ui_scale == 0.6f, "saving the same setting replaces it");
     Check(set_hud("never") && ReadConfigText(path).contains("hud_missions = \"never\"")
               && Config::Get().ui.hud_missions == MissionHudVisibility::kNever,
           "a choice saves its name");

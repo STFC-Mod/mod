@@ -188,6 +188,8 @@ fn embedImages(ctx: *const Ctx, module: *std.Build.Module) void {
         .{ "embedded_logo_image.h", "g_embeddedLogoImage", b.path("assets/stfc-mod-logo.png") },
         .{ "embedded_cc_logo_image.h", "g_embeddedCCLogoImage", b.path("assets/official-cc-logo.png") },
         .{ "embedded_reset_image.h", "g_embeddedResetImage", b.path("assets/reset-icon.png") },
+        .{ "embedded_orbit_icons.h", "g_embeddedOrbitIcons", b.path("assets/orbit-icons.png") },
+        .{ "embedded_orbit_disc.h", "g_embeddedOrbitDisc", b.path("assets/orbit-disc.png") },
     };
     for (table) |entry| {
         const header, const symbol, const path = entry;

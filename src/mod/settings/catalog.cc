@@ -375,6 +375,10 @@ namespace
                "Let the game replace the mouse cursor."),
         TOGGLE(kInterface, graphics, free_resize, "Free window resizing", kRestart, "Allow any window size."),
 #endif
+        TOGGLE(kInterface, ui, orbit_menu_left, "Left orbit menu", kLive,
+               "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."),
+        TOGGLE(kInterface, ui, orbit_menu_right, "Right orbit menu", kLive,
+               "Replace the system, galaxy and station buttons with one button that opens a ring of views."),
         TOGGLE(kInterface, ui, only_show_first_popup, "Show only the first popup", kLive,
                "Show the first popup advert and suppress the rest."),
         TOGGLE(kInterface, ui, focus_search, "Search-focus shortcut", kLive,

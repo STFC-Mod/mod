@@ -161,6 +161,9 @@ public:
   static bool SetSaveSettings(bool enabled);
   static bool SetValue(std::string_view section, std::string_view key, const toml::node& value,
                        const std::function<void(Config&)>& apply);
+  // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
+  // value for that key changes. Game thread.
+  static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.
@@ -382,6 +385,9 @@ public:
     bool officer_hide_max = true;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
+    // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
+    bool orbit_menu_left  = false;
+    bool orbit_menu_right = false;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.
