@@ -264,7 +264,7 @@ public:
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
     // Snow, Christmas trees and ice in the Haven.
-    bool use_haven_winter_theme = false;
+    bool use_haven_winter_theme = true;
     // A multiple of the station interior's own zoom-out distance, at least 1.
     float             interior_zoom_scale = 2.0f;
     float             fr_scale            = 2.0f;
