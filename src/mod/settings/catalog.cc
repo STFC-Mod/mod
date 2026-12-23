@@ -525,6 +525,12 @@ namespace
         TOGGLE(kChat, ui, disable_veil_chat, "Disable Veil chat", kRestart, "Remove Veil chat."),
 
         // Notifications
+#if _WIN32 || __APPLE__
+        TOGGLE(kNotify, ui, notify_incoming_player_attack, "Incoming player attack", kLive,
+               "Send a desktop notification when another player targets one of your ships."),
+#endif
+        CHOICE(kNotifications, audio, alert_incoming_player_attack, "Incoming player attack sound", kLive,
+               kSoundLabels, kSoundValues, "Play a sound when another player targets one of your ships."),
         CHOICE(kNotifications, audio, alert_victory, "Victory sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a victory banner."),
         CHOICE(kNotifications, audio, alert_defeat, "Defeat sound", kLive, kSoundLabels, kSoundValues,

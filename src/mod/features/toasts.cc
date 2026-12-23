@@ -1,13 +1,16 @@
 // Toast banners: [ui] disabled_banner_types hides banner types, [ui] notify_banner_types mirrors them to desktop
-// notifications on Windows and macOS, and [audio] alert_* plays a cue for battle results.
+// notifications on Windows and macOS. [ui] notify_incoming_player_attack selects player attacks on your ships.
+// [audio] alert_* plays cues for battle results and incoming player attacks.
 
 #include "config.h"
 #include "features/desktop_notifications_mac.h"
 #include "features/features.h"
+#include "features/incoming_player_attack_tracker.h"
 #include "features/notification_audio.h"
 #include "features/toast_text.h"
 #include "mod.h"
 
+#include "game/notifications.h"
 #include "game/server.h"
 #include "game/ui.h"
 
@@ -257,7 +260,7 @@ std::string NotificationBody(Toast* toast)
 #if __APPLE__
 void ToastNotificationFrame()
 {
-  if (!Config::Get().ui.notify_banner_types.empty())
+  if (!Config::Get().ui.notify_banner_types.empty() || Config::Get().ui.notify_incoming_player_attack)
     InitializeMacDesktopNotifications();
 }
 #endif
@@ -293,38 +296,87 @@ void ShowWindowsNotification(const char* title, const std::string& body)
 }
 #endif
 
-void Notify(Toast* toast)
+void Notify(Toast* toast, ToastState state, bool player_attack)
 {
 #if _WIN32 || __APPLE__
-  const auto  state = toast->State();
-  const auto& types = Config::Get().ui.notify_banner_types;
-  if (!std::ranges::contains(types, std::to_underlying(state)))
+  if (state == ToastState::IncomingAttack) {
+    if (!player_attack || !Config::Get().ui.notify_incoming_player_attack || ModReloading())
+      return;
+  } else if (!std::ranges::contains(Config::Get().ui.notify_banner_types, std::to_underlying(state))) {
     return;
+  }
   const auto title = std::ranges::find(kTitles, state, &std::pair<ToastState, const char*>::first);
   if (title == std::end(kTitles))
     return;
-#if _WIN32
-  ShowWindowsNotification(title->second, NotificationBody(toast));
-#else
+#if __APPLE__
   if (ModReloading())
     return;
-  EmitMacDesktopNotification(title->second, NotificationBody(toast));
+#endif
+  const auto body = player_attack ? "Another player is targeting your ship." : NotificationBody(toast);
+#if _WIN32
+  ShowWindowsNotification(title->second, body);
+#else
+  EmitMacDesktopNotification(title->second, body);
 #endif
 #else
   (void)toast;
+  (void)state;
+  (void)player_attack;
 #endif
 }
 
 // --- Banners ---
+
+// Both enqueue paths can report the same attack. Check the target against the current account on delivery.
+bool NewPlayerAttack(Toast* toast)
+{
+  auto* data   = toast->Data();
+  auto* attack = data ? data->As<IncomingAttackNotificationData>() : nullptr;
+  if (!attack)
+    return false;
+  const auto type = attack->TryAttackType();
+  if (!type || type.value != IncomingAttackNotificationData::AttackType::Player)
+    return false;
+  auto* fleet = attack->TargetedFleet();
+  if (!fleet || !fleet->HasShip())
+    return false;
+  auto* owner    = fleet->User();
+  auto* attacker = attack->AttackerUserData();
+  if (!owner || !attacker)
+    return false;
+  const auto target_id    = il2cpp::ToUtf8(owner->UserId());
+  const auto attacker_id  = il2cpp::ToUtf8(attacker->UserId());
+  const auto fleet_id     = fleet->Id();
+  auto*      notification = attack->Notification();
+  const auto uuid         = notification ? il2cpp::ToUtf8(notification->Uuid()) : std::string{};
+
+  static IncomingPlayerAttackTracker attacks;
+
+  auto* users = UserProfileManager::Existing();
+  auto* local = users ? users->GetLocalUserProfile() : nullptr;
+  return local && !ModReloading()
+         && attacks.Accept(il2cpp::ToUtf8(local->UserId()), target_id, attacker_id, fleet_id, uuid,
+                           IncomingPlayerAttackTracker::Clock::now());
+}
 
 // Plays the toast's alert and sends its notification, then says whether the game should show its banner.
 bool ShowBanner(Toast* toast)
 {
   if (!toast)
     return true;
-  const auto&       audio = Config::Get().audio;
-  NotificationSound sound = NotificationSound::kNone;
-  switch (toast->State()) {
+  const auto        state         = toast->State();
+  const auto&       audio         = Config::Get().audio;
+  NotificationSound sound         = NotificationSound::kNone;
+  bool              player_attack = false;
+  switch (state) {
+    case ToastState::IncomingAttack:
+      if ((audio.alert_incoming_player_attack != NotificationSound::kNone
+           || Config::Get().ui.notify_incoming_player_attack)
+          && !ModReloading() && NewPlayerAttack(toast)) {
+        player_attack = true;
+        sound         = Config::Get().audio.alert_incoming_player_attack;
+      }
+      break;
     case ToastState::Victory:
       sound = audio.alert_victory;
       break;
@@ -344,8 +396,8 @@ bool ShowBanner(Toast* toast)
       break;
   }
   PlayNotificationSound(sound);
-  Notify(toast);
-  return !std::ranges::contains(Config::Get().ui.disabled_banner_types, std::to_underlying(toast->State()));
+  Notify(toast, state, player_attack);
+  return !std::ranges::contains(Config::Get().ui.disabled_banner_types, std::to_underlying(state));
 }
 
 void ToastObserver_EnqueueToast_Hook(auto original, ToastObserver* _this, Toast* toast)

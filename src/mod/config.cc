@@ -636,7 +636,8 @@ void Config::Activate(std::unique_ptr<Config> next)
   Shortcut::Set(std::move(next->shortcuts_));
   std::atomic_store_explicit(&sync_config, next->sync_, std::memory_order_release);
 #if __APPLE__
-  if (current_config && current_config->ui.notify_banner_types != next->ui.notify_banner_types)
+  if (current_config && (current_config->ui.notify_banner_types != next->ui.notify_banner_types
+                         || current_config->ui.notify_incoming_player_attack != next->ui.notify_incoming_player_attack))
     mac_banners::Invalidate();
 #endif
   current_config = std::move(next);
@@ -730,7 +731,7 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
   // unreadable file keeps the current settings, so the value is applied to them directly.
   if (!Reload()) {
 #if __APPLE__
-    if (section == "ui" && key == "notify_banner_types")
+    if (section == "ui" && (key == "notify_banner_types" || key == "notify_incoming_player_attack"))
       mac_banners::Invalidate();
 #endif
     apply(Get());
@@ -956,6 +957,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"alert_armada_created", &Audio::alert_armada_created},
       {"alert_armada_battle_won", &Audio::alert_armada_battle_won},
       {"alert_armada_battle_lost", &Audio::alert_armada_battle_lost},
+      {"alert_incoming_player_attack", &Audio::alert_incoming_player_attack},
   };
   bool has_audio_alert = false;
   for (const auto& [key, alert] : kAlerts) {
@@ -1041,6 +1043,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Choose("ui", "hud_missions", u.hud_missions, kHudVisibility);
   u.disabled_banner_types = ReadBannerTypes(r, "disabled_banner_types");
   u.notify_banner_types   = ReadBannerTypes(r, "notify_banner_types");
+  r.Read("ui", "notify_incoming_player_attack", u.notify_incoming_player_attack);
 
   // [sync]
   auto sync = std::make_shared<Sync>();

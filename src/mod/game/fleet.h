@@ -390,6 +390,8 @@ struct FleetPlayerData : il2cpp::Object {
   { return Get<"Level", int64_t>(); }
   bool HasShip()
   { return Get<"HasShip", bool>(); }
+  UserProfile* User()
+  { return Get<"User", UserProfile*>(); }
   int64_t HullId()
   { return Get<"HullId", int64_t>(); }
   // The whole crew by seat, below decks seats the ship's level has yet to unlock included (FleetOfficers leaves
