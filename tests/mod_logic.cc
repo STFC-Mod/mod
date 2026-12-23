@@ -7,6 +7,7 @@
 #include "features/private_message_audio.h"
 #include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
+#include "features/station_attack.h"
 #include "features/streamer_text.h"
 #include "features/toast_text.h"
 #include "reload.h"
@@ -670,6 +671,59 @@ bool IsModified()
 }
 } // namespace unity::Key
 
+void StationAttacks()
+{
+  Load("");
+  const StationCard station{.valid         = true,
+                            .foreign       = true,
+                            .without_add   = true,
+                            .selected      = true,
+                            .owner         = "player",
+                            .selected_user = "player"};
+  for (auto key : {unity::KeyCode::Space, unity::KeyCode::Mouse1}) {
+    Hold({key});
+    const auto retry = ChooseFleetRetry(Shortcut::IsDown(Action::kActionPrimary),
+                                        Shortcut::IsDown(Action::kActionQueue), 123, 0, station);
+    Check(retry && retry->primary && !retry->queue && retry->station_user == "player",
+          "Space and right-click can engage a selected station without a queueable ID");
+    Hold({});
+  }
+
+  const auto shared = [](const StationCard& card) { return ChooseFleetRetry(true, true, 123, 42, card); };
+  const auto saved  = shared(station);
+  Check(saved && saved->primary && !saved->queue && saved == shared(station), "same station can retry Engage");
+  Check(saved != ChooseFleetRetry(true, true, 124, 42, station), "changed battle target cancels Engage");
+  Check(saved != ChooseFleetRetry(true, true, 123, 43, station), "changed map target cancels Engage");
+  Check(saved != ChooseFleetRetry(true, true, 123, 42, std::nullopt), "a ship cannot inherit a station press");
+  auto changed  = station;
+  changed.owner = changed.selected_user = "other";
+  Check(saved != shared(changed), "reusing the same card for another player cancels Engage");
+  changed             = station;
+  changed.without_add = false;
+  const auto add      = shared(changed);
+  Check(add && add->queue && !add->primary && saved != add, "Add takes priority on a fresh press and cancels a retry");
+  for (auto field : {&StationCard::valid, &StationCard::foreign, &StationCard::selected}) {
+    changed             = station;
+    changed.*field      = false;
+    const auto rejected = shared(changed);
+    Check(rejected && !rejected->primary && saved != rejected, "invalid, own and stale station cards cannot engage");
+  }
+  changed               = station;
+  changed.selected_user = "other";
+  Check(!ChooseFleetRetry(true, true, 123, 0, changed), "buttons and map must identify the same player");
+  changed.owner = changed.selected_user = "";
+  Check(!ChooseFleetRetry(true, true, 123, 0, changed), "missing player IDs cannot confirm a station");
+  const auto queue = ChooseFleetRetry(false, true, 123, 42, station);
+  Check(queue && queue->queue && !queue->primary, "Queue alone or queue protection cannot attack a station");
+  Check(!ChooseFleetRetry(false, true, 123, 0, station), "Queue alone still needs a queueable ID");
+  Check(!ChooseFleetRetry(true, true, 123, 0, std::nullopt), "a loading ship needs its original queue target");
+  const auto ship = ChooseFleetRetry(true, true, 123, 42, std::nullopt);
+  Check(ship && ship->queue && ship->station_user.empty(), "an unresolved ship keeps its queue press");
+  Check(!ChooseFleetRetry(true, true, -1, 0, station), "an unbound battle target cannot engage");
+  const auto primary = ChooseFleetRetry(true, false, 123, 0, std::nullopt);
+  Check(primary && primary->primary && !primary->queue, "Primary alone still uses the battle target");
+}
+
 void ChatStartupGate()
 {
   ChatStartup::Gate gate;
@@ -1069,6 +1123,7 @@ int main()
   PanControls();
   ParseDoesNotActivateSettings();
   Matching();
+  StationAttacks();
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();

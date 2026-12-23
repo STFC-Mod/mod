@@ -7,6 +7,7 @@
 #include "features/features.h"
 #include "features/occupied_node_cycle.h"
 #include "features/repair_stage.h"
+#include "features/station_attack.h"
 #include "shortcuts.h"
 
 #include "game/app.h"
@@ -52,11 +53,9 @@ struct FleetPress {
 
 // Retry after hull data arrives, only for the fleet and target that received the press.
 struct DeferredFleetPress {
-  FleetPress       press;
+  FleetRetry       retry;
   int32_t          frame;
   int64_t          fleet_id;
-  int64_t          target_id;
-  int64_t          poi_id;
   il2cpp::GcHandle fleet;
   il2cpp::GcHandle viewer;
   il2cpp::GcHandle target;
@@ -74,32 +73,65 @@ POI* ViewerPoi(ObjectViewerBaseWidget* viewer)
   return context ? context->Poi() : nullptr;
 }
 
+// The previous card can still be visible while the map has already selected another player.
+bool StationSelected(PreScanTargetWidget* viewer, BattleTargetData* target, NavigationInteractionUIContext* context,
+                     POI* poi)
+{
+  if (!context || !unity::Alive(viewer) || !unity::Alive(poi))
+    return false;
+  for (auto* navigation : unity::Instances<NavigationInteractionUIViewController>()) {
+    if (navigation->CanvasContext() != context)
+      continue;
+    auto* loader = navigation->objectViewerLoadAndShow();
+    return loader && loader->activeViewer() == viewer && loader->activePOI() == poi && viewer->Context() == context
+           && context->Poi() == poi && viewer->battleTargetData() == target;
+  }
+  return false;
+}
+
+std::optional<FleetRetry> FleetRetryForCard(bool primary, bool queue, PreScanTargetWidget* viewer,
+                                            BattleTargetData* target, POI* poi)
+{
+  const auto target_id = primary && target ? target->TargetID() : 0;
+  const auto poi_id    = poi ? poi->TryID() : il2cpp::CallResult<int64_t>{};
+  if (queue && !poi_id)
+    return {};
+  std::optional<StationCard> station;
+  if (primary && queue && target && target->IsStarbase()) {
+    auto*      context = viewer->Context();
+    const auto own     = target->TryIsOwnStation();
+    station            = StationCard{.valid         = target->IsValid(),
+                                     .foreign       = own && !own.value,
+                                     .without_add   = viewer->HasInactiveOrMissingAddButton(),
+                                     .selected      = StationSelected(viewer, target, context, poi),
+                                     .owner         = target->TargetUserID(),
+                                     .selected_user = context ? context->UserId() : std::string{}};
+  }
+  return ChooseFleetRetry(primary, queue, target_id, poi_id.value, station);
+}
+
 void DeferFleetPress(const FleetPress& press, FleetPlayerData* fleet, PreScanTargetWidget* viewer,
                      BattleTargetData* target)
 {
-  const auto frame     = unity::Time::frameCount();
-  const auto fleet_id  = fleet->Id();
+  const auto frame    = unity::Time::frameCount();
+  const auto fleet_id = fleet->Id();
   if (frame < 0 || fleet_id <= 0)
     return;
 
-  // Queue uses the card's POI. Engage uses a battle target and reports -1 when it is unbound.
-  const auto         target_id = press.primary && target ? target->TargetID() : 0;
-  auto*              poi       = press.queue ? ViewerPoi(viewer) : nullptr;
-  const auto         poi_id    = poi ? poi->ID() : 0;
-  if (press.queue && (poi_id == 0 || poi_id == -1))
+  auto* poi   = press.queue ? ViewerPoi(viewer) : nullptr;
+  auto  retry = FleetRetryForCard(press.primary, press.queue, viewer, target, poi);
+  if (!retry)
     return;
-  DeferredFleetPress request{
-      FleetPress{.primary = target_id != 0 && target_id != -1, .queue = press.queue, .retry = true},
-      frame,
-      fleet_id,
-      target_id,
-      poi_id,
-      il2cpp::GcHandle::Strong(fleet),
-      il2cpp::GcHandle::Strong(viewer),
-      il2cpp::GcHandle::Strong(target),
-      il2cpp::GcHandle::Strong(poi)};
-  request.press.primary = request.press.primary && request.target;
-  if (request.fleet && request.viewer && (!press.queue || request.poi) && request.press.Any())
+  DeferredFleetPress request{std::move(*retry),
+                             frame,
+                             fleet_id,
+                             il2cpp::GcHandle::Strong(fleet),
+                             il2cpp::GcHandle::Strong(viewer),
+                             il2cpp::GcHandle::Strong(target),
+                             il2cpp::GcHandle::Strong(poi)};
+  request.retry.primary = request.retry.primary && request.target;
+  if (request.fleet && request.viewer && (!press.queue || request.poi)
+      && (request.retry.primary || request.retry.queue))
     pending_replay = std::move(request);
 }
 
@@ -299,7 +331,7 @@ void RepairFleet(FleetLocalViewController* panel, FleetPlayerData* fleet)
 // Acts on a shown pre-scan card. Returns true when the press was used, including when it was deferred to the next
 // frame.
 bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, FleetPlayerData* fleet,
-                  ActionQueueManager* queue)
+                  ActionQueueManager* queue, const DeferredFleetPress* replay = nullptr)
 {
   auto* buttons = pre_scan->scanEngageButtonsWidget();
 
@@ -346,6 +378,12 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
   if (pressed.primary && buttons && buttons->enabled()) {
     auto*      context = buttons->Context();
     const auto type    = TargetHullType(context);
+    // Re-evaluate the original shared press. A newly available Add must cancel this retry, not receive it.
+    if (replay && !replay->retry.station_user.empty()
+        && (type != HullType::Any || context != replay->target.Get()
+            || FleetRetryForCard(true, true, pre_scan, context, replay->poi.Get<POI>()) != replay->retry
+            || pre_scan->scanEngageButtonsWidget() != buttons || buttons->Context() != context))
+      return true;
     // Let an unresolved queue press expire if Add was unavailable on the replay.
     if (pressed.retry && pressed.queue && type == HullType::Any)
       return true;
@@ -473,16 +511,16 @@ void ActOnSelectedFleet(FleetPress pressed, const DeferredFleetPress* replay = n
     if (pressed.primary) {
       auto* buttons   = pre_scan->scanEngageButtonsWidget();
       auto* target    = buttons ? buttons->Context() : nullptr;
-      pressed.primary = target && replay->target.Get() == target && target->TargetID() == replay->target_id;
+      pressed.primary = target && replay->target.Get() == target && target->TargetID() == replay->retry.target_id;
     }
     if (pressed.queue) {
       auto* poi = ViewerPoi(pre_scan);
       // Losing the queue target must not turn a shared press into Engage.
-      if (!poi || replay->poi.Get() != poi || poi->ID() != replay->poi_id)
+      if (!poi || replay->poi.Get() != poi || poi->ID() != replay->retry.poi_id)
         return;
     }
     if (pressed.Any())
-      ActOnPreScan(pre_scan, pressed, fleet, queue);
+      ActOnPreScan(pre_scan, pressed, fleet, queue, replay);
     return;
   }
 
@@ -1095,7 +1133,8 @@ bool FleetActionShortcuts()
     if (pressed.Any())
       ActOnSelectedFleet(pressed);
     else if (replayed)
-      ActOnSelectedFleet(replayed->press, &*replayed);
+      ActOnSelectedFleet({.primary = replayed->retry.primary, .queue = replayed->retry.queue, .retry = true},
+                         &*replayed);
   }
 
   const bool mining_cycled = Shortcut::IsDown(Action::kCycleMiningPreview) && InspectOccupiedNode();
