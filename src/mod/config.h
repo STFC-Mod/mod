@@ -320,6 +320,13 @@ public:
     NotificationSound        alert_armada_battle_won  = NotificationSound::kNone;
     NotificationSound        alert_armada_battle_lost = NotificationSound::kNone;
     NotificationSound        alert_private_message    = NotificationSound::kNone;
+
+    NotificationSound alert_fleet_arrived_in_system      = NotificationSound::kNone;
+    NotificationSound alert_fleet_arrived_at_destination = NotificationSound::kNone;
+    NotificationSound alert_fleet_started_mining         = NotificationSound::kNone;
+    NotificationSound alert_fleet_docked                 = NotificationSound::kNone;
+    NotificationSound alert_fleet_repair_complete        = NotificationSound::kNone;
+    NotificationSound alert_fleet_miner_opc = NotificationSound::kNone;
   } audio;
 
   struct Ui {
@@ -427,6 +434,13 @@ public:
     MissionHudVisibility hud_field_training   = MissionHudVisibility::kAuto;
     MissionHudVisibility hud_outposts         = MissionHudVisibility::kAuto;
     MissionHudVisibility hud_missions         = MissionHudVisibility::kAuto;
+
+    bool notify_fleet_arrived_in_system      = false;
+    bool notify_fleet_arrived_at_destination = false;
+    bool notify_fleet_started_mining         = false;
+    bool notify_fleet_docked                 = false;
+    bool notify_fleet_repair_complete        = false;
+    bool notify_fleet_miner_opc = false;
 
     // ToastState values.
     std::vector<int> disabled_banner_types;

@@ -3,6 +3,7 @@
 #include "features/chat_startup.h"
 #include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
+#include "features/fleet_notifications.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
 #include "features/repair_stage.h"
@@ -332,6 +333,51 @@ void ExampleSettings()
             && config->ui.hud_missions == MissionHudVisibility::kAuto,
         "example HUD settings use native visibility");
   Check(effective["sync"]["fleets"].value<bool>() == false, "the example documents fleet sync, off by default");
+}
+
+void FleetEventAlerts()
+{
+  using namespace fleet_alerts;
+  using enum Activity;
+  toml::table effective;
+  Check(!Selected(*Config::Parse(toml::table{}, effective, false)).Any(), "all fleet alerts start off");
+  const auto settings = Config::Parse(toml::parse(R"(
+[audio]
+alert_fleet_arrived_in_system = "arrival"
+alert_fleet_started_mining = "info"
+alert_fleet_repair_complete = "repair"
+[ui]
+notify_fleet_arrived_at_destination = true
+notify_fleet_docked = true
+notify_fleet_miner_opc = true
+)"),
+                                      effective, false);
+  const auto selected = Selected(*settings);
+  Check(selected.sounds == (kSystem | kMining | kRepaired) && selected.desktop == (kDestination | kDocked | kOpc),
+        "sound and desktop choices are independent");
+  Slot       slot;
+  const auto observe = [&](Activity state, std::optional<bool> cargo = {}, bool warp = false) {
+    return slot.Observe(1, state, warp, cargo, selected);
+  };
+  Check(!observe(Impulsing, {}, true).Any(), "first observation ignores stale warp history");
+  Check(observe(Destination).desktop == kDestination, "impulse trip finished");
+  Check(!observe(Charging).Any() && !observe(Warping).Any(), "the journey starts silently");
+  Check(observe(Impulsing).sounds == kSystem && !observe(Impulsing).Any(), "one system arrival");
+  Check(observe(Mining, false).sounds == kMining, "mining starts");
+  Check(!observe(Mining).Any() && !observe(Mining, true).Any(), "unknown cargo breaks continuity");
+  Check(!observe(Mining, false).Any() && observe(Mining, true).desktop == kOpc && !observe(Mining, true).Any(),
+        "one protected cargo crossing");
+  Check(observe(Docked).desktop == kDocked, "return to station");
+  Check(!observe(Repairing).Any() && observe(Docked).Any() == kRepaired, "repair does not also alert for docking");
+  Check(!observe(Charging).Any() && observe(Impulsing, {}, true).sounds == kSystem, "short warp between polls");
+  Check(!slot.Observe(2, Mining, false, true, selected).Any(), "slot replacement starts silently");
+  slot.Retain({selected.sounds, 0});
+  Check(!slot.Observe(2, Docked, false, {}, selected).Any(), "desktop opt-in waits for a new observation");
+  slot.Retain({0, selected.desktop});
+  const auto first = slot.Observe(2, Mining, false, false, {kMining, kMining | kOpc});
+  Check(!first.Any(), "a newly selected event starts silently on each channel");
+  const auto crossing = slot.Observe(2, Mining, false, true, {kOpc, kOpc});
+  Check(crossing.desktop == kOpc && crossing.sounds == 0, "enabling a sound leaves desktop history intact");
 }
 
 void NotificationAudio()
@@ -1060,6 +1106,7 @@ int main()
   DefaultBindings();
   Loading();
   MiningPreviewSettings();
+  FleetEventAlerts();
   ExampleSettings();
   NotificationAudio();
   PrivateMessageAudio();

@@ -87,6 +87,9 @@ Other options show the newest Haven help-history entries first, limit ads to the
   is in the background.
 - Play optional victory, defeat, and Armada sounds on Windows and macOS.
 - Play an optional sound for new private messages from unmuted senders. Set `[audio].alert_private_message` to a cue such as `ping`.
+- In **Notifications**, choose sounds for system arrival after warp, destination reached, mining started, docking,
+  repair completion and mining over protected cargo. Choose desktop alerts separately under **Windows Notifications**
+  or **Mac Notifications**. Each alert starts off. The mod watches your ships while the game runs, even with sync off.
 - Suppress named audio events, or use `All` to block named events that start or resume audio.
 - Log audio event names to help build a suppression list.
 

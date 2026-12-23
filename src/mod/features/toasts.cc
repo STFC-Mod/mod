@@ -262,6 +262,8 @@ void ToastNotificationFrame()
 }
 #endif
 
+} // namespace
+
 #if _WIN32
 void ShowWindowsNotification(const char* title, const std::string& body)
 {
@@ -292,6 +294,8 @@ void ShowWindowsNotification(const char* title, const std::string& body)
   }
 }
 #endif
+namespace
+{
 
 void Notify(Toast* toast)
 {
