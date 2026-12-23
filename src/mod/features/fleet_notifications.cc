@@ -24,8 +24,11 @@ using FleetAlertClock = std::chrono::steady_clock;
 std::array<fleet_alerts::Slot, 10> fleet_alert_slots;
 FleetAlertClock::time_point        next_fleet_alert_poll;
 
+fleet_alerts::CueQueue fleet_cues;
+
 void ResetFleetNotifications()
 {
+  fleet_cues            = {};
   fleet_alert_slots     = {};
   next_fleet_alert_poll = {};
 #if __APPLE__
@@ -65,10 +68,10 @@ fleet_alerts::Activity FleetActivity(FleetState state)
 
 void PublishFleetAlert(FleetPlayerData* fleet, int32_t slot, fleet_alerts::Selection events)
 {
-  for (const auto& alert : fleet_alerts::kAlerts) {
-    if (events.sounds & alert.event)
-      PlayNotificationSound(Config::Get().audio.*alert.sound);
+  if (events.sounds)
+    fleet_cues.Push(events.sounds, FleetAlertClock::now());
 #if _WIN32 || __APPLE__
+  for (const auto& alert : fleet_alerts::kAlerts) {
     if (!(events.desktop & alert.event))
       continue;
     auto name = fleet->DisplayName();
@@ -82,8 +85,8 @@ void PublishFleetAlert(FleetPlayerData* fleet, int32_t slot, fleet_alerts::Selec
 #else
     EmitMacDesktopNotification("Fleet activity", body);
 #endif
-#endif
   }
+#endif
 }
 
 void FleetNotificationsFrame()
@@ -92,6 +95,7 @@ void FleetNotificationsFrame()
   const auto enabled = Selected(Config::Get());
   if (!enabled.Any()) {
     if (next_fleet_alert_poll != FleetAlertClock::time_point{}) {
+      fleet_cues            = {};
       fleet_alert_slots     = {};
       next_fleet_alert_poll = {};
     }
@@ -105,11 +109,14 @@ void FleetNotificationsFrame()
     slot.Retain(enabled);
 
   const auto now = FleetAlertClock::now();
+  if (const auto* cue = fleet_cues.Take(enabled.sounds, now))
+    PlayNotificationSound(Config::Get().audio.*cue->sound);
   if (now < next_fleet_alert_poll)
     return;
   next_fleet_alert_poll = now + 1s;
   auto* manager         = FleetsManager::Existing();
   if (!manager || !manager->HasFleetService()) {
+    fleet_cues        = {};
     fleet_alert_slots = {};
     return;
   }
@@ -139,6 +146,8 @@ void FleetNotificationsFrame()
                            && known.previous == Activity::Charging && fleet->PreviousState() == FleetState::Warping;
     std::optional<bool> opc;
     if ((selected & kOpc) && activity == Activity::Mining) {
+      if (known.NeedsFreshCargo(id, enabled))
+        fleet_opc::Invalidate(slot);
       const auto cargo = fleet_opc::Read(fleet, slot, id, static_cast<int32_t>(state));
       if (cargo.known)
         opc = cargo.opc;

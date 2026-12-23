@@ -2,9 +2,12 @@
 
 #include "config.h"
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace fleet_alerts
 {
@@ -56,6 +59,41 @@ inline Selection Selected(const Config& config)
   return result;
 }
 
+// Both audio backends replace the playing cue. Allow one pending cue per event, in arrival order.
+// Half a second covers even the longest built-in cue. Drop pending work after a long frame stall.
+class CueQueue
+{
+public:
+  using Clock = std::chrono::steady_clock;
+
+  void Push(uint32_t events, Clock::time_point now)
+  {
+    for (const auto& alert : kAlerts)
+      if ((events & alert.event)
+          && std::ranges::none_of(pending_, [&](const Pending& item) { return item.alert == &alert; }))
+        pending_.push_back({&alert, now + std::chrono::seconds(3)});
+  }
+
+  const Alert* Take(uint32_t enabled, Clock::time_point now)
+  {
+    std::erase_if(pending_, [&](const Pending& item) { return !(enabled & item.alert->event) || now >= item.expires; });
+    if (pending_.empty() || now < next_)
+      return nullptr;
+    const auto* alert = pending_.front().alert;
+    pending_.erase(pending_.begin());
+    next_ = now + std::chrono::milliseconds(500);
+    return alert;
+  }
+
+private:
+  struct Pending {
+    const Alert*      alert;
+    Clock::time_point expires;
+  };
+  std::vector<Pending> pending_;
+  Clock::time_point    next_{};
+};
+
 // Only the distinctions needed for alert transitions. Unknown reads reset a slot instead.
 enum class Activity { Other, Charging, Warping, Impulsing, Destination, Mining, Battling, Docked, Repairing };
 
@@ -70,6 +108,13 @@ struct Slot {
   {
     observed.sounds &= enabled.sounds;
     observed.desktop &= enabled.desktop;
+  }
+
+  // A cached reading from before opt-in cannot establish the new channel's cargo baseline.
+  bool NeedsFreshCargo(int64_t id, Selection enabled) const
+  {
+    return fleet != id || previous != Activity::Mining || (enabled.sounds & ~observed.sounds & kOpc)
+           || (enabled.desktop & ~observed.desktop & kOpc);
   }
 
   Selection Observe(int64_t id, Activity state, bool from_warp, std::optional<bool> over_limit, Selection enabled)

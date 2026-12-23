@@ -4,6 +4,7 @@
 #include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
 #include "features/fleet_notifications.h"
+#include "features/fleet_opc_sample.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
 #include "features/repair_stage.h"
@@ -378,6 +379,44 @@ notify_fleet_miner_opc = true
   Check(!first.Any(), "a newly selected event starts silently on each channel");
   const auto crossing = slot.Observe(2, Mining, false, true, {kOpc, kOpc});
   Check(crossing.desktop == kOpc && crossing.sounds == 0, "enabling a sound leaves desktop history intact");
+}
+
+void FleetAlertDelivery()
+{
+  using namespace fleet_alerts;
+  using namespace std::chrono_literals;
+  using enum Activity;
+  const Selection channels{kDocked | kRepaired, 0};
+  Slot            repair, miner;
+  repair.Observe(1, Repairing, false, {}, channels);
+  miner.Observe(2, Mining, false, {}, channels);
+  CueQueue   cues;
+  const auto now = CueQueue::Clock::time_point{};
+  cues.Push(repair.Observe(1, Docked, false, {}, channels).sounds, now);
+  cues.Push(miner.Observe(2, Docked, false, {}, channels).sounds, now);
+  cues.Push(kDocked, now);
+  const auto* first = cues.Take(channels.sounds, now);
+  Check(first && first->event == kRepaired && !cues.Take(channels.sounds, now + 100ms), "let the repair sound finish");
+  const auto* second = cues.Take(channels.sounds, now + 500ms);
+  Check(second && second->event == kDocked && !cues.Take(channels.sounds, now + 1s), "one pending cue per event");
+  cues.Push(kDocked, now + 1s);
+  Check(!cues.Take(kRepaired, now + 1s) && !cues.Take(kDocked, now + 2s), "disabling drops a pending sound");
+  cues.Push(kDocked, now + 2s);
+  Check(!cues.Take(kDocked, now + 5s), "stale sounds expire");
+
+  fleet_opc::SampleCache cache;
+  const auto             sample = [&](int64_t ms, bool over, Selection enabled) {
+    if (miner.NeedsFreshCargo(2, enabled))
+      cache.Invalidate(0);
+    const auto cargo = cache.Read(0, 2, 1, 4, ms, [&] { return fleet_opc::Cargo{true, over}; });
+    return miner.Observe(2, Mining, false, cargo.opc, enabled);
+  };
+  const Selection both{kOpc, kOpc};
+  Check(!sample(0, false, both).Any(), "establish protected baseline");
+  miner.Retain({0, kOpc});
+  const auto crossing = sample(600, true, both);
+  Check(crossing.desktop == kOpc && !crossing.sounds, "only the continuously active channel alerts");
+  Check(!sample(1600, true, both).Any(), "pre-opt-in cargo cannot cause a late alert");
 }
 
 void NotificationAudio()
@@ -1107,6 +1146,7 @@ int main()
   Loading();
   MiningPreviewSettings();
   FleetEventAlerts();
+  FleetAlertDelivery();
   ExampleSettings();
   NotificationAudio();
   PrivateMessageAudio();
