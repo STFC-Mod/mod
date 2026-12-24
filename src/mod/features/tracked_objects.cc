@@ -5,6 +5,7 @@
 
 #include "game/chat.h"
 #include "game/fleet.h"
+#include "game/hud.h"
 #include "game/inventory.h"
 #include "game/navigation.h"
 #include "game/officers.h"
@@ -44,6 +45,7 @@ bool InstallObjectTracker()
   unity::Track<StarNodeObjectViewerWidget>();
   // Pooled: shown and hidden rather than created and destroyed.
   unity::Track<StationFloatyDetailsWidget>("OnEnable", "OnDisable");
+  unity::Track<ThumbMenuViewController>();
   // Each class is a set of its own and reports itself; the tracker serves whichever classes went in.
   return true;
 }

@@ -720,11 +720,7 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
     NoteSavedValue(section, key, value);
     ForgetSessionEdit(section, key);
   } else {
-    ForgetSessionEdit(section, key);
-    toml::table one;
-    one.insert(key, value);
-    session_edits.push_back(
-        {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
+    KeepForSession(section, key, value);
   }
   // Reading the file again applies the value with its checks and derived settings, such as shortcut bindings. An
   // unreadable file keeps the current settings, so the value is applied to them directly.
@@ -736,6 +732,15 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
     apply(Get());
   }
   return true;
+}
+
+void Config::KeepForSession(std::string_view section, std::string_view key, const toml::node& value)
+{
+  ForgetSessionEdit(section, key);
+  toml::table one;
+  one.insert(key, value);
+  session_edits.push_back(
+      {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
 }
 
 std::string Config::SettingText(std::string_view section, std::string_view key)
@@ -1008,6 +1013,8 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "ship_can_build", u.ship_can_build);
   r.Read("ui", "officer_hide_max", u.officer_hide_max);
   r.Read("ui", "tech_search", u.tech_search);
+  r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
+  r.Read("ui", "orbit_menu_right", u.orbit_menu_right);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);

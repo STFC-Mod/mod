@@ -16,6 +16,7 @@
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 #include <unity/tracker.h>
 
 #include <algorithm>
@@ -233,6 +234,8 @@ void CycleInstantWarpConfirmation()
       break;
   }
   spdlog::info("[InstantWarp] answering prompts with {}", kInstantWarpNames[std::to_underlying(setting)]);
+  Config::KeepForSession("ui", "auto_confirm_instant_warp",
+                         toml::value<std::string>(kInstantWarpNames[std::to_underlying(setting)]));
 }
 
 // Always installed: its only hook answers a prompt the player asked the mod to answer.

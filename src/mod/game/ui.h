@@ -192,13 +192,28 @@ struct LocaleUtilities {
 struct Localizer {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Localization", "Localizer">;
 
-  // textCase is TextLocalizer.TextCase; 0 leaves the text as translated.
+  // textCase is TextLocalizer.TextCase; 0 leaves the text as translated, 1 puts it in capitals.
   static Il2CppString* Localise(LocaleTextContext* context, bool forceCommas = false, int32_t textCase = 0)
   { return Class::Call<"Localise", Il2CppString*>(context, forceCommas, textCase); }
 };
 
 struct LanguageManager : MonoSingleton<LanguageManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Localization", "LanguageManager">;
+
+  // Digit.Client.Localization.Languages.
+  enum class Language : int32_t {
+    English    = 0,
+    French     = 1,
+    Italian    = 2,
+    German     = 3,
+    Spanish    = 4,
+    Russian    = 5,
+    Portuguese = 6,
+    Japanese   = 7,
+    Korean     = 8,
+  };
+  Language SelectedLanguage()
+  { return Get<"SelectedLanguage", Language>(); }
 
   bool Localize(Il2CppString*& translation, LocaleTextContext* context)
   { return Call<"Localize", bool(Il2CppString*&, LocaleTextContext*)>(translation, context); }
@@ -382,6 +397,12 @@ struct TabBarViewController : il2cpp::Object {
 
   TabBar* tabBar()
   { return Field<"_tabBar", TabBar*>(); }
+};
+
+// One of the areas the screen is split into, on the object that fills it: the main one, which holds the game and its
+// HUD, and the side one, which holds docked chat. A canvas is a child of the frame it shows in.
+struct UIFrameComponent : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "UIFrameComponent">;
 };
 
 struct UIFrameManager : il2cpp::Object {

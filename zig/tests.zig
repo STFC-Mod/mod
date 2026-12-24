@@ -60,6 +60,13 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "fleet-opc-sample-tests", module);
     }
 
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/orbit_layout.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "orbit-layout-tests", module);
+    }
+
     // The Haven's winter theme: its files, those built into the mod, and painting snow from the game's bundles.
     {
         const module = ctx.createModule(true);

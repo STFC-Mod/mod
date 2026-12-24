@@ -18,6 +18,7 @@
 #include <unity/tracker.h>
 
 #include <algorithm>
+#include <iterator>
 #include <optional>
 
 namespace
@@ -342,6 +343,15 @@ bool PressAwaitedButton()
     spdlog::warn("[Hotkeys] timed out waiting for the {} button", name);
   }
   return false;
+}
+
+void OpenScreen(Action shortcut)
+{
+  const auto* screen = std::ranges::find(kScreens, shortcut, &ScreenShortcut::shortcut);
+  if (screen == std::end(kScreens))
+    return;
+  pending_button.reset();
+  screen->run();
 }
 
 void ResetScreenShortcuts()

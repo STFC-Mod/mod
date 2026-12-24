@@ -156,6 +156,11 @@ struct Button : Behaviour {
   { return static_cast<bool>(TryCall<"Press">()); }
 };
 
+// Lets the graphics of its canvas take clicks. A nested canvas needs its own.
+struct GraphicRaycaster : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "GraphicRaycaster">;
+};
+
 struct EventSystem : Behaviour {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.EventSystems", "EventSystem">;
 
@@ -267,6 +272,12 @@ struct TMP_Text : Behaviour {
   { Set<"overflowMode">(value); }
   void SetEnableAutoSizing(bool value)
   { Set<"enableAutoSizing">(value); }
+  // The sizes auto-sizing picks between.
+  void SetFontSizeRange(float min, float max)
+  {
+    Set<"fontSizeMin">(min);
+    Set<"fontSizeMax">(max);
+  }
   void SetText(std::string_view value)
   { Set<"text">(il2cpp::NewString(value)); }
 };
