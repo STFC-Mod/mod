@@ -1,0 +1,1250 @@
+{
+  "pages": {
+    "mod_settings": "MOD設定",
+    "controls": "操作",
+    "shortcuts": "ショートカット",
+    "camera": "カメラ",
+    "interface_scale": "インターフェースと表示倍率",
+    "map_travel": "マップと移動",
+    "previews_cargo": "プレビューと積荷",
+    "claims_confirmations": "受け取りと確認",
+    "officers_ships": "士官と艦船",
+    "search_filters": "検索とフィルター",
+    "chat": "チャット",
+    "notifications": "通知",
+    "hidden_banners": "非表示のバナー",
+    "mac_notifications": "Macの通知",
+    "hud_buttons": "HUDボタン",
+    "fleet_labels": "艦隊ラベル",
+    "loading_screens": "ロード画面",
+    "advanced_configuration": "詳細と構成",
+    "camera_shortcuts": "カメラのショートカット",
+    "chat_shortcuts": "チャットのショートカット",
+    "client_shortcuts": "クライアントのショートカット",
+    "fleet_shortcuts": "艦隊のショートカット",
+    "game_screen_shortcuts": "ゲーム画面のショートカット",
+    "interface_shortcuts": "インターフェースのショートカット",
+    "map_travel_shortcuts": "マップと移動のショートカット",
+    "preview_cargo_shortcuts": "プレビューと積荷のショートカット",
+    "diagnostic_shortcuts": "診断のショートカット",
+    "windows_notifications": "Windowsの通知"
+  },
+  "values": {
+    "on": "オン",
+    "off": "オフ",
+    "none": "なし",
+    "ask": "確認する",
+    "warp": "ワープ",
+    "jump": "ジャンプ",
+    "default": "既定",
+    "info": "情報",
+    "success": "成功",
+    "warning": "警告",
+    "alarm": "警報",
+    "arrival": "到着",
+    "soft": "控えめ",
+    "ping": "ピン",
+    "repair": "修理",
+    "auto": "自動",
+    "always": "常に",
+    "never": "表示しない",
+    "native": "ゲーム標準",
+    "expanded": "詳細",
+    "compact": "簡略",
+    "threshold": "しきい値",
+    "the_mods_image": "MODの画像"
+  },
+  "settings": {
+    "control": {
+      "save_settings": {
+        "label": "変更をTOMLに保存",
+        "help": "ここでの変更を設定ファイルに書き込みます。オフの場合、変更はこのセッションの間だけ有効です。"
+      },
+      "hotkeys_enabled": {
+        "label": "MODのショートカットを有効化",
+        "help": "MODのキーボードとマウスのショートカットを使います。オフにするとゲーム本来のショートカットも無効になります。"
+      },
+      "hotkeys_extended": {
+        "label": "拡張ショートカット",
+        "help": "MODの拡張ショートカット一式を有効にします。"
+      },
+      "use_scopely_hotkeys": {
+        "label": "ゲーム本来のショートカットを使う",
+        "help": "MODの割り当てではなく、ゲーム本来のショートカットを使います。"
+      },
+      "show_modify_shortcuts": {
+        "label": "設定にショートカット変更を表示",
+        "help": "MODのショートカットを使用中でも、ゲーム本来のショートカット変更の項目を設定に表示します。"
+      },
+      "queue_enabled": {
+        "label": "アクションキューを有効化",
+        "help": "Kir'Sharaのアクションキューを最初からオンにします。"
+      },
+      "kirshara_fixes": {
+        "label": "Kir'Sharaキューの保護",
+        "help": "目標やアドレスが変わった後に、Kir'Sharaのキューを保護して復旧します。"
+      },
+      "primary_requires_visible_target": {
+        "label": "表示中の主目標のみ対象",
+        "help": "選択した目標が現在の画面に見えているときだけ、主アクションを許可します。"
+      },
+      "primary_protects_queue": {
+        "label": "主アクションからキューを保護",
+        "help": "選択した艦船のキューに目標がある間、主アクションを止めます。目標の追加、キューの消去、ワープの中止はできます。"
+      },
+      "repair_speedups": {
+        "label": "修理ショートカットで短縮を使用",
+        "help": "修理を始めて支援を頼んだ後、もう一度押すと短縮アイテムを開き、無料になる時間まで使い、無料修理を受け取ります。"
+      },
+      "select_timer": {
+        "label": "艦船選択の2度押し",
+        "help": "この時間内に艦船の番号をもう一度押すと、カメラがその艦船へ移動します。"
+      },
+      "macos_navigation_mouse": {
+        "label": "マウスの戻る・進むボタン",
+        "help": "macOSでマウスのナビゲーションボタンを使います。"
+      }
+    },
+    "ui": {
+      "arrow_keys_to_select_ship": {
+        "label": "矢印キーで艦船を選択",
+        "help": "艦隊管理のドックで、左右キーで前後の艦船を選びます。"
+      },
+      "disable_move_keys": {
+        "label": "キーボード移動を無効化",
+        "help": "移動キーによるマップの移動を無効にします。"
+      },
+      "disable_escape_exit": {
+        "label": "Escapeの終了確認を防ぐ",
+        "help": "有効な2度押しを除き、Escapeでゲームの終了確認が開かないようにします。"
+      },
+      "disable_escape_exit_timer": {
+        "label": "Escapeの2度押しで終了",
+        "help": "この時間内にEscapeを2回押すと終了確認が開きます。0では開きません。"
+      },
+      "orbit_menu_left": {
+        "label": "左の軌道メニュー",
+        "help": "同盟と受信箱のボタンを、ショートカットの輪を開く1つのボタンに置き換えます。"
+      },
+      "orbit_menu_right": {
+        "label": "右の軌道メニュー",
+        "help": "星系、銀河、ステーションのボタンを、ビューの輪を開く1つのボタンに置き換えます。"
+      },
+      "only_show_first_popup": {
+        "label": "最初のポップアップだけ表示",
+        "help": "最初の広告ポップアップだけを表示し、残りを抑えます。"
+      },
+      "focus_search": {
+        "label": "検索欄へのショートカット",
+        "help": "対応する画面で、検索欄に入るショートカットを許可します。"
+      },
+      "new_cosmetics_first": {
+        "label": "新しい外見アイテムを先頭に",
+        "help": "アバター選択画面で、新しいアバター、フレーム、プレイヤー称号を先頭に並べます。"
+      },
+      "auto_confirm_instant_warp": {
+        "label": "即時ワープの自動応答",
+        "help": "即時ワープの確認に、通常ワープか即時ジャンプで自動的に答えます。"
+      },
+      "instant_warp_jump_after": {
+        "label": "この時間以上のワープはジャンプ",
+        "help": "ワープにこの時間以上かかるとき、確認せずにジャンプします。下のリストにある艦船はそのリストに従います。短いワープや、できないまたは支払えないジャンプには「即時ワープの自動応答」を使います。"
+      },
+      "instant_warp_auto_jump": {
+        "label": "常にジャンプする艦船",
+        "help": "常に即時ジャンプする艦船の名前です。コンマで区切ります。* はすべての艦船です。"
+      },
+      "instant_warp_auto_warp": {
+        "label": "常にワープする艦船",
+        "help": "常に通常ワープする艦船の名前です。コンマで区切ります。* はすべての艦船です。"
+      },
+      "instant_warp_always_ask": {
+        "label": "常に確認する艦船",
+        "help": "ほかのリストに関係なく、常に即時ワープの確認を表示する艦船の名前です。コンマで区切ります。* はすべての艦船です。"
+      },
+      "disable_preview_locate": {
+        "label": "プレビュー中は位置表示を無効化",
+        "help": "艦船やノードのプレビューが開いている間、位置表示のショートカットを止めます。"
+      },
+      "disable_preview_recall": {
+        "label": "プレビュー中は帰還を無効化",
+        "help": "艦船やノードのプレビューが開いている間、帰還のショートカットを止めます。"
+      },
+      "show_cargo_default": {
+        "label": "積荷を自動で開く",
+        "help": "選択した目標のプレビューが開くと、積荷を表示します。"
+      },
+      "show_player_cargo": {
+        "label": "プレイヤーの積荷",
+        "help": "プレイヤー艦隊の積荷を表示します。"
+      },
+      "show_station_cargo": {
+        "label": "ステーションの積荷",
+        "help": "ステーションの積荷を表示します。"
+      },
+      "show_hostile_cargo": {
+        "label": "敵艦の積荷",
+        "help": "敵艦の積荷を表示します。"
+      },
+      "show_armada_cargo": {
+        "label": "アルマダの積荷",
+        "help": "アルマダ目標の積荷を表示します。"
+      },
+      "mining_preview_auto_open": {
+        "label": "占有中の採掘ノードを調べる",
+        "help": "プレイヤーの積荷が開くと、ほかのプレイヤーが占有する採掘ノードを調べ始めます。"
+      },
+      "mining_preview_cargo_first": {
+        "label": "採掘プレビューを積荷から開始",
+        "help": "積荷、艦船の強さ、採掘カードの順に表示します。オフにすると最初の2つが入れ替わります。"
+      },
+      "highlight_opc_fleets": {
+        "label": "容量超過の艦隊を強調",
+        "help": "出撃中の艦船の積荷が保護容量を超えると強調します。"
+      },
+      "fleet_hud_opc_eta": {
+        "label": "積荷の保護時間",
+        "help": "採掘中の艦船が保護容量を超える時刻、または安全にノードを掘り終える時刻を表示します。"
+      },
+      "format_cargo_values": {
+        "label": "積荷の数値を整形",
+        "help": "略した積荷の数値に「積荷の小数点以下の桁数」を使います。"
+      },
+      "cargo_significant_decimals": {
+        "label": "積荷の小数点以下の桁数",
+        "help": "1.25Mのように略した積荷の数値の、小数点以下の桁数です。"
+      },
+      "auto_open_bulk_claim_flyout": {
+        "label": "一括受け取りを自動で開く",
+        "help": "ギフトの一括受け取りパネルを自動で開きます。"
+      },
+      "daily_bulk_claim_toggle_default_on": {
+        "label": "デイリー一括受け取りを初期オン",
+        "help": "セッションごとに画面を最初に開いたとき、デイリー目標の「すべて受け取る」をオンにします。"
+      },
+      "daily_bulk_claim_factions": {
+        "federation": "連邦のデイリーを受け取る",
+        "help": "この勢力のデイリーを、デイリー目標の「すべて受け取る」に含めます。3つともオフなら、勢力に属さないデイリーだけを受け取ります。",
+        "klingon": "クリンゴンのデイリーを受け取る",
+        "romulan": "ロミュランのデイリーを受け取る"
+      },
+      "always_skip_reveal_sequence": {
+        "label": "報酬の演出を省略",
+        "help": "公開の演出を省いて箱を開けます。"
+      },
+      "auto_confirm_ft_upgrade": {
+        "label": "禁断技術の強化を自動確認",
+        "help": "禁断技術のレベルとティアの強化を自動で確認します。"
+      },
+      "auto_confirm_alliance_contribution": {
+        "label": "最大レベルの同盟貢献を自動確認",
+        "help": "同盟に貢献するときの最大レベルの警告を省きます。"
+      },
+      "auto_confirm_reveal_ability": {
+        "label": "エクセルシオールの暴露を自動確認",
+        "help": "エクセルシオールの遮蔽解除デフレクターの確認を省きます。"
+      },
+      "disable_exchange_all": {
+        "label": "アーティファクトの一括交換を隠す",
+        "help": "アーティファクトの欠片の画面で一括交換を隠します。1つずつの交換は残ります。"
+      },
+      "extend_chest_purchase_max": {
+        "label": "チェストの最大数量",
+        "help": "対象のチェスト購入スライダーの最大値です。0で無効になります。"
+      },
+      "extend_donation_slider": {
+        "label": "寄付スライダーを拡張",
+        "help": "寄付スライダーを「寄付の最大数量」まで広げます。"
+      },
+      "extend_donation_max": {
+        "label": "寄付の最大数量",
+        "help": "拡張した寄付スライダーの最大値です。"
+      },
+      "double_click_to_assign_ship": {
+        "label": "ダブルクリックで艦船を配置",
+        "help": "艦隊管理のドックで艦船をダブルクリックすると配置します。"
+      },
+      "dock_syncmanagement": {
+        "label": "ドックの選択を同期",
+        "help": "ドックの選択を艦船管理の画面と合わせます。"
+      },
+      "pinned_ships": {
+        "label": "固定した艦船",
+        "help": "艦隊管理のドックで常に先頭に並べる艦船の名前です。コンマで区切ります。"
+      },
+      "show_dock_letters": {
+        "label": "ステーションにドックの文字を表示",
+        "help": "ステーションの外観で、各乾ドックのレベルの後にドックの文字を表示します。"
+      },
+      "officer_sort": {
+        "label": "下層デッキ能力での並べ替え",
+        "help": "士官を下層デッキ能力で並べ替える項目を復活させます。"
+      },
+      "officer_reset_buttons": {
+        "label": "士官配置のリセットボタン",
+        "help": "士官の配置画面に、乗員を空にするボタンと、名前フィルターの横に全フィルターを消すボタンを加えます。"
+      },
+      "officer_grey_unavailable": {
+        "label": "配置できない士官を薄く表示",
+        "help": "士官の配置リストで、宇宙に出ている艦船や上陸班にいる士官を薄く表示します。"
+      },
+      "lower_decks": {
+        "label": "下層デッキの士官",
+        "help": "スキャン、戦闘報告、艦船画面に下層デッキの士官を表示します。"
+      },
+      "forbidden_tech_ship_name": {
+        "label": "禁断技術の装備艦船名",
+        "help": "禁断技術の詳細に、装備している艦船の名前を表示します。"
+      },
+      "show_ship_tech_indicators": {
+        "label": "艦船の技術アイコン",
+        "help": "艦船交換のタイルで、装備中の禁断技術を左に、カオス技術を右に表示します。"
+      },
+      "show_ship_tech_indicator_backgrounds": {
+        "label": "技術アイコンの背景",
+        "help": "艦船交換のタイルで、技術アイコンの後ろに暗い背景を加えます。"
+      },
+      "reverse_haven_history": {
+        "label": "新しいヘイブン支援を先頭に",
+        "help": "ヘイブンの支援履歴で、新しい項目を先頭に表示します。"
+      },
+      "show_haven_building_name": {
+        "label": "ヘイブンの建物名",
+        "help": "選んだヘイブンの建物の名前を、アクションの上に表示します。"
+      },
+      "artifact_search": {
+        "label": "アーティファクトギャラリーの検索",
+        "help": "アーティファクトギャラリーに検索欄と「最大を隠す」フィルターを加えます。"
+      },
+      "battlelog_search": {
+        "label": "戦闘記録の検索",
+        "help": "受信箱の戦闘報告に検索欄を加えます。"
+      },
+      "officer_preset_search": {
+        "label": "士官プリセットの検索",
+        "help": "士官プリセットに、プリセット、シナジー、士官の名前で探せる検索欄を加えます。"
+      },
+      "exocomp_search": {
+        "label": "エクソコンプの検索",
+        "help": "所有するエクソコンプの検索欄を加えます。"
+      },
+      "store_search": {
+        "label": "ストアの検索",
+        "help": "ストアに検索欄を加えます。"
+      },
+      "ship_can_build": {
+        "label": "建造可能フィルター",
+        "help": "設計図がそろっていない艦船を隠す「建造可能」のチェックボックスを加えます。"
+      },
+      "officer_hide_max": {
+        "label": "士官の最大を隠すフィルター",
+        "help": "士官画面に、最大まで強化した士官を隠す「最大を隠す」のチェックボックスを加えます。"
+      },
+      "tech_search": {
+        "label": "禁断技術とカオス技術の検索",
+        "help": "禁断技術とカオス技術に検索欄を加えます。"
+      },
+      "show_player_title": {
+        "label": "プレイヤー称号を表示",
+        "help": "チャットのメッセージにプレイヤー称号の行を表示します。"
+      },
+      "streamer_mode": {
+        "label": "配信者モード",
+        "help": "視聴者にプレイヤー本人や現在地が分かる情報を隠します。隠す内容は「配信者」の各設定で選べます。"
+      },
+      "streamer_hide_system": {
+        "label": "配信者：星系名を隠す",
+        "help": "配信者モードで、HUDの星系名とレベルの代わりに「非表示」と表示します。"
+      },
+      "streamer_hide_player_id": {
+        "label": "配信者：プレイヤーIDを隠す",
+        "help": "配信者モードで、プレイヤーIDの最初と最後の数文字だけを表示します。コピーでは全体がコピーされます。"
+      },
+      "streamer_hide_bookmarks": {
+        "label": "配信者：ブックマーク名を隠す",
+        "help": "配信者モードで、チャットで共有されたブックマーク名を最初の1文字に短縮します。"
+      },
+      "streamer_keep_chat_closed": {
+        "label": "配信者：サイドチャットを閉じておく",
+        "help": "配信者モードで、ログイン時に同盟のサイドチャットが開かないようにします。"
+      },
+      "auto_open_chat": {
+        "label": "ログイン時に同盟チャットを開く",
+        "help": "ログインごとに一度、同盟のサイドチャットを開きます。"
+      },
+      "default_chat_width": {
+        "label": "サイドチャットの幅",
+        "help": "サイドチャットの最初の幅です。0でゲームのままにします。"
+      },
+      "disable_galaxy_chat": {
+        "label": "銀河チャットを無効化",
+        "help": "銀河チャットを取り除きます。"
+      },
+      "disable_veil_chat": {
+        "label": "ヴェールチャットを無効化",
+        "help": "ヴェールチャットを取り除きます。"
+      },
+      "hud_q_trials": {
+        "label": "Qの試練",
+        "help": "HUDの「Qの試練」ボタンを表示する条件です。"
+      },
+      "hud_field_training": {
+        "label": "フィールド訓練",
+        "help": "HUDの「フィールド訓練」ボタンを表示する条件です。"
+      },
+      "hud_outposts": {
+        "label": "前哨基地",
+        "help": "HUDの「前哨基地」ボタンを表示する条件です。"
+      },
+      "hud_missions": {
+        "label": "ミッション",
+        "help": "HUDの「ミッション」ボタンを表示する条件です。"
+      },
+      "disabled_banner_types": {
+        "help": "オンにすると、この種類のバナーを隠します。"
+      },
+      "notify_banner_types": {
+        "help": "この種類のバナーをデスクトップ通知としても送ります。"
+      },
+      "instant_cargo_counter": {
+        "label": "積荷カウンターを即時表示",
+        "help": "数え上げずに、使用中の積荷と容量をすぐ表示します。"
+      }
+    },
+    "graphics": {
+      "zoom": {
+        "label": "星系の最大ズームアウト",
+        "help": "星系で最も遠いズームです。大きくするとラベルも遠くから見えます。"
+      },
+      "default_system_zoom": {
+        "label": "星系の既定ズーム",
+        "help": "星系に入ったときのズームです。0でゲームのままにします。"
+      },
+      "use_presets_as_default": {
+        "label": "最後のプリセットを既定ズームに",
+        "help": "使ったズームプリセットが既定のズームになります。"
+      },
+      "system_zoom_preset_1": {
+        "label": "ズームプリセット1",
+        "help": "ズームプリセット1の距離です。"
+      },
+      "system_zoom_preset_2": {
+        "label": "ズームプリセット2",
+        "help": "ズームプリセット2の距離です。"
+      },
+      "system_zoom_preset_3": {
+        "label": "ズームプリセット3",
+        "help": "ズームプリセット3の距離です。"
+      },
+      "system_zoom_preset_4": {
+        "label": "ズームプリセット4",
+        "help": "ズームプリセット4の距離です。"
+      },
+      "system_zoom_preset_5": {
+        "label": "ズームプリセット5",
+        "help": "ズームプリセット5の距離です。"
+      },
+      "keyboard_zoom_speed": {
+        "label": "キーボードのズーム速度",
+        "help": "星系ビューでズームキーが動く速さです。"
+      },
+      "system_pan_speed": {
+        "label": "星系の移動速度",
+        "help": "星系ビューの移動速度の倍率です。"
+      },
+      "galaxy_pan_speed": {
+        "label": "銀河の移動速度",
+        "help": "銀河ビューの移動速度の倍率です。"
+      },
+      "system_pan_momentum_falloff": {
+        "label": "移動の慣性",
+        "help": "離した後に残る移動速度です。大きいほど長く滑ります。"
+      },
+      "disable_target_camera_lock": {
+        "label": "選択時にカメラを固定しない",
+        "help": "目標を選んだとき、星系のカメラを自由なままにします。"
+      },
+      "haven_zoom": {
+        "label": "ヘイブンの最大ズームアウト",
+        "help": "ヘイブンで最も遠いズームです。0でゲームのままにします。"
+      },
+      "interior_zoom_scale": {
+        "label": "ステーション内部のズームアウト",
+        "help": "ステーション内部のズームアウトの限度に掛ける倍率です。1でゲームのままにします。"
+      },
+      "ui_scale": {
+        "label": "インターフェースの倍率",
+        "help": "ゲームのインターフェースの倍率です。"
+      },
+      "ui_scale_step": {
+        "label": "倍率ショートカットの刻み",
+        "help": "倍率のショートカットで一度に変わる量です。"
+      },
+      "ui_scale_ship": {
+        "label": "艦船の倍率",
+        "help": "星系ビューの艦船モデルの倍率です。"
+      },
+      "ui_scale_viewer": {
+        "label": "ビューアーの倍率",
+        "help": "艦船と士官のビューアーの倍率です。"
+      },
+      "fr_scale": {
+        "label": "背景の惑星の倍率",
+        "help": "星系の背景にある惑星の倍率です。"
+      },
+      "use_haven_winter_theme": {
+        "label": "ヘイブンの冬テーマ",
+        "help": "ヘイブンを雪で覆い、凍った水面、クリスマスツリー、舞い落ちる雪を加えます。"
+      },
+      "galactic_anomaly_timer": {
+        "label": "銀河異常のタイマー",
+        "help": "全員を支援、交戦、受け取りの下に、銀河異常の残り時間を表示します。"
+      },
+      "mirror_space_timer": {
+        "label": "ミラー宇宙のタイマー",
+        "help": "ミラー宇宙の残り時間を表示します。"
+      },
+      "ship_hotkey_badges": {
+        "label": "艦船のショートカット表示",
+        "help": "星系ビューで、ドックの文字の代わりに自分の艦船を選ぶショートカットを表示します。"
+      },
+      "zoom_label_player_detail": {
+        "label": "プレイヤーラベルの詳しさ",
+        "help": "星系ビューのプレイヤー艦隊ラベルの詳しさです。"
+      },
+      "zoom_label_player_threshold": {
+        "label": "プレイヤーラベルのしきい値",
+        "help": "「しきい値」のとき、プレイヤーのラベルが簡略になるズームです。0で常に簡略、1で常に詳細です。"
+      },
+      "zoom_label_non_player_detail": {
+        "label": "その他のラベルの詳しさ",
+        "help": "星系ビューのその他の艦隊ラベルの詳しさです。"
+      },
+      "zoom_label_non_player_threshold": {
+        "label": "その他のラベルのしきい値",
+        "help": "「しきい値」のとき、その他の艦隊のラベルが簡略になるズームです。"
+      },
+      "loader_enabled": {
+        "label": "カスタムのロード背景",
+        "help": "ログイン画面にMODのロード画像を使います。"
+      },
+      "loader_image": {
+        "label": "ロード画像",
+        "help": "ロード画面に使うPNGまたはJPEG画像のパスです。空欄ならMODの画像を使います。"
+      },
+      "loader_transition": {
+        "label": "カスタムの切り替え背景",
+        "help": "切り替え画面にロード画像を使います。"
+      },
+      "loader_transition_black": {
+        "label": "黒の切り替え背景",
+        "help": "切り替え画面の背景を黒のままにします。"
+      },
+      "loader_tip_enabled": {
+        "label": "ロード中のヒント",
+        "help": "ロード画面にMODのヒントを表示します。"
+      },
+      "loader_logo_scale": {
+        "label": "ロードロゴの倍率",
+        "help": "ロード画面のロゴの大きさです。"
+      },
+      "allow_cursor": {
+        "label": "カーソルの変更を許可",
+        "help": "ゲームがマウスカーソルを置き換えることを許可します。"
+      },
+      "free_resize": {
+        "label": "ウィンドウサイズの自由変更",
+        "help": "どのウィンドウサイズも許可します。"
+      }
+    },
+    "buffs": {
+      "use_out_of_dock_power": {
+        "label": "ドック外の戦力を使う",
+        "help": "ドック内の艦船に、ドック外での戦力を表示します。"
+      }
+    },
+    "audio": {
+      "alert_victory": {
+        "label": "勝利の音",
+        "help": "勝利のバナーで鳴る音です。"
+      },
+      "alert_defeat": {
+        "label": "敗北の音",
+        "help": "敗北のバナーで鳴る音です。"
+      },
+      "alert_armada_created": {
+        "label": "アルマダ作成の音",
+        "help": "アルマダが作成されたときに鳴る音です。"
+      },
+      "alert_armada_battle_won": {
+        "label": "アルマダ勝利の音",
+        "help": "アルマダの勝利で鳴る音です。"
+      },
+      "alert_armada_battle_lost": {
+        "label": "アルマダ敗北の音",
+        "help": "アルマダの敗北で鳴る音です。"
+      },
+      "alert_private_message": {
+        "label": "プライベートメッセージの音",
+        "help": "ミュートしていないプレイヤーから新しいプライベートメッセージが届いたときに鳴る音です。"
+      }
+    }
+  },
+  "banners": {
+    "Standard": "標準",
+    "FactionWarning": "勢力の警告",
+    "FactionLevelUp": "勢力レベル上昇",
+    "FactionLevelDown": "勢力レベル低下",
+    "FactionDiscovered": "勢力を発見",
+    "IncomingAttackFaction": "勢力の攻撃が接近",
+    "FleetBattle": "艦隊戦",
+    "Victory": "勝利",
+    "Defeat": "敗北",
+    "Event": "イベント",
+    "ArmadaCreated": "アルマダ作成",
+    "ArmadaCanceled": "アルマダ中止",
+    "ArmadaIncomingAttack": "アルマダの攻撃が接近",
+    "ArmadaBattleWon": "アルマダ戦に勝利",
+    "ArmadaBattleLost": "アルマダ戦に敗北",
+    "DiplomacyUpdated": "外交の更新",
+    "JoinedTakeover": "占領戦に参加",
+    "CompetitorJoinedTakeover": "競合が占領戦に参加",
+    "AbandonedTerritory": "領域を放棄",
+    "TakeoverVictory": "占領戦に勝利",
+    "TakeoverDefeat": "占領戦に敗北",
+    "TreasuryProgress": "宝物庫の進行状況",
+    "TreasuryFull": "宝物庫が満杯",
+    "Achievement": "実績",
+    "AssaultVictory": "強襲に勝利",
+    "AssaultDefeat": "強襲に敗北",
+    "ChallengeComplete": "チャレンジ達成",
+    "ChallengeFailed": "チャレンジ失敗",
+    "StrikeHit": "ストライク命中",
+    "StrikeDefeat": "ストライク敗北",
+    "WarchestProgress": "軍資金箱の進行状況",
+    "WarchestFull": "軍資金箱が満杯",
+    "PartialVictory": "部分勝利",
+    "ArenaTimeLeft": "アリーナの残り時間",
+    "ChainedEventScored": "連続イベントで得点",
+    "FleetPresetApplied": "艦隊プリセットを適用",
+    "SurgeWarmUpEnded": "サージの準備時間終了",
+    "SurgeHostileGroupDefeated": "サージの敵部隊を撃破",
+    "SurgeTimeLeft": "サージの残り時間"
+  },
+  "shortcuts": {
+    "move_up": {
+      "label": "上へ移動",
+      "help": "押している間、星系または銀河のマップを動かします。"
+    },
+    "move_down": {
+      "label": "下へ移動"
+    },
+    "move_left": {
+      "label": "左へ移動",
+      "help": "押している間、マップを動かすかステーションを回します。一部の画面では前の項目を選びます。"
+    },
+    "move_right": {
+      "label": "右へ移動",
+      "help": "押している間、マップを動かすかステーションを回します。一部の画面では次の項目を選びます。"
+    },
+    "zoom_in": {
+      "label": "ズームイン",
+      "help": "押している間、ズームインします。"
+    },
+    "zoom_out": {
+      "label": "ズームアウト",
+      "help": "押している間、ズームアウトします。"
+    },
+    "zoom_max": {
+      "label": "最大までズームイン",
+      "help": "星系ビューを最大までズームインします。"
+    },
+    "zoom_min": {
+      "label": "最大までズームアウト",
+      "help": "星系ビューを最大までズームアウトします。"
+    },
+    "zoom_reset": {
+      "label": "ズームをリセット",
+      "help": "星系の既定ズームに戻します。"
+    },
+    "zoom_preset1": {
+      "label": "ズームプリセット1を使う",
+      "help": "「カメラ」ページで決めたこのプリセットに、星系ビューのズームを合わせます。"
+    },
+    "zoom_preset2": {
+      "label": "ズームプリセット2を使う"
+    },
+    "zoom_preset3": {
+      "label": "ズームプリセット3を使う"
+    },
+    "zoom_preset4": {
+      "label": "ズームプリセット4を使う"
+    },
+    "zoom_preset5": {
+      "label": "ズームプリセット5を使う"
+    },
+    "set_zoom_preset1": {
+      "label": "ズームプリセット1を保存",
+      "help": "現在の星系のズームをこのプリセットにします。"
+    },
+    "set_zoom_preset2": {
+      "label": "ズームプリセット2を保存"
+    },
+    "set_zoom_preset3": {
+      "label": "ズームプリセット3を保存"
+    },
+    "set_zoom_preset4": {
+      "label": "ズームプリセット4を保存"
+    },
+    "set_zoom_preset5": {
+      "label": "ズームプリセット5を保存"
+    },
+    "set_zoom_default": {
+      "label": "既定ズームを保存",
+      "help": "現在の星系のズームを既定ズームにします。"
+    },
+    "show_chat": {
+      "label": "チャットを開く",
+      "help": "画面全体でチャットを開きます。"
+    },
+    "show_chatside1": {
+      "label": "サイドチャットを開く",
+      "help": "画面の横にチャットを開きます。"
+    },
+    "show_chatside2": {
+      "label": "サイドチャットを開く（2つ目）"
+    },
+    "select_chatglobal": {
+      "label": "全体チャットに切り替え",
+      "help": "チャットが開いているとき、全体チャンネルを表示します。"
+    },
+    "select_chatalliance": {
+      "label": "同盟チャットに切り替え",
+      "help": "チャットが開いているとき、同盟チャンネルを表示します。"
+    },
+    "select_chatprivate": {
+      "label": "個人チャットに切り替え",
+      "help": "チャットが開いているとき、個人メッセージを表示します。"
+    },
+    "set_hotkeys_disabled": {
+      "label": "MODのショートカットをオフ",
+      "help": "このセッションの間、MODのショートカットをオフにします。"
+    },
+    "set_hotkeys_enabled": {
+      "label": "MODのショートカットをオン",
+      "help": "MODのショートカットを再びオンにします。"
+    },
+    "reload_settings": {
+      "label": "設定を再読み込み",
+      "help": "MODの設定ファイルをもう一度読み込みます。"
+    },
+    "restart": {
+      "label": "テキストのキャッシュを消して再読み込み",
+      "help": "ゲームに保存されたテキストを消し、ゲームを読み込み直します。"
+    },
+    "quit": {
+      "label": "ゲームを終了",
+      "help": "確認せずにすぐゲームを終了します。"
+    },
+    "action_primary": {
+      "label": "主アクション",
+      "help": "選択した目標に対して、攻撃、採掘、ワープなどの主な動作を行います。"
+    },
+    "action_secondary": {
+      "label": "副アクション",
+      "help": "選択した目標に対して、スキャンなどの2番目の動作を行います。"
+    },
+    "action_view": {
+      "label": "目標の詳細を見る",
+      "help": "選択した目標について詳しく表示します。"
+    },
+    "action_queue": {
+      "label": "アクションをキューに追加",
+      "help": "選択した目標をKir'Sharaのアクションキューに加えます。"
+    },
+    "action_queue_clear": {
+      "label": "アクションキューを消去",
+      "help": "Kir'Sharaのアクションキューを空にします。進行中の攻撃は続きます。"
+    },
+    "toggle_queue": {
+      "label": "アクションキューのオン・オフ",
+      "help": "Kir'Sharaのアクションキューをオンまたはオフにします。"
+    },
+    "action_recall": {
+      "label": "艦船を帰還",
+      "help": "選択した艦船を帰還させます。"
+    },
+    "action_recall_cancel": {
+      "label": "帰還を中止",
+      "help": "選択した艦船の帰還を止めます。"
+    },
+    "action_repair": {
+      "label": "艦船を修理",
+      "help": "選択した艦船を修理します。押すたびに1段階進みます。"
+    },
+    "select_ship1": {
+      "label": "艦船1を選択",
+      "help": "艦隊バーでこの艦船を選びます。すばやくもう一度押すと、カメラが艦船へ移動します。"
+    },
+    "select_ship2": {
+      "label": "艦船2を選択"
+    },
+    "select_ship3": {
+      "label": "艦船3を選択"
+    },
+    "select_ship4": {
+      "label": "艦船4を選択"
+    },
+    "select_ship5": {
+      "label": "艦船5を選択"
+    },
+    "select_ship6": {
+      "label": "艦船6を選択"
+    },
+    "select_ship7": {
+      "label": "艦船7を選択"
+    },
+    "select_ship8": {
+      "label": "艦船8を選択"
+    },
+    "select_current": {
+      "label": "選択中の艦船の位置を表示",
+      "help": "選択した艦船へカメラを移動します。"
+    },
+    "show_shipswap": {
+      "label": "艦船を交換",
+      "help": "選択したドックの艦船選択を開きます。"
+    },
+    "show_officerswap": {
+      "label": "士官を交換",
+      "help": "選択した艦船の士官配置を開きます。"
+    },
+    "show_alliance": {
+      "label": "同盟を開く",
+      "help": "同盟の画面を開きます。"
+    },
+    "show_alliance_armada": {
+      "label": "同盟のアルマダを開く",
+      "help": "同盟のアルマダを開きます。"
+    },
+    "show_alliance_help": {
+      "label": "同盟の支援を開く",
+      "help": "同盟の支援要請を開きます。"
+    },
+    "show_artifacts": {
+      "label": "アーティファクトを開く",
+      "help": "アーティファクトギャラリーを開きます。"
+    },
+    "show_awayteam": {
+      "label": "上陸班を開く",
+      "help": "上陸班を開きます。"
+    },
+    "show_battlelogs": {
+      "label": "戦闘記録を開く",
+      "help": "受信箱の戦闘報告を開きます。"
+    },
+    "show_daily": {
+      "label": "デイリー目標を開く",
+      "help": "デイリー目標を開きます。"
+    },
+    "show_events": {
+      "label": "イベントを開く",
+      "help": "イベントを開きます。"
+    },
+    "show_events_native": {
+      "label": "イベントを開く（ゲームの方式）",
+      "help": "ゲーム本来のショートカットと同じようにイベントを開きます。"
+    },
+    "show_exocomp": {
+      "label": "エクソコンプを開く",
+      "help": "エクソコンプを開きます。"
+    },
+    "show_factions": {
+      "label": "勢力を開く",
+      "help": "勢力を開きます。"
+    },
+    "show_commander": {
+      "label": "艦隊司令官を開く",
+      "help": "艦隊司令官を開きます。"
+    },
+    "show_gifts": {
+      "label": "ギフトを開く",
+      "help": "ストアのギフトを開きます。"
+    },
+    "show_haven": {
+      "label": "ヘイブンを開く",
+      "help": "同盟のヘイブンを開きます。"
+    },
+    "show_inventory": {
+      "label": "持ち物を開く",
+      "help": "持ち物を開きます。"
+    },
+    "show_missions": {
+      "label": "ミッションを開く",
+      "help": "ミッションを開きます。"
+    },
+    "show_officers": {
+      "label": "士官を開く",
+      "help": "士官を開きます。"
+    },
+    "show_officerpresets": {
+      "label": "士官プリセットを開く",
+      "help": "士官プリセットを開きます。"
+    },
+    "show_qtrials": {
+      "label": "Qの試練を開く",
+      "help": "Qの試練を開きます。"
+    },
+    "show_refinery": {
+      "label": "精製所を開く",
+      "help": "精製所を開きます。"
+    },
+    "show_research": {
+      "label": "研究を開く",
+      "help": "研究を開きます。"
+    },
+    "show_scrapyard": {
+      "label": "スクラップ場を開く",
+      "help": "スクラップ場を開きます。"
+    },
+    "show_settings": {
+      "label": "設定を開く",
+      "help": "ゲームの設定を開きます。"
+    },
+    "show_shields": {
+      "label": "シールドを開く",
+      "help": "平和シールドを開きます。"
+    },
+    "show_shipconstruction": {
+      "label": "艦船建造を開く",
+      "help": "造船所の艦船建造画面を開きます。"
+    },
+    "show_ships": {
+      "label": "選択中の艦船を管理",
+      "help": "選択した艦船の管理画面を開きます。"
+    },
+    "focus_search": {
+      "label": "検索欄に入る",
+      "help": "画面の検索欄に入力を始めます。"
+    },
+    "toggle_shortcut_hints": {
+      "label": "キー表示の切り替え",
+      "help": "ゲームのボタンの横に描かれるキーを表示または非表示にします。"
+    },
+    "ui_scaleup": {
+      "label": "インターフェースを大きく",
+      "help": "押している間、インターフェースを大きくします。"
+    },
+    "ui_scaledown": {
+      "label": "インターフェースを小さく",
+      "help": "押している間、インターフェースを小さくします。"
+    },
+    "ui_scaleshipup": {
+      "label": "艦船を大きく",
+      "help": "押している間、星系ビューの艦船を大きくします。"
+    },
+    "ui_scaleshipdown": {
+      "label": "艦船を小さく",
+      "help": "押している間、星系ビューの艦船を小さくします。"
+    },
+    "ui_scaleviewerup": {
+      "label": "ビューアーを大きく",
+      "help": "押している間、艦船と士官のビューアーを大きくします。"
+    },
+    "ui_scaleviewerdown": {
+      "label": "ビューアーを小さく",
+      "help": "押している間、艦船と士官のビューアーを小さくします。"
+    },
+    "show_galaxy": {
+      "label": "銀河を見る",
+      "help": "銀河マップへ移動します。"
+    },
+    "show_galaxy_native": {
+      "label": "銀河を見る（ゲームの方式）",
+      "help": "ゲーム本来のショートカットと同じように銀河マップへ移動します。"
+    },
+    "show_system": {
+      "label": "星系を見る",
+      "help": "星系ビューへ移動します。"
+    },
+    "show_stationexterior": {
+      "label": "ステーションの外観を見る",
+      "help": "自分のステーションの外へ移動します。"
+    },
+    "show_stationinterior": {
+      "label": "ステーションの内部を見る",
+      "help": "自分のステーションの中へ移動します。"
+    },
+    "show_bookmarks": {
+      "label": "ブックマークを開く",
+      "help": "ブックマークを開きます。"
+    },
+    "show_lookup": {
+      "label": "座標を検索",
+      "help": "ブックマークの座標検索を開きます。"
+    },
+    "toggle_instant_warp": {
+      "label": "即時ワープの応答を切り替え",
+      "help": "即時ワープへの答えを、確認する、ワープ、ジャンプの順に切り替えます。"
+    },
+    "cycle_mining_preview": {
+      "label": "占有中ノードのプレビューを切り替え",
+      "help": "占有中の採掘ノード、その艦船、積荷を順に表示します。独自のキーを設定するまでは「目標の詳細を見る」に従います。"
+    },
+    "toggle_preview_locate": {
+      "label": "プレビュー中の位置表示を許可・禁止",
+      "help": "プレビューが開いている間に位置表示が使えるかを切り替えます。"
+    },
+    "toggle_preview_recall": {
+      "label": "プレビュー中の帰還を許可・禁止",
+      "help": "プレビューが開いている間に帰還が使えるかを切り替えます。"
+    },
+    "toggle_cargo_default": {
+      "label": "積荷の自動表示のオン・オフ",
+      "help": "プレビューが開いたときに積荷を表示するかを切り替えます。"
+    },
+    "toggle_cargo_player": {
+      "label": "プレイヤーの積荷のオン・オフ",
+      "help": "プレイヤーの積荷を表示するかを切り替えます。"
+    },
+    "toggle_cargo_station": {
+      "label": "ステーションの積荷のオン・オフ",
+      "help": "ステーションの積荷を表示するかを切り替えます。"
+    },
+    "toggle_cargo_hostile": {
+      "label": "敵艦の積荷のオン・オフ",
+      "help": "敵艦の積荷を表示するかを切り替えます。"
+    },
+    "toggle_cargo_armada": {
+      "label": "アルマダの積荷のオン・オフ",
+      "help": "アルマダの積荷を表示するかを切り替えます。"
+    },
+    "log_trace": {
+      "label": "すべてをログに記録",
+      "help": "次の再起動まで、MODがログに書く量を変えます。"
+    },
+    "log_debug": {
+      "label": "デバッグの詳細を記録"
+    },
+    "log_info": {
+      "label": "情報を記録"
+    },
+    "log_warn": {
+      "label": "警告を記録"
+    },
+    "log_error": {
+      "label": "エラーだけを記録"
+    },
+    "log_off": {
+      "label": "ログをオフ"
+    }
+  },
+  "info": {
+    "settings_file": {
+      "label": "設定ファイル",
+      "help": "MODが設定を読み込む場所です。"
+    },
+    "kept_in_file": {
+      "label": "設定ファイルのみ",
+      "help": "設定ファイルでのみ変更する設定です。",
+      "text": "同期、[patches]、[config] は設定ファイルで編集します。"
+    }
+  },
+  "details": {
+    "restart": "{{name}}（要再起動）",
+    "default": "既定: {{value}}",
+    "at_once": "すぐに反映されます。",
+    "when_reopened": "対象の画面を次に開いたときに反映されます。",
+    "after_restart": "ゲームの再起動後に反映されます。",
+    "page": "「{{page}}」ページにあります。",
+    "in_file": "設定ファイル内: {{setting}}",
+    "mod_version": "MODのバージョン",
+    "search_results": "検索結果"
+  },
+  "entry": {
+    "number": "数値を入力してください。",
+    "whole_number": "整数を入力してください。",
+    "out_of_range": "数値が範囲外です。{{limits}}",
+    "from_to": "{{lowest}}から{{highest}}まで。",
+    "above_to": "{{lowest}}より大きく{{highest}}以下。",
+    "above": "{{lowest}}より大きい数値。",
+    "or_more": "{{lowest}}以上。",
+    "single_line": "1行のテキストで入力してください。",
+    "name_each_ship": "艦船の名前をすべて入力してください。すべての艦船を表す * が使えるのはワープのリストだけです。",
+    "star_alone": "すべての艦船を表すには * だけを入力してください。",
+    "not_a_ship": "「{{name}}」は艦船の名前ではありません。",
+    "no_file": "そのパスにファイルがありません。",
+    "not_an_image": "PNGまたはJPEGの画像を選んでください。",
+    "choose_image": "ロード画像を選択"
+  },
+  "dialog": {
+    "not_saved": "設定ファイルを変更できませんでした。書き込めることを確かめて、もう一度お試しください。",
+    "changed": "この設定は変更されました。詳細を開いて、もう一度お試しください。"
+  },
+  "buttons": {
+    "already_default": "既定値です",
+    "use_default": "既定に戻す",
+    "choose_file": "ファイルを選択",
+    "add_keys": "キーを追加",
+    "stop": "停止",
+    "undo": "元に戻す",
+    "remove": "削除",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "apply": "適用",
+    "close": "閉じる"
+  },
+  "editor": {
+    "no_keys": "キーなし",
+    "press": "新しいキーを押してください。Escapeで中止します。",
+    "several": "複数のキーが同時に押されました。キーを1つ、必要ならCtrl、Alt、Shift、Cmdと一緒に押してください。",
+    "more_keys": "表示されていないキー: {{count}}。",
+    "already": "{{keys}}はすでに登録されています。",
+    "conflict": "{{keys}}は次でも使われています: {{names}}。",
+    "off_extended": "このショートカットはオフです。使うには「操作」ページで「拡張ショートカット」をオンにしてください。",
+    "off_experimental": "このショートカットは試験的なもので、オフです。使うには設定ファイルの [control] に enable_experimental = true を書いてください。",
+    "unused_patches": "MODのショートカットは使われていません。設定ファイルの [patches] で hotkeyhooks がオフです。",
+    "unused_game": "MODのショートカットは使われていません。「操作」ページでゲーム本来のショートカットが選ばれています。",
+    "unused_off": "MODのショートカットは現在オフです。"
+  },
+  "about": {
+    "version": "バージョン {{version}}",
+    "story": "2021年8月にRipperが作り、2025年2月にnetniVが引き継いだこのMODは、コミュニティの有志が開発と支援を続けています。",
+    "discord_helpers": "DISCORDのサポート担当",
+    "contributors": "貢献者"
+  },
+  "screens": {
+    "search": "検索",
+    "hide_max": "最大を隠す",
+    "can_build": "建造可能",
+    "equipped_on": "装備中: {{ship}}",
+    "mining": "採掘中",
+    "amount_left": "残り {{amount}}",
+    "warp": "ワープ",
+    "jump": "ジャンプ",
+    "opc_safe_badge": "安全",
+    "opc_safe": "OPC: 安全",
+    "opc_now": "OPC: 超過中",
+    "opc_unknown": "OPC: 不明",
+    "hidden_system": "非表示"
+  },
+  "orbit": {
+    "menu": "メニュー",
+    "views": "ビュー",
+    "alliance": "同盟",
+    "inbox": "受信箱",
+    "auto": "自動",
+    "research": "研究",
+    "away_teams": "上陸班",
+    "commanders": "司令官",
+    "coordinates": "座標",
+    "settings": "設定",
+    "system": "星系",
+    "galaxy": "銀河",
+    "exterior": "外観",
+    "interior": "内部",
+    "haven": "ヘイブン",
+    "off": "オフ"
+  },
+  "tips": {
+    "customize": "ご存じですか？ コミュニティMODの設定ファイルで、ズームプリセット、ショートカット、表示倍率を自分の遊び方に合わせて変えられます。",
+    "loading_screens": "コミュニティMODは、カスタムのロード画面、切り替え背景、枠なし全画面に対応し、より快適に遊べます。",
+    "fullscreen": "F11を押せば、ゲームを再起動したりセッションを失ったりせずに、いつでも枠なし全画面とウィンドウを切り替えられます。",
+    "stfc_pro": "https://stfc.pro では、Star Trek Fleet Commandの114サーバー、236,000人以上のプレイヤーの順位と統計を見られます。",
+    "discord": "コミュニティのDiscordサーバーに参加して、不具合の報告、新機能の要望、MODの最新情報の確認をしましょう。",
+    "welcome": "Star Trek Fleet Commandへようこそ。コミュニティMOD v{{version}} が動作中です！ 最新情報はDiscordをご覧ください！"
+  },
+  "notifications": {
+    "titles": {
+      "Standard": "お知らせ",
+      "FactionWarning": "勢力の警告",
+      "FactionLevelUp": "勢力レベル上昇",
+      "FactionLevelDown": "勢力レベル低下",
+      "FactionDiscovered": "勢力を発見",
+      "IncomingAttack": "攻撃が接近！",
+      "IncomingAttackFaction": "勢力の攻撃が接近！",
+      "FleetBattle": "艦隊戦",
+      "StationBattle": "ステーションが攻撃されています！",
+      "StationVictory": "ステーション勝利！",
+      "Victory": "勝利！",
+      "StationDefeat": "ステーション敗北",
+      "Tournament": "イベントの進行状況",
+      "ArmadaCreated": "アルマダ作成",
+      "ArmadaCanceled": "アルマダ中止",
+      "ArmadaIncomingAttack": "アルマダが攻撃されています！",
+      "ArmadaBattleWon": "アルマダ勝利！",
+      "ArmadaBattleLost": "アルマダ敗北",
+      "DiplomacyUpdated": "外交の更新",
+      "JoinedTakeover": "領域争奪戦に参加",
+      "CompetitorJoinedTakeover": "競合が領域に参加",
+      "AbandonedTerritory": "領域を放棄",
+      "TakeoverVictory": "占領戦に勝利！",
+      "TakeoverDefeat": "占領戦に敗北",
+      "TreasuryProgress": "宝物庫の進行状況",
+      "TreasuryFull": "宝物庫が満杯",
+      "AssaultVictory": "強襲に勝利！",
+      "AssaultDefeat": "強襲に敗北",
+      "ChallengeComplete": "チャレンジ達成",
+      "ChallengeFailed": "チャレンジ失敗",
+      "StrikeHit": "ストライク命中",
+      "StrikeDefeat": "ストライク敗北",
+      "WarchestProgress": "軍資金箱の進行状況",
+      "WarchestFull": "軍資金箱が満杯",
+      "PartialVictory": "部分勝利",
+      "ArenaTimeLeft": "アリーナの終了間近",
+      "FleetPresetApplied": "艦隊プリセットを適用",
+      "SurgeWarmUpEnded": "サージ開始",
+      "SurgeHostileGroupDefeated": "サージの敵を撃破",
+      "SurgeTimeLeft": "サージの終了間近",
+      "QueueForLeaseActivated": "キューが有効になりました",
+      "QueueForLeaseExpired": "キューの期限切れ",
+      "PermanentQueuePurchased": "永久キューを購入",
+      "OutpostStartedOrEnded": "前哨基地の更新",
+      "CrossAllianceArmadaVictory": "合同アルマダ勝利！",
+      "CrossAllianceArmadaDefeat": "合同アルマダ敗北",
+      "CrossAllianceArmadaPartialVictory": "合同アルマダ部分勝利",
+      "FactionWeeklyEventsProgress": "勢力ウィークリーイベントの進行状況",
+      "FactionWeeklyEventsComplete": "勢力ウィークリーイベント達成",
+      "ArmadaPlayerBlocked": "アルマダのプレイヤーをブロック",
+      "ArmadaPlayerUnblocked": "アルマダのプレイヤーのブロック解除",
+      "DynamicCrisisUpdate": "ダイナミッククライシスの更新",
+      "DynamicCrisisFailed": "ダイナミッククライシス失敗",
+      "DynamicCrisisCompleted": "ダイナミッククライシス達成",
+      "GalacticAnomalySystemEntered": "銀河異常に進入"
+    },
+    "categories": {
+      "daily_goals": "デイリー目標",
+      "daily_milestone": "デイリーマイルストーン",
+      "leaderboard": "ランキング",
+      "stat": "統計",
+      "battle_pass_season": "バトルパスのシーズン",
+      "battle_pass_event": "バトルパスのイベント",
+      "treasury_reward": "宝物庫の報酬",
+      "server_clash": "サーバー対抗戦",
+      "webstore_event": "ウェブストアのイベント",
+      "player_lifecycle": "プレイヤーの歩み",
+      "ft_category": "禁断技術のカテゴリー",
+      "cutscenes": "カットシーン",
+      "minigame": "ミニゲーム",
+      "minigame_stage": "ミニゲームのステージ",
+      "warchest": "軍資金箱",
+      "alliance_game": "同盟ゲーム",
+      "alliance_game_task": "同盟ゲームの課題",
+      "meta_event": "メタイベント",
+      "meta_event_objective": "メタイベントの目標",
+      "invasion": "侵略",
+      "loop_museum": "ループ博物館",
+      "loop_museum_task": "ループ博物館の課題",
+      "plc_bp_season": "PLCバトルパスのシーズン",
+      "plc_bp_event": "PLCバトルパスのイベント",
+      "progression_reward": "進行報酬",
+      "faction_weekly_events": "勢力ウィークリーイベント"
+    },
+    "body": {
+      "member": "同盟メンバー",
+      "target": "アルマダ目標",
+      "armada": "{{player}}がアルマダを開始しました！",
+      "no_details": "（詳細はありません）"
+    }
+  }
+}

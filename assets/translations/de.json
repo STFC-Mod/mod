@@ -1,0 +1,1250 @@
+{
+  "pages": {
+    "mod_settings": "Mod-Einstellungen",
+    "controls": "Steuerung",
+    "shortcuts": "Tastenkürzel",
+    "camera": "Kamera",
+    "interface_scale": "Oberfläche & Skalierung",
+    "map_travel": "Karte & Reisen",
+    "previews_cargo": "Vorschau & Fracht",
+    "claims_confirmations": "Abholen & Bestätigen",
+    "officers_ships": "Offiziere & Schiffe",
+    "search_filters": "Suche & Filter",
+    "chat": "Chat",
+    "notifications": "Benachrichtigungen",
+    "hidden_banners": "Ausgeblendete Banner",
+    "mac_notifications": "Mac-Benachrichtigungen",
+    "hud_buttons": "HUD-Schaltflächen",
+    "fleet_labels": "Flottenbeschriftungen",
+    "loading_screens": "Ladebildschirme",
+    "advanced_configuration": "Erweitert & Konfiguration",
+    "camera_shortcuts": "Kürzel: Kamera",
+    "chat_shortcuts": "Kürzel: Chat",
+    "client_shortcuts": "Kürzel: Client",
+    "fleet_shortcuts": "Kürzel: Flotte",
+    "game_screen_shortcuts": "Kürzel: Spielbildschirme",
+    "interface_shortcuts": "Kürzel: Oberfläche",
+    "map_travel_shortcuts": "Kürzel: Karte & Reisen",
+    "preview_cargo_shortcuts": "Kürzel: Vorschau & Fracht",
+    "diagnostic_shortcuts": "Kürzel: Diagnose",
+    "windows_notifications": "Windows-Benachrichtigungen"
+  },
+  "values": {
+    "on": "Ein",
+    "off": "Aus",
+    "none": "Keine",
+    "ask": "Fragen",
+    "warp": "Warp",
+    "jump": "Sprung",
+    "default": "Standard",
+    "info": "Info",
+    "success": "Erfolg",
+    "warning": "Warnung",
+    "alarm": "Alarm",
+    "arrival": "Ankunft",
+    "soft": "Sanft",
+    "ping": "Ping",
+    "repair": "Reparatur",
+    "auto": "Automatisch",
+    "always": "Immer",
+    "never": "Nie",
+    "native": "Wie im Spiel",
+    "expanded": "Ausführlich",
+    "compact": "Kompakt",
+    "threshold": "Schwelle",
+    "the_mods_image": "Das Bild der Mod"
+  },
+  "settings": {
+    "control": {
+      "save_settings": {
+        "label": "Änderungen in TOML speichern",
+        "help": "Schreibt die hier gemachten Änderungen in die Einstellungsdatei. Wenn aus, gelten sie nur für diese Sitzung."
+      },
+      "hotkeys_enabled": {
+        "label": "Mod-Kürzel aktivieren",
+        "help": "Nutzt die Tastatur- und Mauskürzel der Mod. Aus schaltet auch die Kürzel des Spiels ab."
+      },
+      "hotkeys_extended": {
+        "label": "Erweiterte Kürzelaktionen",
+        "help": "Aktiviert den erweiterten Satz der Mod-Kürzel."
+      },
+      "use_scopely_hotkeys": {
+        "label": "Kürzel des Spiels verwenden",
+        "help": "Das Spiel nutzt seine eigenen Kürzel statt der Belegung der Mod."
+      },
+      "show_modify_shortcuts": {
+        "label": "„Kürzel ändern“ in Einstellungen zeigen",
+        "help": "Zeigt den spieleigenen Eintrag zum Ändern der Kürzel in den Einstellungen, auch wenn die Mod-Kürzel in Gebrauch sind."
+      },
+      "queue_enabled": {
+        "label": "Aktionswarteschlange aktivieren",
+        "help": "Schaltet die Aktionswarteschlange der Kir'Shara standardmäßig ein."
+      },
+      "kirshara_fixes": {
+        "label": "Schutz der Kir'Shara-Warteschlange",
+        "help": "Schützt Kir'Shara-Warteschlangen und stellt sie wieder her, wenn sich Ziel oder Adresse ändern."
+      },
+      "primary_requires_visible_target": {
+        "label": "Sichtbares Hauptziel verlangen",
+        "help": "Erlaubt die Hauptaktion nur, wenn das gewählte Ziel in der aktuellen Ansicht sichtbar ist."
+      },
+      "primary_protects_queue": {
+        "label": "Warteschlange vor Hauptaktion schützen",
+        "help": "Sperrt die Hauptaktion, solange das gewählte Schiff Ziele in der Warteschlange hat. Du kannst weiter Ziele hinzufügen, die Warteschlange leeren und den Warp abbrechen."
+      },
+      "repair_speedups": {
+        "label": "Reparaturkürzel nutzt Beschleuniger",
+        "help": "Ist die Reparatur gestartet und Hilfe angefordert, öffnet jeder weitere Druck die Beschleuniger, setzt sie bis zur kostenlosen Restzeit ein und nimmt die kostenlose Reparatur."
+      },
+      "select_timer": {
+        "label": "Doppeldruck zur Schiffsauswahl",
+        "help": "Drückst du die Nummer eines Schiffs in dieser Zeit erneut, fliegt die Kamera zu ihm."
+      },
+      "macos_navigation_mouse": {
+        "label": "Maustasten Zurück und Vorwärts",
+        "help": "Nutzt die Navigationstasten der Maus unter macOS."
+      }
+    },
+    "ui": {
+      "arrow_keys_to_select_ship": {
+        "label": "Pfeiltasten wählen Schiffe",
+        "help": "Wählt mit Links und Rechts das vorige oder nächste Schiff im Dock der Flottenverwaltung."
+      },
+      "disable_move_keys": {
+        "label": "Tastaturbewegung abschalten",
+        "help": "Schaltet das Bewegen der Karte mit den Bewegungstasten ab."
+      },
+      "disable_escape_exit": {
+        "label": "Beenden-Abfrage bei Escape sperren",
+        "help": "Verhindert, dass Escape die Beenden-Abfrage des Spiels öffnet, außer bei aktivem Doppeldruck."
+      },
+      "disable_escape_exit_timer": {
+        "label": "Escape-Doppeldruck zum Beenden",
+        "help": "Zweimal Escape in dieser Zeit öffnet die Beenden-Abfrage. Null öffnet sie nie."
+      },
+      "orbit_menu_left": {
+        "label": "Linkes Orbitmenü",
+        "help": "Ersetzt die Schaltflächen für Allianz und Posteingang durch eine, die einen Ring aus Kürzeln öffnet."
+      },
+      "orbit_menu_right": {
+        "label": "Rechtes Orbitmenü",
+        "help": "Ersetzt die Schaltflächen für System, Galaxie und Station durch eine, die einen Ring aus Ansichten öffnet."
+      },
+      "only_show_first_popup": {
+        "label": "Nur das erste Pop-up zeigen",
+        "help": "Zeigt das erste Werbe-Pop-up und unterdrückt den Rest."
+      },
+      "focus_search": {
+        "label": "Kürzel für das Suchfeld",
+        "help": "Erlaubt das Kürzel, das auf unterstützten Bildschirmen in das Suchfeld springt."
+      },
+      "new_cosmetics_first": {
+        "label": "Neue Kosmetik zuerst",
+        "help": "Führt neue Avatare, Rahmen und Spielertitel bei der Avatarauswahl zuerst auf."
+      },
+      "auto_confirm_instant_warp": {
+        "label": "Sofortwarp automatisch bestätigen",
+        "help": "Beantwortet die Sofortwarp-Abfrage automatisch mit normalem Warp oder Sofortsprung."
+      },
+      "instant_warp_jump_after": {
+        "label": "Springen ab Warpdauer",
+        "help": "Springt ohne Nachfrage, wenn der Warp mindestens so lange dauern würde. Schiffe in den Listen unten folgen ihrer Liste. Für kürzere Warps und Sprünge, die nicht möglich oder nicht bezahlbar sind, gilt Sofortwarp automatisch bestätigen."
+      },
+      "instant_warp_auto_jump": {
+        "label": "Mit diesen Schiffen immer springen",
+        "help": "Schiffsnamen, durch Kommas getrennt, die immer den Sofortsprung nehmen. * steht für jedes Schiff."
+      },
+      "instant_warp_auto_warp": {
+        "label": "Mit diesen Schiffen immer warpen",
+        "help": "Schiffsnamen, durch Kommas getrennt, die immer den normalen Warp nehmen. * steht für jedes Schiff."
+      },
+      "instant_warp_always_ask": {
+        "label": "Bei diesen Schiffen immer fragen",
+        "help": "Schiffsnamen, durch Kommas getrennt, bei denen immer die Sofortwarp-Abfrage erscheint, egal was die anderen Listen sagen. * steht für jedes Schiff."
+      },
+      "disable_preview_locate": {
+        "label": "Orten bei offener Vorschau sperren",
+        "help": "Sperrt das Kürzel Orten, solange eine Schiffs- oder Knotenvorschau offen ist."
+      },
+      "disable_preview_recall": {
+        "label": "Rückruf bei offener Vorschau sperren",
+        "help": "Sperrt das Kürzel Rückruf, solange eine Schiffs- oder Knotenvorschau offen ist."
+      },
+      "show_cargo_default": {
+        "label": "Fracht automatisch öffnen",
+        "help": "Zeigt die Fracht des gewählten Ziels, wenn sich seine Vorschau öffnet."
+      },
+      "show_player_cargo": {
+        "label": "Spielerfracht",
+        "help": "Zeigt die Fracht von Spielerflotten."
+      },
+      "show_station_cargo": {
+        "label": "Stationsfracht",
+        "help": "Zeigt die Fracht von Stationen."
+      },
+      "show_hostile_cargo": {
+        "label": "Fracht von Feinden",
+        "help": "Zeigt die Fracht von Feinden."
+      },
+      "show_armada_cargo": {
+        "label": "Armada-Fracht",
+        "help": "Zeigt die Fracht von Armada-Zielen."
+      },
+      "mining_preview_auto_open": {
+        "label": "Besetzte Abbauknoten untersuchen",
+        "help": "Beginnt den besetzten Abbauknoten eines anderen Spielers zu untersuchen, wenn die Spielerfracht aufgeht."
+      },
+      "mining_preview_cargo_first": {
+        "label": "Abbauvorschau beginnt mit Fracht",
+        "help": "Beginnt mit der Fracht, dann Schiffsstärke, dann die Abbaukarte. Aus tauscht die ersten beiden."
+      },
+      "highlight_opc_fleets": {
+        "label": "Überladene Flotten hervorheben",
+        "help": "Hebt deine Schiffe im Einsatz hervor, wenn ihre Fracht die geschützte Kapazität übersteigt."
+      },
+      "fleet_hud_opc_eta": {
+        "label": "Zeit bis zur Frachtgrenze",
+        "help": "Zeigt, wann ein Abbauschiff die geschützte Kapazität übersteigt oder den Knoten sicher abschließt."
+      },
+      "format_cargo_values": {
+        "label": "Frachtwerte formatieren",
+        "help": "Nutzt Nachkommastellen der Fracht für abgekürzte Frachtwerte."
+      },
+      "cargo_significant_decimals": {
+        "label": "Nachkommastellen der Fracht",
+        "help": "Nachkommastellen in abgekürzten Frachtwerten wie 1.25M."
+      },
+      "auto_open_bulk_claim_flyout": {
+        "label": "Sammelabholung automatisch öffnen",
+        "help": "Öffnet die Leiste zur Sammelabholung von Geschenken automatisch."
+      },
+      "daily_bulk_claim_toggle_default_on": {
+        "label": "Tägliche Sammelabholung ab Start an",
+        "help": "Schaltet Alle abholen bei den Tageszielen ein, wenn der Bildschirm in einer Sitzung zum ersten Mal öffnet."
+      },
+      "daily_bulk_claim_factions": {
+        "federation": "Föderations-Tagesziele abholen",
+        "help": "Nimmt die Tagesziele dieser Fraktion in Alle abholen auf. Sind alle drei aus, werden nur Tagesziele ohne Fraktion abgeholt.",
+        "klingon": "Klingonische Tagesziele abholen",
+        "romulan": "Romulanische Tagesziele abholen"
+      },
+      "always_skip_reveal_sequence": {
+        "label": "Belohnungsenthüllung überspringen",
+        "help": "Überspringt die Enthüllungsanimation und öffnet die Kisten."
+      },
+      "auto_confirm_ft_upgrade": {
+        "label": "Verbotene Technologie bestätigen",
+        "help": "Bestätigt Stufen- und Ranganstiege verbotener Technologie automatisch."
+      },
+      "auto_confirm_alliance_contribution": {
+        "label": "Allianzbeiträge auf Maximalstufe bestätigen",
+        "help": "Überspringt die Warnung zur Maximalstufe beim Beitrag zur Allianz."
+      },
+      "auto_confirm_reveal_ability": {
+        "label": "Enthüllung der Excelsior bestätigen",
+        "help": "Überspringt die Bestätigung für den Enttarnungsdeflektor der Excelsior."
+      },
+      "disable_exchange_all": {
+        "label": "Artefakte: Alle tauschen ausblenden",
+        "help": "Blendet Alle tauschen im Fenster der Artefaktsplitter aus. Einzelne Tausche bleiben."
+      },
+      "extend_chest_purchase_max": {
+        "label": "Höchstmenge an Kisten",
+        "help": "Höchstwert für markierte Regler beim Kistenkauf. Null schaltet das ab."
+      },
+      "extend_donation_slider": {
+        "label": "Spendenregler erweitern",
+        "help": "Erweitert den Spendenregler bis zur Höchstmenge für Spenden."
+      },
+      "extend_donation_max": {
+        "label": "Höchstmenge für Spenden",
+        "help": "Der Höchstwert des erweiterten Spendenreglers."
+      },
+      "double_click_to_assign_ship": {
+        "label": "Schiff per Doppelklick zuweisen",
+        "help": "Weist ein Schiff im Dock der Flottenverwaltung per Doppelklick zu."
+      },
+      "dock_syncmanagement": {
+        "label": "Dockauswahl abgleichen",
+        "help": "Hält die Dockauswahl mit der Schiffsverwaltung in Einklang."
+      },
+      "pinned_ships": {
+        "label": "Angeheftete Schiffe",
+        "help": "Schiffsnamen, durch Kommas getrennt, die im Dock der Flottenverwaltung immer zuerst stehen."
+      },
+      "show_dock_letters": {
+        "label": "Dockbuchstaben an der Station",
+        "help": "Zeigt in der Außenansicht der Station den Dockbuchstaben hinter der Stufe jedes Trockendocks."
+      },
+      "officer_sort": {
+        "label": "Sortieren nach Unterdeck-Fähigkeit",
+        "help": "Bringt die Offizierssortierung nach Unterdeck-Fähigkeit zurück."
+      },
+      "officer_reset_buttons": {
+        "label": "Zurücksetzen bei der Offizierszuweisung",
+        "help": "Ergänzt die Offizierszuweisung um Schaltflächen, die die Crew und, neben dem Namensfilter, den ganzen Filter leeren."
+      },
+      "officer_grey_unavailable": {
+        "label": "Nicht verfügbare Offiziere abblenden",
+        "help": "Blendet in der Offizierszuweisung Offiziere ab, die auf einem Schiff im All oder in einem Außenteam sind."
+      },
+      "lower_decks": {
+        "label": "Unterdeck-Offiziere",
+        "help": "Zeigt Unterdeck-Offiziere in Scans, Kampfberichten und auf dem Schiffsbildschirm."
+      },
+      "forbidden_tech_ship_name": {
+        "label": "Schiffsname bei verbotener Technologie",
+        "help": "Zeigt den Namen des ausgerüsteten Schiffs in den Details verbotener Technologie."
+      },
+      "show_ship_tech_indicators": {
+        "label": "Technologieanzeigen der Schiffe",
+        "help": "Zeigt beim Schiffstausch die ausgerüstete verbotene Technologie links und Chaostechnologie rechts."
+      },
+      "show_ship_tech_indicator_backgrounds": {
+        "label": "Hintergrund der Technologieanzeigen",
+        "help": "Legt beim Schiffstausch einen dunklen Hintergrund hinter die Technologiesymbole."
+      },
+      "reverse_haven_history": {
+        "label": "Neueste Haven-Hilfe zuerst",
+        "help": "Zeigt die neuesten Einträge im Hilfeverlauf des Haven zuerst."
+      },
+      "show_haven_building_name": {
+        "label": "Gebäudenamen im Haven",
+        "help": "Zeigt den Namen des gewählten Haven-Gebäudes über seinem Aktionsbogen."
+      },
+      "artifact_search": {
+        "label": "Suche in der Artefaktgalerie",
+        "help": "Ergänzt die Artefaktgalerie um ein Suchfeld und den Filter Max ausblenden."
+      },
+      "battlelog_search": {
+        "label": "Suche in Kampfprotokollen",
+        "help": "Ergänzt die Kampfberichte im Posteingang um ein Suchfeld."
+      },
+      "officer_preset_search": {
+        "label": "Suche in Offiziersvorlagen",
+        "help": "Ergänzt die Offiziersvorlagen um ein Suchfeld für Vorlagen-, Synergie- und Offiziersnamen."
+      },
+      "exocomp_search": {
+        "label": "Exocomp-Suche",
+        "help": "Ergänzt ein Suchfeld für eigene Exocomps."
+      },
+      "store_search": {
+        "label": "Shop-Suche",
+        "help": "Ergänzt die Shops um ein Suchfeld."
+      },
+      "ship_can_build": {
+        "label": "Filter Baubar",
+        "help": "Ergänzt ein Kästchen Baubar, das Schiffe ohne vollständige Baupläne ausblendet."
+      },
+      "officer_hide_max": {
+        "label": "Offiziersfilter Max ausblenden",
+        "help": "Ergänzt ein Kästchen Max ausblenden, das voll ausgebaute Offiziere auf dem Offiziersbildschirm ausblendet."
+      },
+      "tech_search": {
+        "label": "Suche in verbotener und Chaostechnologie",
+        "help": "Ergänzt verbotene Technologie und Chaostechnologie um ein Suchfeld."
+      },
+      "show_player_title": {
+        "label": "Spielertitel anzeigen",
+        "help": "Zeigt die Zeile mit dem Spielertitel in Chatnachrichten."
+      },
+      "streamer_mode": {
+        "label": "Streamer-Modus",
+        "help": "Verbirgt, was Zuschauern verrät, wer und wo du bist. Die Streamer-Einstellungen legen fest, was."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer: Systemnamen verbergen",
+        "help": "Zeigt im Streamer-Modus „Verborgen“ anstelle von Name und Stufe des Systems im HUD."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer: Spieler-ID verbergen",
+        "help": "Zeigt im Streamer-Modus nur die ersten und letzten Zeichen deiner Spieler-ID. Kopieren kopiert weiterhin die ganze ID."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer: Lesezeichen verbergen",
+        "help": "Kürzt im Streamer-Modus die Namen im Chat geteilter Lesezeichen auf den ersten Buchstaben."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer: Seitenchat geschlossen halten",
+        "help": "Verhindert im Streamer-Modus, dass sich der Allianz-Seitenchat beim Anmelden öffnet."
+      },
+      "auto_open_chat": {
+        "label": "Allianzchat beim Anmelden öffnen",
+        "help": "Öffnet den Allianz-Seitenchat einmal pro Anmeldung."
+      },
+      "default_chat_width": {
+        "label": "Breite des Seitenchats",
+        "help": "Die anfängliche Breite des Seitenchats. Null behält die des Spiels."
+      },
+      "disable_galaxy_chat": {
+        "label": "Galaxiechat abschalten",
+        "help": "Entfernt den Galaxiechat."
+      },
+      "disable_veil_chat": {
+        "label": "Schleierchat abschalten",
+        "help": "Entfernt den Schleierchat."
+      },
+      "hud_q_trials": {
+        "label": "Qs Prüfungen",
+        "help": "Wann die HUD-Schaltfläche für Qs Prüfungen erscheint."
+      },
+      "hud_field_training": {
+        "label": "Feldtraining",
+        "help": "Wann die HUD-Schaltfläche für das Feldtraining erscheint."
+      },
+      "hud_outposts": {
+        "label": "Außenposten",
+        "help": "Wann die HUD-Schaltfläche für Außenposten erscheint."
+      },
+      "hud_missions": {
+        "label": "Missionen",
+        "help": "Wann die HUD-Schaltfläche für Missionen erscheint."
+      },
+      "disabled_banner_types": {
+        "help": "Ein blendet diese Art Banner aus."
+      },
+      "notify_banner_types": {
+        "help": "Sendet diese Art Banner auch als Desktop-Benachrichtigung."
+      },
+      "instant_cargo_counter": {
+        "label": "Sofortiger Frachtzähler",
+        "help": "Zeigt genutzte Fracht und Kapazität sofort, statt hochzuzählen."
+      }
+    },
+    "graphics": {
+      "zoom": {
+        "label": "Zoomabstand im System",
+        "help": "Der weiteste Zoom im System. Höhere Werte zeigen auch Beschriftungen aus größerer Entfernung."
+      },
+      "default_system_zoom": {
+        "label": "Standardzoom im System",
+        "help": "Der Zoom beim Betreten eines Systems. Null behält den des Spiels."
+      },
+      "use_presets_as_default": {
+        "label": "Letzte Voreinstellung als Standardzoom",
+        "help": "Eine genutzte Zoom-Voreinstellung wird zum Standardzoom."
+      },
+      "system_zoom_preset_1": {
+        "label": "Zoom-Voreinstellung 1",
+        "help": "Abstand der Zoom-Voreinstellung 1."
+      },
+      "system_zoom_preset_2": {
+        "label": "Zoom-Voreinstellung 2",
+        "help": "Abstand der Zoom-Voreinstellung 2."
+      },
+      "system_zoom_preset_3": {
+        "label": "Zoom-Voreinstellung 3",
+        "help": "Abstand der Zoom-Voreinstellung 3."
+      },
+      "system_zoom_preset_4": {
+        "label": "Zoom-Voreinstellung 4",
+        "help": "Abstand der Zoom-Voreinstellung 4."
+      },
+      "system_zoom_preset_5": {
+        "label": "Zoom-Voreinstellung 5",
+        "help": "Abstand der Zoom-Voreinstellung 5."
+      },
+      "keyboard_zoom_speed": {
+        "label": "Zoomtempo der Tastatur",
+        "help": "Wie schnell die Zoomtasten in der Systemansicht zoomen."
+      },
+      "system_pan_speed": {
+        "label": "Schwenktempo im System",
+        "help": "Multiplikator für das Schwenken in der Systemansicht."
+      },
+      "galaxy_pan_speed": {
+        "label": "Schwenktempo in der Galaxie",
+        "help": "Multiplikator für das Schwenken in der Galaxieansicht."
+      },
+      "system_pan_momentum_falloff": {
+        "label": "Nachgleiten beim Schwenken",
+        "help": "Wie viel Tempo nach dem Loslassen bleibt. Höhere Werte gleiten länger."
+      },
+      "disable_target_camera_lock": {
+        "label": "Kamera bei Auswahl frei lassen",
+        "help": "Lässt die Systemkamera frei, wenn du ein Ziel auswählst."
+      },
+      "haven_zoom": {
+        "label": "Zoomabstand im Haven",
+        "help": "Der weiteste Zoom im Haven. Null behält den des Spiels."
+      },
+      "interior_zoom_scale": {
+        "label": "Zoomabstand im Stationsinneren",
+        "help": "Multipliziert die Zoomgrenze im Stationsinneren. Eins behält die des Spiels."
+      },
+      "ui_scale": {
+        "label": "Skalierung der Oberfläche",
+        "help": "Skalierung der Spieloberfläche."
+      },
+      "ui_scale_step": {
+        "label": "Schritt der Skalierungskürzel",
+        "help": "Wie stark die Skalierungskürzel die Oberfläche ändern."
+      },
+      "ui_scale_ship": {
+        "label": "Schiffsskalierung",
+        "help": "Skalierung der Schiffsmodelle in der Systemansicht."
+      },
+      "ui_scale_viewer": {
+        "label": "Skalierung der Betrachter",
+        "help": "Skalierung der Schiffs- und Offiziersbetrachter."
+      },
+      "fr_scale": {
+        "label": "Skalierung des Planetenhintergrunds",
+        "help": "Skalierung des Planeten im Hintergrund des Systems."
+      },
+      "use_haven_winter_theme": {
+        "label": "Winterthema für den Haven",
+        "help": "Bedeckt den Haven mit Schnee, dazu gefrorenes Wasser, Weihnachtsbäume und fallende Schneeflocken."
+      },
+      "galactic_anomaly_timer": {
+        "label": "Timer der galaktischen Anomalie",
+        "help": "Zeigt die Restzeit der galaktischen Anomalie unter Allen helfen, Angreifen und Abholen."
+      },
+      "mirror_space_timer": {
+        "label": "Timer des Spiegeluniversums",
+        "help": "Zeigt die Restzeit im Spiegeluniversum."
+      },
+      "ship_hotkey_badges": {
+        "label": "Kürzel an Schiffen",
+        "help": "Zeigt in der Systemansicht statt des Dockbuchstabens das Kürzel zum Auswählen jedes deiner Schiffe."
+      },
+      "zoom_label_player_detail": {
+        "label": "Details der Spielerbeschriftung",
+        "help": "Wie viel die Beschriftung von Spielerflotten in der Systemansicht zeigt."
+      },
+      "zoom_label_player_threshold": {
+        "label": "Schwelle der Spielerbeschriftung",
+        "help": "Bei Details nach Schwelle der Zoom, ab dem Spielerbeschriftungen kompakt werden: 0 immer kompakt, 1 immer ausführlich."
+      },
+      "zoom_label_non_player_detail": {
+        "label": "Details anderer Beschriftungen",
+        "help": "Wie viel die Beschriftung anderer Flotten in der Systemansicht zeigt."
+      },
+      "zoom_label_non_player_threshold": {
+        "label": "Schwelle anderer Beschriftungen",
+        "help": "Bei Details nach Schwelle der Zoom, ab dem Beschriftungen anderer Flotten kompakt werden."
+      },
+      "loader_enabled": {
+        "label": "Eigener Ladehintergrund",
+        "help": "Nutzt das Ladebild der Mod auf dem Anmeldebildschirm."
+      },
+      "loader_image": {
+        "label": "Ladebild",
+        "help": "Der Pfad eines PNG- oder JPEG-Bilds für die Ladebildschirme. Leer nimmt das Bild der Mod."
+      },
+      "loader_transition": {
+        "label": "Eigener Übergangshintergrund",
+        "help": "Nutzt das Ladebild auf Übergangsbildschirmen."
+      },
+      "loader_transition_black": {
+        "label": "Schwarzer Übergangshintergrund",
+        "help": "Lässt den Hintergrund auf Übergangsbildschirmen schwarz."
+      },
+      "loader_tip_enabled": {
+        "label": "Ladetipps",
+        "help": "Zeigt den eigenen Tipp auf dem Ladebildschirm."
+      },
+      "loader_logo_scale": {
+        "label": "Skalierung des Ladelogos",
+        "help": "Größe des Logos auf dem Ladebildschirm."
+      },
+      "allow_cursor": {
+        "label": "Mauszeigerwechsel erlauben",
+        "help": "Lässt das Spiel den Mauszeiger ersetzen."
+      },
+      "free_resize": {
+        "label": "Freie Fenstergröße",
+        "help": "Erlaubt jede Fenstergröße."
+      }
+    },
+    "buffs": {
+      "use_out_of_dock_power": {
+        "label": "Stärke außerhalb des Docks",
+        "help": "Zeigt für angedockte Schiffe die Stärke außerhalb des Docks."
+      }
+    },
+    "audio": {
+      "alert_victory": {
+        "label": "Ton bei Sieg",
+        "help": "Der Ton für ein Siegbanner."
+      },
+      "alert_defeat": {
+        "label": "Ton bei Niederlage",
+        "help": "Der Ton für ein Niederlagebanner."
+      },
+      "alert_armada_created": {
+        "label": "Ton bei erstellter Armada",
+        "help": "Der Ton, wenn eine Armada erstellt wird."
+      },
+      "alert_armada_battle_won": {
+        "label": "Ton bei Armada-Sieg",
+        "help": "Der Ton für einen Armada-Sieg."
+      },
+      "alert_armada_battle_lost": {
+        "label": "Ton bei Armada-Niederlage",
+        "help": "Der Ton für eine Armada-Niederlage."
+      },
+      "alert_private_message": {
+        "label": "Ton bei privaten Nachrichten",
+        "help": "Der Ton für eine neue private Nachricht von einem Spieler, den du nicht stummgeschaltet hast."
+      }
+    }
+  },
+  "banners": {
+    "Standard": "Standardbanner",
+    "FactionWarning": "Fraktionswarnung",
+    "FactionLevelUp": "Fraktionsstufe erhöht",
+    "FactionLevelDown": "Fraktionsstufe gesenkt",
+    "FactionDiscovered": "Fraktion entdeckt",
+    "IncomingAttackFaction": "Eingehender Fraktionsangriff",
+    "FleetBattle": "Flottenkampf",
+    "Victory": "Sieg",
+    "Defeat": "Niederlage",
+    "Event": "Ereignis",
+    "ArmadaCreated": "Armada erstellt",
+    "ArmadaCanceled": "Armada abgebrochen",
+    "ArmadaIncomingAttack": "Eingehender Armada-Angriff",
+    "ArmadaBattleWon": "Armada-Kampf gewonnen",
+    "ArmadaBattleLost": "Armada-Kampf verloren",
+    "DiplomacyUpdated": "Diplomatie aktualisiert",
+    "JoinedTakeover": "Übernahme beigetreten",
+    "CompetitorJoinedTakeover": "Konkurrent ist der Übernahme beigetreten",
+    "AbandonedTerritory": "Territorium aufgegeben",
+    "TakeoverVictory": "Übernahme gewonnen",
+    "TakeoverDefeat": "Übernahme verloren",
+    "TreasuryProgress": "Fortschritt der Schatzkammer",
+    "TreasuryFull": "Schatzkammer voll",
+    "Achievement": "Errungenschaft",
+    "AssaultVictory": "Angriff gewonnen",
+    "AssaultDefeat": "Angriff verloren",
+    "ChallengeComplete": "Herausforderung abgeschlossen",
+    "ChallengeFailed": "Herausforderung fehlgeschlagen",
+    "StrikeHit": "Schlag getroffen",
+    "StrikeDefeat": "Schlag verloren",
+    "WarchestProgress": "Fortschritt der Kriegskasse",
+    "WarchestFull": "Kriegskasse voll",
+    "PartialVictory": "Teilsieg",
+    "ArenaTimeLeft": "Verbleibende Arena-Zeit",
+    "ChainedEventScored": "Punkte im Kettenereignis erzielt",
+    "FleetPresetApplied": "Flottenvorlage angewendet",
+    "SurgeWarmUpEnded": "Ansturm-Aufwärmphase beendet",
+    "SurgeHostileGroupDefeated": "Feindliche Ansturm-Gruppe besiegt",
+    "SurgeTimeLeft": "Verbleibende Ansturm-Zeit"
+  },
+  "shortcuts": {
+    "move_up": {
+      "label": "Nach oben schwenken",
+      "help": "Schwenkt die System- oder Galaxiekarte, solange gedrückt."
+    },
+    "move_down": {
+      "label": "Nach unten schwenken"
+    },
+    "move_left": {
+      "label": "Nach links schwenken",
+      "help": "Schwenkt die Karte oder dreht die Station, solange gedrückt. Auf manchen Bildschirmen wählt es das vorige Element."
+    },
+    "move_right": {
+      "label": "Nach rechts schwenken",
+      "help": "Schwenkt die Karte oder dreht die Station, solange gedrückt. Auf manchen Bildschirmen wählt es das nächste Element."
+    },
+    "zoom_in": {
+      "label": "Hineinzoomen",
+      "help": "Zoomt hinein, solange gedrückt."
+    },
+    "zoom_out": {
+      "label": "Herauszoomen",
+      "help": "Zoomt heraus, solange gedrückt."
+    },
+    "zoom_max": {
+      "label": "Ganz hineinzoomen",
+      "help": "Zoomt die Systemansicht ganz hinein."
+    },
+    "zoom_min": {
+      "label": "Ganz herauszoomen",
+      "help": "Zoomt die Systemansicht ganz heraus."
+    },
+    "zoom_reset": {
+      "label": "Zoom zurücksetzen",
+      "help": "Kehrt zum Standardzoom im System zurück."
+    },
+    "zoom_preset1": {
+      "label": "Zoom-Voreinstellung 1 nutzen",
+      "help": "Zoomt die Systemansicht auf diese Voreinstellung von der Seite Kamera."
+    },
+    "zoom_preset2": {
+      "label": "Zoom-Voreinstellung 2 nutzen"
+    },
+    "zoom_preset3": {
+      "label": "Zoom-Voreinstellung 3 nutzen"
+    },
+    "zoom_preset4": {
+      "label": "Zoom-Voreinstellung 4 nutzen"
+    },
+    "zoom_preset5": {
+      "label": "Zoom-Voreinstellung 5 nutzen"
+    },
+    "set_zoom_preset1": {
+      "label": "Zoom-Voreinstellung 1 speichern",
+      "help": "Macht den aktuellen Systemzoom zu dieser Voreinstellung."
+    },
+    "set_zoom_preset2": {
+      "label": "Zoom-Voreinstellung 2 speichern"
+    },
+    "set_zoom_preset3": {
+      "label": "Zoom-Voreinstellung 3 speichern"
+    },
+    "set_zoom_preset4": {
+      "label": "Zoom-Voreinstellung 4 speichern"
+    },
+    "set_zoom_preset5": {
+      "label": "Zoom-Voreinstellung 5 speichern"
+    },
+    "set_zoom_default": {
+      "label": "Standardzoom speichern",
+      "help": "Macht den aktuellen Systemzoom zum Standardzoom im System."
+    },
+    "show_chat": {
+      "label": "Chat öffnen",
+      "help": "Öffnet den Chat über den ganzen Bildschirm."
+    },
+    "show_chatside1": {
+      "label": "Seitenchat öffnen",
+      "help": "Öffnet den Chat am Rand des Bildschirms."
+    },
+    "show_chatside2": {
+      "label": "Seitenchat öffnen (zweites Kürzel)"
+    },
+    "select_chatglobal": {
+      "label": "Zum globalen Chat wechseln",
+      "help": "Zeigt den globalen Kanal, solange der Chat offen ist."
+    },
+    "select_chatalliance": {
+      "label": "Zum Allianzchat wechseln",
+      "help": "Zeigt den Allianzkanal, solange der Chat offen ist."
+    },
+    "select_chatprivate": {
+      "label": "Zum privaten Chat wechseln",
+      "help": "Zeigt private Nachrichten, solange der Chat offen ist."
+    },
+    "set_hotkeys_disabled": {
+      "label": "Mod-Kürzel ausschalten",
+      "help": "Schaltet die Mod-Kürzel für diese Sitzung aus."
+    },
+    "set_hotkeys_enabled": {
+      "label": "Mod-Kürzel einschalten",
+      "help": "Schaltet die Mod-Kürzel wieder ein."
+    },
+    "reload_settings": {
+      "label": "Einstellungen neu laden",
+      "help": "Liest die Einstellungsdatei der Mod erneut."
+    },
+    "restart": {
+      "label": "Textcache leeren und neu laden",
+      "help": "Leert die zwischengespeicherten Texte des Spiels und lädt es neu."
+    },
+    "quit": {
+      "label": "Spiel schließen",
+      "help": "Schließt das Spiel sofort, ohne Nachfrage."
+    },
+    "action_primary": {
+      "label": "Hauptaktion",
+      "help": "Angreifen, abbauen, warpen oder sonst die Hauptaktion für das gewählte Ziel ausführen."
+    },
+    "action_secondary": {
+      "label": "Zweitaktion",
+      "help": "Führt die zweite Aktion für das gewählte Ziel aus, etwa Scannen."
+    },
+    "action_view": {
+      "label": "Zieldetails ansehen",
+      "help": "Zeigt mehr über das gewählte Ziel."
+    },
+    "action_queue": {
+      "label": "Aktion einreihen",
+      "help": "Fügt das gewählte Ziel der Aktionswarteschlange der Kir'Shara hinzu."
+    },
+    "action_queue_clear": {
+      "label": "Aktionswarteschlange leeren",
+      "help": "Leert die Aktionswarteschlange der Kir'Shara. Der laufende Angriff geht weiter."
+    },
+    "toggle_queue": {
+      "label": "Aktionswarteschlange ein oder aus",
+      "help": "Schaltet die Aktionswarteschlange der Kir'Shara ein oder aus."
+    },
+    "action_recall": {
+      "label": "Schiff zurückrufen",
+      "help": "Ruft das gewählte Schiff zurück."
+    },
+    "action_recall_cancel": {
+      "label": "Rückruf abbrechen",
+      "help": "Stoppt den Rückruf des gewählten Schiffs."
+    },
+    "action_repair": {
+      "label": "Schiff reparieren",
+      "help": "Repariert das gewählte Schiff, ein Schritt pro Druck."
+    },
+    "select_ship1": {
+      "label": "Schiff 1 auswählen",
+      "help": "Wählt dieses Schiff in der Flottenleiste. Drücke schnell erneut, und die Kamera fliegt zum Schiff."
+    },
+    "select_ship2": {
+      "label": "Schiff 2 auswählen"
+    },
+    "select_ship3": {
+      "label": "Schiff 3 auswählen"
+    },
+    "select_ship4": {
+      "label": "Schiff 4 auswählen"
+    },
+    "select_ship5": {
+      "label": "Schiff 5 auswählen"
+    },
+    "select_ship6": {
+      "label": "Schiff 6 auswählen"
+    },
+    "select_ship7": {
+      "label": "Schiff 7 auswählen"
+    },
+    "select_ship8": {
+      "label": "Schiff 8 auswählen"
+    },
+    "select_current": {
+      "label": "Gewähltes Schiff orten",
+      "help": "Lässt die Kamera zum gewählten Schiff fliegen."
+    },
+    "show_shipswap": {
+      "label": "Schiff tauschen",
+      "help": "Öffnet die Schiffsauswahl für das gewählte Dock."
+    },
+    "show_officerswap": {
+      "label": "Offiziere tauschen",
+      "help": "Öffnet die Offizierszuweisung für das gewählte Schiff."
+    },
+    "show_alliance": {
+      "label": "Allianz öffnen",
+      "help": "Öffnet den Allianzbildschirm."
+    },
+    "show_alliance_armada": {
+      "label": "Allianz-Armadas öffnen",
+      "help": "Öffnet die Armadas der Allianz."
+    },
+    "show_alliance_help": {
+      "label": "Allianzhilfe öffnen",
+      "help": "Öffnet die Hilfeanfragen der Allianz."
+    },
+    "show_artifacts": {
+      "label": "Artefakte öffnen",
+      "help": "Öffnet die Artefaktgalerie."
+    },
+    "show_awayteam": {
+      "label": "Außenteams öffnen",
+      "help": "Öffnet die Außenteams."
+    },
+    "show_battlelogs": {
+      "label": "Kampfprotokolle öffnen",
+      "help": "Öffnet die Kampfberichte im Posteingang."
+    },
+    "show_daily": {
+      "label": "Tagesziele öffnen",
+      "help": "Öffnet die Tagesziele."
+    },
+    "show_events": {
+      "label": "Ereignisse öffnen",
+      "help": "Öffnet die Ereignisse."
+    },
+    "show_events_native": {
+      "label": "Ereignisse öffnen (wie im Spiel)",
+      "help": "Öffnet die Ereignisse so, wie es das Kürzel des Spiels tut."
+    },
+    "show_exocomp": {
+      "label": "Exocomps öffnen",
+      "help": "Öffnet die Exocomps."
+    },
+    "show_factions": {
+      "label": "Fraktionen öffnen",
+      "help": "Öffnet die Fraktionen."
+    },
+    "show_commander": {
+      "label": "Flottenkommandanten öffnen",
+      "help": "Öffnet die Flottenkommandanten."
+    },
+    "show_gifts": {
+      "label": "Geschenke öffnen",
+      "help": "Öffnet die Geschenke im Shop."
+    },
+    "show_haven": {
+      "label": "Haven öffnen",
+      "help": "Öffnet den Haven deiner Allianz."
+    },
+    "show_inventory": {
+      "label": "Inventar öffnen",
+      "help": "Öffnet das Inventar."
+    },
+    "show_missions": {
+      "label": "Missionen öffnen",
+      "help": "Öffnet die Missionen."
+    },
+    "show_officers": {
+      "label": "Offiziere öffnen",
+      "help": "Öffnet die Offiziere."
+    },
+    "show_officerpresets": {
+      "label": "Offiziersvorlagen öffnen",
+      "help": "Öffnet die Offiziersvorlagen."
+    },
+    "show_qtrials": {
+      "label": "Qs Prüfungen öffnen",
+      "help": "Öffnet Qs Prüfungen."
+    },
+    "show_refinery": {
+      "label": "Raffinerie öffnen",
+      "help": "Öffnet die Raffinerie."
+    },
+    "show_research": {
+      "label": "Forschung öffnen",
+      "help": "Öffnet die Forschung."
+    },
+    "show_scrapyard": {
+      "label": "Schrottplatz öffnen",
+      "help": "Öffnet den Schrottplatz."
+    },
+    "show_settings": {
+      "label": "Einstellungen öffnen",
+      "help": "Öffnet die Einstellungen des Spiels."
+    },
+    "show_shields": {
+      "label": "Schilde öffnen",
+      "help": "Öffnet die Friedensschilde."
+    },
+    "show_shipconstruction": {
+      "label": "Schiffsbau öffnen",
+      "help": "Öffnet den Bildschirm zum Schiffsbau in der Werft."
+    },
+    "show_ships": {
+      "label": "Gewähltes Schiff verwalten",
+      "help": "Öffnet die Schiffsverwaltung für das gewählte Schiff."
+    },
+    "focus_search": {
+      "label": "Zum Suchfeld springen",
+      "help": "Beginnt die Eingabe im Suchfeld des Bildschirms."
+    },
+    "toggle_shortcut_hints": {
+      "label": "Tastenhinweise zeigen oder verbergen",
+      "help": "Zeigt oder verbirgt die Tasten neben den Schaltflächen des Spiels."
+    },
+    "ui_scaleup": {
+      "label": "Größere Oberfläche",
+      "help": "Vergrößert die Oberfläche, solange gedrückt."
+    },
+    "ui_scaledown": {
+      "label": "Kleinere Oberfläche",
+      "help": "Verkleinert die Oberfläche, solange gedrückt."
+    },
+    "ui_scaleshipup": {
+      "label": "Größere Schiffe",
+      "help": "Vergrößert Schiffe in der Systemansicht, solange gedrückt."
+    },
+    "ui_scaleshipdown": {
+      "label": "Kleinere Schiffe",
+      "help": "Verkleinert Schiffe in der Systemansicht, solange gedrückt."
+    },
+    "ui_scaleviewerup": {
+      "label": "Größerer Betrachter",
+      "help": "Vergrößert die Schiffs- und Offiziersbetrachter, solange gedrückt."
+    },
+    "ui_scaleviewerdown": {
+      "label": "Kleinerer Betrachter",
+      "help": "Verkleinert die Schiffs- und Offiziersbetrachter, solange gedrückt."
+    },
+    "show_galaxy": {
+      "label": "Galaxie ansehen",
+      "help": "Wechselt zur Galaxiekarte."
+    },
+    "show_galaxy_native": {
+      "label": "Galaxie ansehen (wie im Spiel)",
+      "help": "Wechselt zur Galaxiekarte, wie es das Kürzel des Spiels tut."
+    },
+    "show_system": {
+      "label": "System ansehen",
+      "help": "Wechselt zur Systemansicht."
+    },
+    "show_stationexterior": {
+      "label": "Station von außen ansehen",
+      "help": "Wechselt zur Außenansicht deiner Station."
+    },
+    "show_stationinterior": {
+      "label": "Station von innen ansehen",
+      "help": "Wechselt in das Innere deiner Station."
+    },
+    "show_bookmarks": {
+      "label": "Lesezeichen öffnen",
+      "help": "Öffnet die Lesezeichen."
+    },
+    "show_lookup": {
+      "label": "Koordinaten suchen",
+      "help": "Öffnet die Koordinatensuche der Lesezeichen."
+    },
+    "toggle_instant_warp": {
+      "label": "Sofortwarp-Antwort wechseln",
+      "help": "Wechselt die Sofortwarp-Antwort zwischen Fragen, Warp und Sprung."
+    },
+    "cycle_mining_preview": {
+      "label": "Vorschau besetzter Knoten wechseln",
+      "help": "Wechselt zwischen besetztem Abbauknoten, seinem Schiff und dessen Fracht. Folgt Zieldetails ansehen, bis es eigene Tasten hat."
+    },
+    "toggle_preview_locate": {
+      "label": "Orten bei Vorschau erlauben oder sperren",
+      "help": "Ändert, ob Orten bei offener Vorschau funktioniert."
+    },
+    "toggle_preview_recall": {
+      "label": "Rückruf bei Vorschau erlauben oder sperren",
+      "help": "Ändert, ob Rückruf bei offener Vorschau funktioniert."
+    },
+    "toggle_cargo_default": {
+      "label": "Automatische Fracht ein oder aus",
+      "help": "Ändert, ob beim Öffnen einer Vorschau die Fracht erscheint."
+    },
+    "toggle_cargo_player": {
+      "label": "Spielerfracht ein oder aus",
+      "help": "Ändert, ob Spielerfracht erscheint."
+    },
+    "toggle_cargo_station": {
+      "label": "Stationsfracht ein oder aus",
+      "help": "Ändert, ob Stationsfracht erscheint."
+    },
+    "toggle_cargo_hostile": {
+      "label": "Fracht von Feinden ein oder aus",
+      "help": "Ändert, ob Fracht von Feinden erscheint."
+    },
+    "toggle_cargo_armada": {
+      "label": "Armada-Fracht ein oder aus",
+      "help": "Ändert, ob Armada-Fracht erscheint."
+    },
+    "log_trace": {
+      "label": "Alles protokollieren",
+      "help": "Ändert, wie viel die Mod bis zum nächsten Neustart in ihr Protokoll schreibt."
+    },
+    "log_debug": {
+      "label": "Debug-Details protokollieren"
+    },
+    "log_info": {
+      "label": "Informationen protokollieren"
+    },
+    "log_warn": {
+      "label": "Warnungen protokollieren"
+    },
+    "log_error": {
+      "label": "Nur Fehler protokollieren"
+    },
+    "log_off": {
+      "label": "Protokoll ausschalten"
+    }
+  },
+  "info": {
+    "settings_file": {
+      "label": "Einstellungsdatei",
+      "help": "Wo die Mod ihre Einstellungen liest."
+    },
+    "kept_in_file": {
+      "label": "Nur in der Einstellungsdatei",
+      "help": "Einstellungen, die in der Einstellungsdatei bleiben.",
+      "text": "Synchronisierung, [patches] und [config] werden in der Einstellungsdatei bearbeitet."
+    }
+  },
+  "details": {
+    "restart": "{{name}} (Neustart)",
+    "default": "Standard: {{value}}",
+    "at_once": "Wirkt sofort.",
+    "when_reopened": "Wirkt, wenn der betroffene Bildschirm das nächste Mal geöffnet wird.",
+    "after_restart": "Wirkt nach einem Neustart des Spiels.",
+    "page": "Auf der Seite {{page}}.",
+    "in_file": "In der Einstellungsdatei: {{setting}}",
+    "mod_version": "Mod-Version",
+    "search_results": "Suchergebnisse"
+  },
+  "entry": {
+    "number": "Gib eine Zahl ein.",
+    "whole_number": "Gib eine ganze Zahl ein.",
+    "out_of_range": "Diese Zahl liegt außerhalb des Bereichs. {{limits}}",
+    "from_to": "Von {{lowest}} bis {{highest}}.",
+    "above_to": "Über {{lowest}} bis {{highest}}.",
+    "above": "Jede Zahl über {{lowest}}.",
+    "or_more": "{{lowest}} oder mehr.",
+    "single_line": "Nutze eine einzelne Textzeile.",
+    "name_each_ship": "Nenne jedes Schiff. Nur die Warplisten nehmen * für jedes Schiff.",
+    "star_alone": "Nutze * allein, für jedes Schiff.",
+    "not_a_ship": "„{{name}}“ ist kein Schiffsname.",
+    "no_file": "Unter diesem Pfad gibt es keine Datei.",
+    "not_an_image": "Wähle ein PNG- oder JPEG-Bild.",
+    "choose_image": "Ladebild auswählen"
+  },
+  "dialog": {
+    "not_saved": "Die Einstellungsdatei konnte nicht geändert werden. Prüfe, ob sie beschreibbar ist, und versuche es erneut.",
+    "changed": "Diese Einstellung hat sich geändert. Öffne ihre Details und versuche es erneut."
+  },
+  "buttons": {
+    "already_default": "BEREITS STANDARD",
+    "use_default": "STANDARD",
+    "choose_file": "DATEI WÄHLEN",
+    "add_keys": "HINZUFÜGEN",
+    "stop": "STOPP",
+    "undo": "RÜCKGÄNGIG",
+    "remove": "ENTFERNEN",
+    "cancel": "ABBRECHEN",
+    "save": "SPEICHERN",
+    "apply": "ANWENDEN",
+    "close": "SCHLIESSEN"
+  },
+  "editor": {
+    "no_keys": "Keine Tasten",
+    "press": "Drücke jetzt die neuen Tasten. Escape bricht ab.",
+    "several": "Mehrere Tasten wurden zugleich gedrückt. Drücke eine Taste, auf Wunsch mit Strg, Alt, Umschalt oder Cmd.",
+    "more_keys": "Weitere, nicht angezeigte Tasten: {{count}}.",
+    "already": "{{keys}} ist bereits eine der Tasten.",
+    "conflict": "{{keys}} wird auch genutzt von {{names}}.",
+    "off_extended": "Dieses Kürzel ist aus. Schalte Erweiterte Kürzelaktionen auf der Seite Steuerung ein, um es zu nutzen.",
+    "off_experimental": "Dieses Kürzel ist experimentell und aus. Setze enable_experimental = true unter [control] in der Einstellungsdatei, um es zu nutzen.",
+    "unused_patches": "Die Mod-Kürzel sind nicht in Gebrauch: hotkeyhooks ist unter [patches] in der Einstellungsdatei aus.",
+    "unused_game": "Die Mod-Kürzel sind nicht in Gebrauch: Laut Seite Steuerung gelten die Kürzel des Spiels.",
+    "unused_off": "Die Mod-Kürzel sind zurzeit ausgeschaltet."
+  },
+  "about": {
+    "version": "Version {{version}}",
+    "story": "Die Mod wurde im August 2021 von Ripper erstellt, im Februar 2025 an netniV übergeben und wird von Freiwilligen aus der Community entwickelt und betreut.",
+    "discord_helpers": "DISCORD-HELFER",
+    "contributors": "MITWIRKENDE"
+  },
+  "screens": {
+    "search": "Suchen",
+    "hide_max": "Max ausblenden",
+    "can_build": "Baubar",
+    "equipped_on": "Ausgerüstet auf: {{ship}}",
+    "mining": "Abbau",
+    "amount_left": "{{amount}} übrig",
+    "warp": "WARP",
+    "jump": "SPRUNG",
+    "opc_safe_badge": "SICHER",
+    "opc_safe": "OPC: sicher",
+    "opc_now": "OPC: jetzt",
+    "opc_unknown": "OPC: unbekannt",
+    "hidden_system": "Verborgen"
+  },
+  "orbit": {
+    "menu": "MENÜ",
+    "views": "ANSICHTEN",
+    "alliance": "ALLIANZ",
+    "inbox": "POSTEINGANG",
+    "auto": "AUTO",
+    "research": "FORSCHUNG",
+    "away_teams": "AUSSENTEAMS",
+    "commanders": "KOMMANDANTEN",
+    "coordinates": "KOORDINATEN",
+    "settings": "EINSTELLUNGEN",
+    "system": "SYSTEM",
+    "galaxy": "GALAXIE",
+    "exterior": "AUSSEN",
+    "interior": "INNEN",
+    "haven": "HAVEN",
+    "off": "AUS"
+  },
+  "tips": {
+    "customize": "Schon gewusst? In der Einstellungsdatei der Community Mod kannst du Zoom-Voreinstellungen, Kürzel und die Größe der Oberfläche an deinen Spielstil anpassen.",
+    "loading_screens": "Die Community Mod bietet eigene Ladebildschirme, Übergangshintergründe und einen randlosen Vollbildmodus für ein besseres Spielerlebnis.",
+    "fullscreen": "Drücke jederzeit F11, um zwischen randlosem Vollbild und Fenstermodus zu wechseln, ohne das Spiel neu zu starten oder deine Sitzung zu verlieren.",
+    "stfc_pro": "Auf https://stfc.pro findest du Ranglisten und Statistiken zu über 236.000 Spielern auf 114 Servern von Star Trek Fleet Command.",
+    "discord": "Komm auf den Discord-Server der Community, um Fehler zu melden, Funktionen zu wünschen und über neue Versionen der Mod auf dem Laufenden zu bleiben.",
+    "welcome": "Willkommen bei Star Trek Fleet Command, unterstützt von der Community Mod v{{version}}! Aktuelle Informationen findest du auf unserem Discord!"
+  },
+  "notifications": {
+    "titles": {
+      "Standard": "Benachrichtigung",
+      "FactionWarning": "Fraktionswarnung",
+      "FactionLevelUp": "Fraktionsstufe erhöht",
+      "FactionLevelDown": "Fraktionsstufe gesenkt",
+      "FactionDiscovered": "Fraktion entdeckt",
+      "IncomingAttack": "Eingehender Angriff!",
+      "IncomingAttackFaction": "Eingehender Fraktionsangriff!",
+      "FleetBattle": "Flottenkampf",
+      "StationBattle": "Station wird angegriffen!",
+      "StationVictory": "Stationssieg!",
+      "Victory": "Sieg!",
+      "StationDefeat": "Stationsniederlage",
+      "Tournament": "Ereignisfortschritt",
+      "ArmadaCreated": "Armada erstellt",
+      "ArmadaCanceled": "Armada abgebrochen",
+      "ArmadaIncomingAttack": "Armada wird angegriffen!",
+      "ArmadaBattleWon": "Armada-Sieg!",
+      "ArmadaBattleLost": "Armada besiegt",
+      "DiplomacyUpdated": "Diplomatie aktualisiert",
+      "JoinedTakeover": "Gebietseroberung beigetreten",
+      "CompetitorJoinedTakeover": "Konkurrent ist dem Gebiet beigetreten",
+      "AbandonedTerritory": "Territorium aufgegeben",
+      "TakeoverVictory": "Übernahme gewonnen!",
+      "TakeoverDefeat": "Übernahme verloren",
+      "TreasuryProgress": "Fortschritt der Schatzkammer",
+      "TreasuryFull": "Schatzkammer voll",
+      "AssaultVictory": "Angriff gewonnen!",
+      "AssaultDefeat": "Angriff verloren",
+      "ChallengeComplete": "Herausforderung abgeschlossen",
+      "ChallengeFailed": "Herausforderung fehlgeschlagen",
+      "StrikeHit": "Schlag getroffen",
+      "StrikeDefeat": "Schlag verloren",
+      "WarchestProgress": "Fortschritt der Kriegskasse",
+      "WarchestFull": "Kriegskasse voll",
+      "PartialVictory": "Teilsieg",
+      "ArenaTimeLeft": "Arena endet bald",
+      "FleetPresetApplied": "Flottenvorlage angewendet",
+      "SurgeWarmUpEnded": "Ansturm begonnen",
+      "SurgeHostileGroupDefeated": "Ansturm-Feinde besiegt",
+      "SurgeTimeLeft": "Ansturm endet bald",
+      "QueueForLeaseActivated": "Warteschlange aktiviert",
+      "QueueForLeaseExpired": "Warteschlange abgelaufen",
+      "PermanentQueuePurchased": "Dauerhafte Warteschlange gekauft",
+      "OutpostStartedOrEnded": "Neues zu Außenposten",
+      "CrossAllianceArmadaVictory": "Allianzübergreifender Armada-Sieg!",
+      "CrossAllianceArmadaDefeat": "Allianzübergreifende Armada besiegt",
+      "CrossAllianceArmadaPartialVictory": "Allianzübergreifender Armada-Teilsieg",
+      "FactionWeeklyEventsProgress": "Fortschritt im Fraktions-Wochenereignis",
+      "FactionWeeklyEventsComplete": "Fraktions-Wochenereignis abgeschlossen",
+      "ArmadaPlayerBlocked": "Armada-Spieler blockiert",
+      "ArmadaPlayerUnblocked": "Armada-Spieler freigegeben",
+      "DynamicCrisisUpdate": "Neues zur dynamischen Krise",
+      "DynamicCrisisFailed": "Dynamische Krise fehlgeschlagen",
+      "DynamicCrisisCompleted": "Dynamische Krise abgeschlossen",
+      "GalacticAnomalySystemEntered": "Galaktische Anomalie betreten"
+    },
+    "categories": {
+      "daily_goals": "Tagesziele",
+      "daily_milestone": "Tagesmeilenstein",
+      "leaderboard": "Rangliste",
+      "stat": "Statistik",
+      "battle_pass_season": "Battle-Pass-Saison",
+      "battle_pass_event": "Battle-Pass-Ereignis",
+      "treasury_reward": "Belohnung der Schatzkammer",
+      "server_clash": "Serverkampf",
+      "webstore_event": "Webshop-Ereignis",
+      "player_lifecycle": "Spielerlaufbahn",
+      "ft_category": "Kategorie verbotener Technologie",
+      "cutscenes": "Zwischensequenzen",
+      "minigame": "Minispiel",
+      "minigame_stage": "Minispiel-Etappe",
+      "warchest": "Kriegskasse",
+      "alliance_game": "Allianzspiel",
+      "alliance_game_task": "Allianzspiel-Aufgabe",
+      "meta_event": "Meta-Ereignis",
+      "meta_event_objective": "Ziel des Meta-Ereignisses",
+      "invasion": "Invasion",
+      "loop_museum": "Schleifenmuseum",
+      "loop_museum_task": "Aufgabe im Schleifenmuseum",
+      "plc_bp_season": "PLC-Battle-Pass-Saison",
+      "plc_bp_event": "PLC-Battle-Pass-Ereignis",
+      "progression_reward": "Fortschrittsbelohnung",
+      "faction_weekly_events": "Fraktions-Wochenereignisse"
+    },
+    "body": {
+      "member": "Ein Allianzmitglied",
+      "target": "Armada-Ziel",
+      "armada": "{{player}} hat eine Armada gestartet!",
+      "no_details": "(keine Details verfügbar)"
+    }
+  }
+}
