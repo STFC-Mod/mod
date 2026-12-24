@@ -101,6 +101,14 @@ struct BattleTargetData : il2cpp::Object {
 
   int64_t TargetID()
   { return Get<"TargetID", int64_t>(); }
+  bool IsStarbase()
+  { return Get<"IsStarbase", bool>(); }
+  auto TryIsOwnStation()
+  { return TryCall<"get_IsOwnStation", bool>(); }
+  bool IsValid()
+  { return Get<"IsValid", bool>(); }
+  std::string TargetUserID()
+  { return il2cpp::ToUtf8(Get<"TargetUserID", Il2CppString*>()); }
   FleetDeployedData* TargetFleetDeployedData()
   { return Field<"TargetFleetDeployedData", FleetDeployedData*>(); }
   // The battle this is the report of; null for a target that has not been fought.

@@ -56,12 +56,26 @@ struct ScanEngageButtonsWidget : Widget<BattleTargetData> {
 struct PreScanTargetWidget : ObjectViewerBaseWidget {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Combat", "PreScanTargetWidget">;
 
+  BattleTargetData* battleTargetData()
+  { return Field<"_battleTargetData", BattleTargetData*>(); }
   ScanEngageButtonsWidget* scanEngageButtonsWidget()
   { return Field<"_scanEngageButtonsWidget", ScanEngageButtonsWidget*>(); }
   RewardsButtonWidget* rewardsButtonWidget()
   { return Field<"_rewardsButtonWidget", RewardsButtonWidget*>(); }
   GenericButtonWidget* addToQueueButtonWidget()
   { return Field<"_addToQueueButtonWidget", GenericButtonWidget*>(); }
+  bool HasInactiveOrMissingAddButton()
+  {
+    static const bool available =
+        PreScanTargetWidget::Class::HasField<"_addToQueueButtonWidget", GenericButtonWidget*>();
+    if (!available)
+      return false;
+    auto* add = addToQueueButtonWidget();
+    if (!add)
+      return true;
+    const auto active = add->TryCall<"get_isActiveAndEnabled", bool>();
+    return active && !active.value;
+  }
   GenericButtonWidget* armadaAttackButton()
   { return Field<"_armadaAttackButton", GenericButtonWidget*>(); }
 };

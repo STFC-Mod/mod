@@ -9,6 +9,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <string>
 
 enum class ZoomLevels : int32_t {
   None   = 0,
@@ -142,6 +143,8 @@ struct POI : il2cpp::Object {
 
   int64_t ID()
   { return Get<"ID", int64_t>(); }
+  auto TryID()
+  { return TryCall<"get_ID", int64_t>(); }
   NodeAddress* Address()
   { return Get<"Address", NodeAddress*>(); }
 };
@@ -192,6 +195,8 @@ struct NavigationInteractionUIContext : il2cpp::Object {
 
   POI* Poi()
   { return Field<"Poi", POI*>(); }
+  std::string UserId()
+  { return il2cpp::ToUtf8(Field<"UserId", Il2CppString*>()); }
   // Seconds the selected ship would take, as the card's button shows them.
   float TimeToPosition()
   { return Field<"TimeToPosition", float>(); }
@@ -206,8 +211,23 @@ struct SetCourseWidget : unity::Behaviour {
   { return Field<"_joinWaveDefenseButton", SemaphoreButtonListener*>(); }
 };
 
+struct ObjectViewerBaseWidget;
+struct ParentObjectViewerLoadAndShow : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ObjectViewer", "ParentObjectViewerLoadAndShow">;
+
+  ObjectViewerBaseWidget* activeViewer()
+  { return Field<"_activeViewer", ObjectViewerBaseWidget*>(); }
+  POI* activePOI()
+  { return Field<"_activePOI", POI*>(); }
+};
+
 struct NavigationInteractionUIViewController : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationInteractionUIViewController">;
+
+  NavigationInteractionUIContext* CanvasContext()
+  { return Get<"CanvasContext", NavigationInteractionUIContext*>(); }
+  ParentObjectViewerLoadAndShow* objectViewerLoadAndShow()
+  { return Field<"_objectViewerLoadAndShow", ParentObjectViewerLoadAndShow*>(); }
 
   bool IsSetCourseVisible()
   {
