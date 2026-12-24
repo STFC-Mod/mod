@@ -1,0 +1,1250 @@
+{
+  "pages": {
+    "mod_settings": "Configurações do mod",
+    "controls": "Controles",
+    "shortcuts": "Atalhos",
+    "camera": "Câmera",
+    "interface_scale": "Interface e escala",
+    "map_travel": "Mapa e viagem",
+    "previews_cargo": "Prévias e carga",
+    "claims_confirmations": "Resgates e confirmações",
+    "officers_ships": "Oficiais e naves",
+    "search_filters": "Busca e filtros",
+    "chat": "Chat",
+    "notifications": "Notificações",
+    "hidden_banners": "Avisos ocultos",
+    "mac_notifications": "Notificações do Mac",
+    "hud_buttons": "Botões do HUD",
+    "fleet_labels": "Etiquetas de frota",
+    "loading_screens": "Telas de carregamento",
+    "advanced_configuration": "Avançado e configuração",
+    "camera_shortcuts": "Atalhos de câmera",
+    "chat_shortcuts": "Atalhos de chat",
+    "client_shortcuts": "Atalhos do cliente",
+    "fleet_shortcuts": "Atalhos de frota",
+    "game_screen_shortcuts": "Atalhos de telas do jogo",
+    "interface_shortcuts": "Atalhos de interface",
+    "map_travel_shortcuts": "Atalhos de mapa e viagem",
+    "preview_cargo_shortcuts": "Atalhos de prévia e carga",
+    "diagnostic_shortcuts": "Atalhos de diagnóstico",
+    "windows_notifications": "Notificações do Windows"
+  },
+  "values": {
+    "on": "Ativado",
+    "off": "Desativado",
+    "none": "Nenhum",
+    "ask": "Perguntar",
+    "warp": "Dobra",
+    "jump": "Salto",
+    "default": "Padrão",
+    "info": "Informação",
+    "success": "Sucesso",
+    "warning": "Alerta",
+    "alarm": "Alarme",
+    "arrival": "Chegada",
+    "soft": "Suave",
+    "ping": "Ping",
+    "repair": "Reparo",
+    "auto": "Automático",
+    "always": "Sempre",
+    "never": "Nunca",
+    "native": "Original",
+    "expanded": "Expandido",
+    "compact": "Compacto",
+    "threshold": "Limite",
+    "the_mods_image": "A imagem do mod"
+  },
+  "settings": {
+    "control": {
+      "save_settings": {
+        "label": "Salvar alterações no TOML",
+        "help": "Grava no arquivo de configurações o que você muda aqui. Desativado, as mudanças valem só para esta sessão."
+      },
+      "hotkeys_enabled": {
+        "label": "Ativar atalhos do mod",
+        "help": "Usa os atalhos de teclado e mouse do mod. Desativado, também desliga os atalhos do jogo."
+      },
+      "hotkeys_extended": {
+        "label": "Atalhos estendidos",
+        "help": "Ativa o conjunto estendido de atalhos do mod."
+      },
+      "use_scopely_hotkeys": {
+        "label": "Usar os atalhos do jogo",
+        "help": "O jogo usa os próprios atalhos em vez dos atalhos do mod."
+      },
+      "show_modify_shortcuts": {
+        "label": "Mostrar Modificar atalhos",
+        "help": "Mostra nas Configurações a opção do jogo para modificar atalhos mesmo com os atalhos do mod em uso."
+      },
+      "queue_enabled": {
+        "label": "Ativar a fila de ações",
+        "help": "Liga por padrão a fila de ações da Kir'Shara."
+      },
+      "kirshara_fixes": {
+        "label": "Proteções da fila da Kir'Shara",
+        "help": "Protege e recupera as filas da Kir'Shara após mudanças de alvo ou endereço."
+      },
+      "primary_requires_visible_target": {
+        "label": "Exigir alvo principal visível",
+        "help": "Só permite a ação principal quando o alvo selecionado está visível na tela atual."
+      },
+      "primary_protects_queue": {
+        "label": "Proteger a fila da ação principal",
+        "help": "Bloqueia a ação principal enquanto a nave selecionada tem alvos na fila. Você ainda pode adicionar alvos, limpar a fila e cancelar a dobra."
+      },
+      "repair_speedups": {
+        "label": "Atalho de reparo usa aceleradores",
+        "help": "Depois de iniciar o reparo e pedir ajuda, os próximos toques abrem os aceleradores, usam até chegar ao tempo grátis e pegam o reparo grátis."
+      },
+      "select_timer": {
+        "label": "Toque duplo ao selecionar nave",
+        "help": "Apertar de novo o número de uma nave nesse tempo leva a câmera até ela."
+      },
+      "macos_navigation_mouse": {
+        "label": "Botões voltar e avançar do mouse",
+        "help": "Usa os botões de navegação do mouse no macOS."
+      }
+    },
+    "ui": {
+      "arrow_keys_to_select_ship": {
+        "label": "Setas selecionam naves",
+        "help": "Usa Esquerda e Direita para selecionar a nave anterior ou seguinte na doca de gestão da frota."
+      },
+      "disable_move_keys": {
+        "label": "Desativar movimento pelo teclado",
+        "help": "Desliga o movimento do mapa pelas teclas de movimento."
+      },
+      "disable_escape_exit": {
+        "label": "Bloquear saída com Escape",
+        "help": "Impede que Escape abra o aviso de saída do jogo, exceto com o toque duplo ativado."
+      },
+      "disable_escape_exit_timer": {
+        "label": "Escape duplo para sair",
+        "help": "Dois toques em Escape nesse tempo abrem o aviso de saída. Zero nunca abre."
+      },
+      "orbit_menu_left": {
+        "label": "Menu orbital esquerdo",
+        "help": "Troca os botões Aliança e Caixa de entrada por um botão que abre um anel de atalhos."
+      },
+      "orbit_menu_right": {
+        "label": "Menu orbital direito",
+        "help": "Troca os botões de sistema, galáxia e estação por um botão que abre um anel de visões."
+      },
+      "only_show_first_popup": {
+        "label": "Mostrar só o primeiro pop-up",
+        "help": "Mostra o primeiro anúncio em pop-up e suprime os outros."
+      },
+      "focus_search": {
+        "label": "Atalho para a busca",
+        "help": "Permite o atalho que ativa a caixa de busca nas telas compatíveis."
+      },
+      "new_cosmetics_first": {
+        "label": "Cosméticos novos primeiro",
+        "help": "Lista primeiro os avatares, molduras e títulos de jogador novos na tela de escolha de avatar."
+      },
+      "auto_confirm_instant_warp": {
+        "label": "Resposta automática à dobra instantânea",
+        "help": "Responde sozinho ao aviso de dobra instantânea com dobra normal ou salto instantâneo."
+      },
+      "instant_warp_jump_after": {
+        "label": "Saltar quando a dobra levar",
+        "help": "Salta sem perguntar quando a dobra levaria pelo menos esse tempo. As naves das listas abaixo seguem a lista delas. Dobras mais curtas, e saltos que você não pode fazer ou pagar, usam Resposta automática à dobra instantânea."
+      },
+      "instant_warp_auto_jump": {
+        "label": "Sempre saltar com estas naves",
+        "help": "Nomes de naves, separados por vírgulas, que sempre usam o salto instantâneo. * vale para todas as naves."
+      },
+      "instant_warp_auto_warp": {
+        "label": "Sempre usar dobra com estas naves",
+        "help": "Nomes de naves, separados por vírgulas, que sempre usam a dobra normal. * vale para todas as naves."
+      },
+      "instant_warp_always_ask": {
+        "label": "Sempre perguntar com estas naves",
+        "help": "Nomes de naves, separados por vírgulas, que sempre mostram o aviso de dobra instantânea, digam o que disserem as outras listas. * vale para todas as naves."
+      },
+      "disable_preview_locate": {
+        "label": "Bloquear Localizar com prévia aberta",
+        "help": "Bloqueia o atalho Localizar enquanto a prévia de uma nave ou de um nó está aberta."
+      },
+      "disable_preview_recall": {
+        "label": "Bloquear Retornar com prévia aberta",
+        "help": "Bloqueia o atalho Retornar enquanto a prévia de uma nave ou de um nó está aberta."
+      },
+      "show_cargo_default": {
+        "label": "Abrir a carga automaticamente",
+        "help": "Mostra a carga do alvo selecionado quando a prévia dele abre."
+      },
+      "show_player_cargo": {
+        "label": "Carga de jogadores",
+        "help": "Mostra a carga das frotas de jogadores."
+      },
+      "show_station_cargo": {
+        "label": "Carga de estações",
+        "help": "Mostra a carga das estações."
+      },
+      "show_hostile_cargo": {
+        "label": "Carga de hostis",
+        "help": "Mostra a carga dos hostis."
+      },
+      "show_armada_cargo": {
+        "label": "Carga de armadas",
+        "help": "Mostra a carga dos alvos de armada."
+      },
+      "mining_preview_auto_open": {
+        "label": "Inspecionar nós de mineração ocupados",
+        "help": "Começa a inspecionar o nó de mineração ocupado por outro jogador quando a carga do jogador abre."
+      },
+      "mining_preview_cargo_first": {
+        "label": "Prévia de mineração começa pela carga",
+        "help": "Começa pela carga, depois a força da nave, depois o cartão de mineração. Desativado, troca os dois primeiros."
+      },
+      "highlight_opc_fleets": {
+        "label": "Destacar frotas acima da capacidade",
+        "help": "Destaca suas naves em campo quando a carga passa da capacidade protegida."
+      },
+      "fleet_hud_opc_eta": {
+        "label": "Tempo de carga protegida",
+        "help": "Mostra quando uma nave de mineração vai passar da capacidade protegida ou terminar o nó em segurança."
+      },
+      "format_cargo_values": {
+        "label": "Formatar valores de carga",
+        "help": "Usa Casas decimais da carga nos valores abreviados."
+      },
+      "cargo_significant_decimals": {
+        "label": "Casas decimais da carga",
+        "help": "Casas decimais em valores de carga abreviados como 1.25M."
+      },
+      "auto_open_bulk_claim_flyout": {
+        "label": "Abrir resgates em massa",
+        "help": "Abre sozinho o painel de resgate de presentes em massa."
+      },
+      "daily_bulk_claim_toggle_default_on": {
+        "label": "Resgate diário em massa ativado",
+        "help": "Liga Resgatar tudo nas Metas diárias na primeira vez que a tela abre em cada sessão."
+      },
+      "daily_bulk_claim_factions": {
+        "federation": "Resgatar diárias da Federação",
+        "help": "Inclui as diárias desta facção em Resgatar tudo das Metas diárias. Com as três desativadas, só as diárias sem facção são resgatadas.",
+        "klingon": "Resgatar diárias klingon",
+        "romulan": "Resgatar diárias romulanas"
+      },
+      "always_skip_reveal_sequence": {
+        "label": "Pular a revelação de recompensas",
+        "help": "Pula a animação de revelação e abre as caixas."
+      },
+      "auto_confirm_ft_upgrade": {
+        "label": "Confirmar melhorias proibidas",
+        "help": "Confirma sozinho as melhorias de nível e grau da tecnologia proibida."
+      },
+      "auto_confirm_alliance_contribution": {
+        "label": "Confirmar contribuições no nível máximo",
+        "help": "Pula o aviso de nível máximo ao contribuir com uma aliança."
+      },
+      "auto_confirm_reveal_ability": {
+        "label": "Confirmar a revelação da Excelsior",
+        "help": "Pula a confirmação do defletor de descamuflagem da Excelsior."
+      },
+      "disable_exchange_all": {
+        "label": "Ocultar Trocar tudo nos artefatos",
+        "help": "Oculta Trocar tudo na janela de fragmentos de artefatos. As trocas avulsas continuam."
+      },
+      "extend_chest_purchase_max": {
+        "label": "Quantidade máxima de baús",
+        "help": "Máximo dos controles de compra de baús incluídos. Zero desliga isto."
+      },
+      "extend_donation_slider": {
+        "label": "Ampliar o controle de doação",
+        "help": "Amplia o controle de doação até Quantidade máxima de doação."
+      },
+      "extend_donation_max": {
+        "label": "Quantidade máxima de doação",
+        "help": "O máximo do controle de doação ampliado."
+      },
+      "double_click_to_assign_ship": {
+        "label": "Clique duplo para designar nave",
+        "help": "Clique duas vezes em uma nave na doca de gestão da frota para designá-la."
+      },
+      "dock_syncmanagement": {
+        "label": "Sincronizar a seleção da doca",
+        "help": "Mantém a seleção da doca igual à da gestão de naves."
+      },
+      "pinned_ships": {
+        "label": "Naves fixadas",
+        "help": "Nomes de naves, separados por vírgulas, sempre listadas primeiro na doca de gestão da frota."
+      },
+      "show_dock_letters": {
+        "label": "Letras das docas na estação",
+        "help": "Mostra a letra da doca depois do nível de cada doca seca na visão externa da estação."
+      },
+      "officer_sort": {
+        "label": "Ordenar por habilidade do convés inferior",
+        "help": "Traz de volta a ordenação de oficiais por habilidade do convés inferior."
+      },
+      "officer_reset_buttons": {
+        "label": "Botões para limpar oficiais",
+        "help": "Adiciona à designação de oficiais botões que limpam a tripulação e, ao lado do filtro de nome, todo o filtro."
+      },
+      "officer_grey_unavailable": {
+        "label": "Esmaecer oficiais indisponíveis",
+        "help": "Esmaece na lista de designação os oficiais que estão em uma nave no espaço ou em uma equipe avançada."
+      },
+      "lower_decks": {
+        "label": "Oficiais do convés inferior",
+        "help": "Mostra os oficiais do convés inferior em varreduras, relatórios de batalha e na tela da nave."
+      },
+      "forbidden_tech_ship_name": {
+        "label": "Nome da nave na tecnologia proibida",
+        "help": "Mostra o nome da nave equipada nos detalhes da tecnologia proibida."
+      },
+      "show_ship_tech_indicators": {
+        "label": "Indicadores de tecnologia das naves",
+        "help": "Na troca de nave, mostra a tecnologia proibida equipada à esquerda e a tecnologia do caos à direita."
+      },
+      "show_ship_tech_indicator_backgrounds": {
+        "label": "Fundo dos indicadores de tecnologia",
+        "help": "Adiciona um fundo escuro atrás dos ícones de tecnologia na troca de nave."
+      },
+      "reverse_haven_history": {
+        "label": "Ajuda mais recente do Haven primeiro",
+        "help": "Mostra primeiro as entradas mais recentes do histórico de ajuda do Haven."
+      },
+      "show_haven_building_name": {
+        "label": "Nomes das construções do Haven",
+        "help": "Mostra o nome da construção selecionada do Haven acima do arco de ações."
+      },
+      "artifact_search": {
+        "label": "Busca na galeria de artefatos",
+        "help": "Adiciona uma caixa de busca e um filtro Ocultar máx. à galeria de artefatos."
+      },
+      "battlelog_search": {
+        "label": "Busca nos registros de batalha",
+        "help": "Adiciona uma caixa de busca aos relatórios de batalha da caixa de entrada."
+      },
+      "officer_preset_search": {
+        "label": "Busca nas predefinições de oficiais",
+        "help": "Adiciona às predefinições de oficiais uma caixa que busca por nome de predefinição, sinergia e oficial."
+      },
+      "exocomp_search": {
+        "label": "Busca de exocomps",
+        "help": "Adiciona uma caixa de busca para seus exocomps."
+      },
+      "store_search": {
+        "label": "Busca na loja",
+        "help": "Adiciona uma caixa de busca às lojas."
+      },
+      "ship_can_build": {
+        "label": "Filtro Construível",
+        "help": "Adiciona uma caixa Construível que oculta os cascos sem todos os projetos."
+      },
+      "officer_hide_max": {
+        "label": "Filtro Ocultar máx. de oficiais",
+        "help": "Adiciona uma caixa Ocultar máx. que oculta os oficiais no máximo na tela de oficiais."
+      },
+      "tech_search": {
+        "label": "Busca de tecnologia proibida e do caos",
+        "help": "Adiciona uma caixa de busca à tecnologia proibida e à do caos."
+      },
+      "show_player_title": {
+        "label": "Mostrar títulos de jogador",
+        "help": "Mostra a linha do título de jogador nas mensagens do chat."
+      },
+      "streamer_mode": {
+        "label": "Modo streamer",
+        "help": "Oculta o que revela aos espectadores quem você é e onde está. As configurações Streamer escolhem o quê."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer: ocultar o sistema",
+        "help": "No modo streamer, mostra Oculto no lugar do nome e do nível do sistema na interface."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer: ocultar o ID de jogador",
+        "help": "No modo streamer, mostra só os primeiros e os últimos caracteres do seu ID de jogador. Copiar ainda copia o ID inteiro."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer: ocultar favoritos",
+        "help": "No modo streamer, reduz à primeira letra os nomes dos favoritos compartilhados no chat."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer: manter o chat lateral fechado",
+        "help": "No modo streamer, impede que o chat lateral da aliança abra ao entrar."
+      },
+      "auto_open_chat": {
+        "label": "Abrir o chat da aliança ao entrar",
+        "help": "Abre o chat lateral da aliança uma vez por login."
+      },
+      "default_chat_width": {
+        "label": "Largura do chat lateral",
+        "help": "A largura inicial do chat lateral. Zero mantém a do jogo."
+      },
+      "disable_galaxy_chat": {
+        "label": "Desativar o chat da galáxia",
+        "help": "Remove o chat da galáxia."
+      },
+      "disable_veil_chat": {
+        "label": "Desativar o chat do Véu",
+        "help": "Remove o chat do Véu."
+      },
+      "hud_q_trials": {
+        "label": "Provações de Q",
+        "help": "Quando o botão Provações de Q do HUD aparece."
+      },
+      "hud_field_training": {
+        "label": "Treinamento de campo",
+        "help": "Quando o botão Treinamento de campo do HUD aparece."
+      },
+      "hud_outposts": {
+        "label": "Postos avançados",
+        "help": "Quando o botão Postos avançados do HUD aparece."
+      },
+      "hud_missions": {
+        "label": "Missões",
+        "help": "Quando o botão Missões do HUD aparece."
+      },
+      "disabled_banner_types": {
+        "help": "Ativado oculta este tipo de aviso."
+      },
+      "notify_banner_types": {
+        "help": "Envia também este tipo de aviso como notificação na área de trabalho."
+      },
+      "instant_cargo_counter": {
+        "label": "Contador de carga instantâneo",
+        "help": "Mostra na hora a carga usada e a capacidade, sem contar aos poucos."
+      }
+    },
+    "graphics": {
+      "zoom": {
+        "label": "Distância máxima no sistema",
+        "help": "O zoom mais distante do sistema. Valores maiores também mostram as etiquetas de mais longe."
+      },
+      "default_system_zoom": {
+        "label": "Zoom padrão do sistema",
+        "help": "O zoom usado ao entrar em um sistema. Zero mantém o do jogo."
+      },
+      "use_presets_as_default": {
+        "label": "Última predefinição como zoom padrão",
+        "help": "A predefinição de zoom que você usa vira o zoom padrão."
+      },
+      "system_zoom_preset_1": {
+        "label": "Predefinição de zoom 1",
+        "help": "Distância da predefinição de zoom 1."
+      },
+      "system_zoom_preset_2": {
+        "label": "Predefinição de zoom 2",
+        "help": "Distância da predefinição de zoom 2."
+      },
+      "system_zoom_preset_3": {
+        "label": "Predefinição de zoom 3",
+        "help": "Distância da predefinição de zoom 3."
+      },
+      "system_zoom_preset_4": {
+        "label": "Predefinição de zoom 4",
+        "help": "Distância da predefinição de zoom 4."
+      },
+      "system_zoom_preset_5": {
+        "label": "Predefinição de zoom 5",
+        "help": "Distância da predefinição de zoom 5."
+      },
+      "keyboard_zoom_speed": {
+        "label": "Velocidade do zoom pelo teclado",
+        "help": "A rapidez das teclas de zoom na visão do sistema."
+      },
+      "system_pan_speed": {
+        "label": "Velocidade de movimento no sistema",
+        "help": "Multiplicador da velocidade de movimento na visão do sistema."
+      },
+      "galaxy_pan_speed": {
+        "label": "Velocidade de movimento na galáxia",
+        "help": "Multiplicador da velocidade de movimento na visão da galáxia."
+      },
+      "system_pan_momentum_falloff": {
+        "label": "Inércia do movimento",
+        "help": "Quanto da velocidade fica depois de soltar. Valores maiores deslizam por mais tempo."
+      },
+      "disable_target_camera_lock": {
+        "label": "Manter a câmera livre ao selecionar",
+        "help": "Mantém a câmera do sistema livre ao selecionar um alvo."
+      },
+      "haven_zoom": {
+        "label": "Distância máxima no Haven",
+        "help": "O zoom mais distante do Haven. Zero mantém o do jogo."
+      },
+      "interior_zoom_scale": {
+        "label": "Distância máxima no interior da estação",
+        "help": "Multiplica o limite de distância do interior da estação. Um mantém o do jogo."
+      },
+      "ui_scale": {
+        "label": "Escala da interface",
+        "help": "Escala da interface do jogo."
+      },
+      "ui_scale_step": {
+        "label": "Passo dos atalhos de escala",
+        "help": "Quanto os atalhos de escala mudam a interface."
+      },
+      "ui_scale_ship": {
+        "label": "Escala das naves",
+        "help": "Escala dos modelos de naves na visão do sistema."
+      },
+      "ui_scale_viewer": {
+        "label": "Escala do visualizador",
+        "help": "Escala dos visualizadores de naves e oficiais."
+      },
+      "fr_scale": {
+        "label": "Escala do planeta de fundo",
+        "help": "Escala do planeta ao fundo do sistema."
+      },
+      "use_haven_winter_theme": {
+        "label": "Tema de inverno do Haven",
+        "help": "Cobre o Haven de neve, com água congelada, árvores de Natal e flocos caindo."
+      },
+      "galactic_anomaly_timer": {
+        "label": "Cronômetro da anomalia galáctica",
+        "help": "Mostra o tempo restante da anomalia galáctica abaixo de Ajudar todos, Atacar e Resgatar."
+      },
+      "mirror_space_timer": {
+        "label": "Cronômetro do espaço espelho",
+        "help": "Mostra o tempo restante no espaço espelho."
+      },
+      "ship_hotkey_badges": {
+        "label": "Atalhos nas naves",
+        "help": "Mostra o atalho para selecionar cada nave sua no lugar da letra da doca na visão do sistema."
+      },
+      "zoom_label_player_detail": {
+        "label": "Detalhe das etiquetas de jogador",
+        "help": "O detalhe das etiquetas de frotas de jogadores na visão do sistema."
+      },
+      "zoom_label_player_threshold": {
+        "label": "Limite das etiquetas de jogador",
+        "help": "Com o detalhe Limite, o zoom em que as etiquetas de jogador ficam compactas: 0 sempre compactas, 1 sempre expandidas."
+      },
+      "zoom_label_non_player_detail": {
+        "label": "Detalhe das outras etiquetas",
+        "help": "O detalhe das etiquetas de outras frotas na visão do sistema."
+      },
+      "zoom_label_non_player_threshold": {
+        "label": "Limite das outras etiquetas",
+        "help": "Com o detalhe Limite, o zoom em que as etiquetas de outras frotas ficam compactas."
+      },
+      "loader_enabled": {
+        "label": "Fundo de carregamento personalizado",
+        "help": "Usa a imagem de carregamento do mod na tela de login."
+      },
+      "loader_image": {
+        "label": "Imagem de carregamento",
+        "help": "O caminho de uma imagem PNG ou JPEG para as telas de carregamento. Deixe em branco para usar a do mod."
+      },
+      "loader_transition": {
+        "label": "Fundo de transição personalizado",
+        "help": "Usa a imagem de carregamento nas telas de transição."
+      },
+      "loader_transition_black": {
+        "label": "Fundo de transição preto",
+        "help": "Mantém um fundo preto nas telas de transição."
+      },
+      "loader_tip_enabled": {
+        "label": "Dicas de carregamento",
+        "help": "Mostra a dica personalizada da tela de carregamento."
+      },
+      "loader_logo_scale": {
+        "label": "Escala do logo de carregamento",
+        "help": "Tamanho do logo na tela de carregamento."
+      },
+      "allow_cursor": {
+        "label": "Permitir mudança de cursor",
+        "help": "Deixa o jogo trocar o cursor do mouse."
+      },
+      "free_resize": {
+        "label": "Tamanho de janela livre",
+        "help": "Permite qualquer tamanho de janela."
+      }
+    },
+    "buffs": {
+      "use_out_of_dock_power": {
+        "label": "Usar o poder fora da doca",
+        "help": "Mostra o poder fora da doca das naves atracadas."
+      }
+    },
+    "audio": {
+      "alert_victory": {
+        "label": "Som de vitória",
+        "help": "O som de um aviso de vitória."
+      },
+      "alert_defeat": {
+        "label": "Som de derrota",
+        "help": "O som de um aviso de derrota."
+      },
+      "alert_armada_created": {
+        "label": "Som de armada criada",
+        "help": "O som quando uma armada é criada."
+      },
+      "alert_armada_battle_won": {
+        "label": "Som de vitória de armada",
+        "help": "O som de uma vitória de armada."
+      },
+      "alert_armada_battle_lost": {
+        "label": "Som de derrota de armada",
+        "help": "O som de uma derrota de armada."
+      },
+      "alert_private_message": {
+        "label": "Som de mensagem privada",
+        "help": "O som de uma nova mensagem privada de um jogador que você não silenciou."
+      }
+    }
+  },
+  "banners": {
+    "Standard": "Comum",
+    "FactionWarning": "Alerta de facção",
+    "FactionLevelUp": "Subida de nível de facção",
+    "FactionLevelDown": "Queda de nível de facção",
+    "FactionDiscovered": "Facção descoberta",
+    "IncomingAttackFaction": "Ataque de facção a caminho",
+    "FleetBattle": "Batalha de frota",
+    "Victory": "Vitória",
+    "Defeat": "Derrota",
+    "Event": "Evento",
+    "ArmadaCreated": "Armada criada",
+    "ArmadaCanceled": "Armada cancelada",
+    "ArmadaIncomingAttack": "Ataque de armada a caminho",
+    "ArmadaBattleWon": "Batalha de armada vencida",
+    "ArmadaBattleLost": "Batalha de armada perdida",
+    "DiplomacyUpdated": "Diplomacia atualizada",
+    "JoinedTakeover": "Entrada em conquista",
+    "CompetitorJoinedTakeover": "Concorrente entrou na conquista",
+    "AbandonedTerritory": "Território abandonado",
+    "TakeoverVictory": "Vitória na conquista",
+    "TakeoverDefeat": "Derrota na conquista",
+    "TreasuryProgress": "Progresso do tesouro",
+    "TreasuryFull": "Tesouro cheio",
+    "Achievement": "Conquista pessoal",
+    "AssaultVictory": "Vitória no assalto",
+    "AssaultDefeat": "Derrota no assalto",
+    "ChallengeComplete": "Desafio concluído",
+    "ChallengeFailed": "Desafio fracassado",
+    "StrikeHit": "Ataque certeiro",
+    "StrikeDefeat": "Ataque derrotado",
+    "WarchestProgress": "Progresso do baú de guerra",
+    "WarchestFull": "Baú de guerra cheio",
+    "PartialVictory": "Vitória parcial",
+    "ArenaTimeLeft": "Tempo restante na arena",
+    "ChainedEventScored": "Pontos em evento encadeado",
+    "FleetPresetApplied": "Predefinição de frota aplicada",
+    "SurgeWarmUpEnded": "Aquecimento do Surge encerrado",
+    "SurgeHostileGroupDefeated": "Grupo hostil do Surge derrotado",
+    "SurgeTimeLeft": "Tempo restante do Surge"
+  },
+  "shortcuts": {
+    "move_up": {
+      "label": "Mover para cima",
+      "help": "Move o mapa do sistema ou da galáxia enquanto pressionado."
+    },
+    "move_down": {
+      "label": "Mover para baixo"
+    },
+    "move_left": {
+      "label": "Mover para a esquerda",
+      "help": "Move o mapa ou gira a estação enquanto pressionado. Em algumas telas, seleciona o item anterior."
+    },
+    "move_right": {
+      "label": "Mover para a direita",
+      "help": "Move o mapa ou gira a estação enquanto pressionado. Em algumas telas, seleciona o próximo item."
+    },
+    "zoom_in": {
+      "label": "Aproximar",
+      "help": "Aproxima enquanto pressionado."
+    },
+    "zoom_out": {
+      "label": "Afastar",
+      "help": "Afasta enquanto pressionado."
+    },
+    "zoom_max": {
+      "label": "Aproximar ao máximo",
+      "help": "Aproxima totalmente a visão do sistema."
+    },
+    "zoom_min": {
+      "label": "Afastar ao máximo",
+      "help": "Afasta totalmente a visão do sistema."
+    },
+    "zoom_reset": {
+      "label": "Redefinir o zoom",
+      "help": "Volta ao zoom padrão do sistema."
+    },
+    "zoom_preset1": {
+      "label": "Usar a predefinição de zoom 1",
+      "help": "Leva a visão do sistema a esta predefinição, definida na página Câmera."
+    },
+    "zoom_preset2": {
+      "label": "Usar a predefinição de zoom 2"
+    },
+    "zoom_preset3": {
+      "label": "Usar a predefinição de zoom 3"
+    },
+    "zoom_preset4": {
+      "label": "Usar a predefinição de zoom 4"
+    },
+    "zoom_preset5": {
+      "label": "Usar a predefinição de zoom 5"
+    },
+    "set_zoom_preset1": {
+      "label": "Salvar a predefinição de zoom 1",
+      "help": "Torna o zoom atual do sistema esta predefinição."
+    },
+    "set_zoom_preset2": {
+      "label": "Salvar a predefinição de zoom 2"
+    },
+    "set_zoom_preset3": {
+      "label": "Salvar a predefinição de zoom 3"
+    },
+    "set_zoom_preset4": {
+      "label": "Salvar a predefinição de zoom 4"
+    },
+    "set_zoom_preset5": {
+      "label": "Salvar a predefinição de zoom 5"
+    },
+    "set_zoom_default": {
+      "label": "Salvar o zoom padrão",
+      "help": "Torna o zoom atual o zoom padrão do sistema."
+    },
+    "show_chat": {
+      "label": "Abrir o chat",
+      "help": "Abre o chat em tela cheia."
+    },
+    "show_chatside1": {
+      "label": "Abrir o chat lateral",
+      "help": "Abre o chat ao lado da tela."
+    },
+    "show_chatside2": {
+      "label": "Abrir o chat lateral (segundo atalho)"
+    },
+    "select_chatglobal": {
+      "label": "Mudar para o chat global",
+      "help": "Mostra o canal global com o chat aberto."
+    },
+    "select_chatalliance": {
+      "label": "Mudar para o chat da aliança",
+      "help": "Mostra o canal da aliança com o chat aberto."
+    },
+    "select_chatprivate": {
+      "label": "Mudar para o chat privado",
+      "help": "Mostra as mensagens privadas com o chat aberto."
+    },
+    "set_hotkeys_disabled": {
+      "label": "Desligar os atalhos do mod",
+      "help": "Desliga os atalhos do mod nesta sessão."
+    },
+    "set_hotkeys_enabled": {
+      "label": "Ligar os atalhos do mod",
+      "help": "Liga de novo os atalhos do mod."
+    },
+    "reload_settings": {
+      "label": "Recarregar as configurações",
+      "help": "Lê de novo o arquivo de configurações do mod."
+    },
+    "restart": {
+      "label": "Limpar o cache de textos e recarregar",
+      "help": "Limpa os textos guardados do jogo e o recarrega."
+    },
+    "quit": {
+      "label": "Fechar o jogo",
+      "help": "Fecha o jogo na hora, sem perguntar."
+    },
+    "action_primary": {
+      "label": "Ação principal",
+      "help": "Ataca, minera, entra em dobra ou faz a ação principal no alvo selecionado."
+    },
+    "action_secondary": {
+      "label": "Ação secundária",
+      "help": "Faz a segunda ação no alvo selecionado, como Varredura."
+    },
+    "action_view": {
+      "label": "Ver detalhes do alvo",
+      "help": "Mostra mais sobre o alvo selecionado."
+    },
+    "action_queue": {
+      "label": "Pôr a ação na fila",
+      "help": "Adiciona o alvo selecionado à fila de ações da Kir'Shara."
+    },
+    "action_queue_clear": {
+      "label": "Limpar a fila de ações",
+      "help": "Esvazia a fila de ações da Kir'Shara. O ataque em andamento continua."
+    },
+    "toggle_queue": {
+      "label": "Ligar ou desligar a fila de ações",
+      "help": "Liga ou desliga a fila de ações da Kir'Shara."
+    },
+    "action_recall": {
+      "label": "Chamar a nave de volta",
+      "help": "Chama a nave selecionada de volta."
+    },
+    "action_recall_cancel": {
+      "label": "Cancelar o retorno",
+      "help": "Interrompe o retorno da nave selecionada."
+    },
+    "action_repair": {
+      "label": "Reparar a nave",
+      "help": "Repara a nave selecionada, uma etapa por toque."
+    },
+    "select_ship1": {
+      "label": "Selecionar a nave 1",
+      "help": "Seleciona esta nave na barra de frota. Aperte de novo rápido para levar a câmera até a nave."
+    },
+    "select_ship2": {
+      "label": "Selecionar a nave 2"
+    },
+    "select_ship3": {
+      "label": "Selecionar a nave 3"
+    },
+    "select_ship4": {
+      "label": "Selecionar a nave 4"
+    },
+    "select_ship5": {
+      "label": "Selecionar a nave 5"
+    },
+    "select_ship6": {
+      "label": "Selecionar a nave 6"
+    },
+    "select_ship7": {
+      "label": "Selecionar a nave 7"
+    },
+    "select_ship8": {
+      "label": "Selecionar a nave 8"
+    },
+    "select_current": {
+      "label": "Localizar a nave selecionada",
+      "help": "Leva a câmera até a nave selecionada."
+    },
+    "show_shipswap": {
+      "label": "Trocar de nave",
+      "help": "Abre a escolha de nave da doca selecionada."
+    },
+    "show_officerswap": {
+      "label": "Trocar oficiais",
+      "help": "Abre a designação de oficiais da nave selecionada."
+    },
+    "show_alliance": {
+      "label": "Abrir a aliança",
+      "help": "Abre a tela da aliança."
+    },
+    "show_alliance_armada": {
+      "label": "Abrir as armadas da aliança",
+      "help": "Abre as armadas da aliança."
+    },
+    "show_alliance_help": {
+      "label": "Abrir a ajuda da aliança",
+      "help": "Abre os pedidos de ajuda da aliança."
+    },
+    "show_artifacts": {
+      "label": "Abrir os artefatos",
+      "help": "Abre a galeria de artefatos."
+    },
+    "show_awayteam": {
+      "label": "Abrir as equipes avançadas",
+      "help": "Abre as equipes avançadas."
+    },
+    "show_battlelogs": {
+      "label": "Abrir os registros de batalha",
+      "help": "Abre os relatórios de batalha na caixa de entrada."
+    },
+    "show_daily": {
+      "label": "Abrir as metas diárias",
+      "help": "Abre as metas diárias."
+    },
+    "show_events": {
+      "label": "Abrir os eventos",
+      "help": "Abre os eventos."
+    },
+    "show_events_native": {
+      "label": "Abrir os eventos (como o jogo)",
+      "help": "Abre os eventos como faz o atalho do jogo."
+    },
+    "show_exocomp": {
+      "label": "Abrir os exocomps",
+      "help": "Abre os exocomps."
+    },
+    "show_factions": {
+      "label": "Abrir as facções",
+      "help": "Abre as facções."
+    },
+    "show_commander": {
+      "label": "Abrir os comandantes de frota",
+      "help": "Abre os comandantes de frota."
+    },
+    "show_gifts": {
+      "label": "Abrir os presentes",
+      "help": "Abre os presentes da loja."
+    },
+    "show_haven": {
+      "label": "Abrir o Haven",
+      "help": "Abre o Haven da sua aliança."
+    },
+    "show_inventory": {
+      "label": "Abrir o inventário",
+      "help": "Abre o inventário."
+    },
+    "show_missions": {
+      "label": "Abrir as missões",
+      "help": "Abre as missões."
+    },
+    "show_officers": {
+      "label": "Abrir os oficiais",
+      "help": "Abre os oficiais."
+    },
+    "show_officerpresets": {
+      "label": "Abrir as predefinições de oficiais",
+      "help": "Abre as predefinições de oficiais."
+    },
+    "show_qtrials": {
+      "label": "Abrir as Provações de Q",
+      "help": "Abre as Provações de Q."
+    },
+    "show_refinery": {
+      "label": "Abrir a refinaria",
+      "help": "Abre a refinaria."
+    },
+    "show_research": {
+      "label": "Abrir a pesquisa",
+      "help": "Abre a pesquisa."
+    },
+    "show_scrapyard": {
+      "label": "Abrir o ferro-velho",
+      "help": "Abre o ferro-velho."
+    },
+    "show_settings": {
+      "label": "Abrir as configurações",
+      "help": "Abre as Configurações do jogo."
+    },
+    "show_shields": {
+      "label": "Abrir os escudos",
+      "help": "Abre os escudos de paz."
+    },
+    "show_shipconstruction": {
+      "label": "Abrir a construção de naves",
+      "help": "Abre a tela de construir naves do estaleiro."
+    },
+    "show_ships": {
+      "label": "Gerenciar a nave selecionada",
+      "help": "Abre a gestão de naves para a nave selecionada."
+    },
+    "focus_search": {
+      "label": "Ir para a busca",
+      "help": "Começa a digitar na caixa de busca da tela."
+    },
+    "toggle_shortcut_hints": {
+      "label": "Mostrar ou ocultar as teclas",
+      "help": "Mostra ou oculta as teclas ao lado dos botões do jogo."
+    },
+    "ui_scaleup": {
+      "label": "Aumentar a interface",
+      "help": "Aumenta a interface enquanto pressionado."
+    },
+    "ui_scaledown": {
+      "label": "Diminuir a interface",
+      "help": "Diminui a interface enquanto pressionado."
+    },
+    "ui_scaleshipup": {
+      "label": "Aumentar as naves",
+      "help": "Aumenta as naves na visão do sistema enquanto pressionado."
+    },
+    "ui_scaleshipdown": {
+      "label": "Diminuir as naves",
+      "help": "Diminui as naves na visão do sistema enquanto pressionado."
+    },
+    "ui_scaleviewerup": {
+      "label": "Aumentar o visualizador",
+      "help": "Aumenta os visualizadores de naves e oficiais enquanto pressionado."
+    },
+    "ui_scaleviewerdown": {
+      "label": "Diminuir o visualizador",
+      "help": "Diminui os visualizadores de naves e oficiais enquanto pressionado."
+    },
+    "show_galaxy": {
+      "label": "Ver a galáxia",
+      "help": "Vai para o mapa da galáxia."
+    },
+    "show_galaxy_native": {
+      "label": "Ver a galáxia (como o jogo)",
+      "help": "Vai para o mapa da galáxia como faz o atalho do jogo."
+    },
+    "show_system": {
+      "label": "Ver o sistema",
+      "help": "Vai para a visão do sistema."
+    },
+    "show_stationexterior": {
+      "label": "Ver o exterior da estação",
+      "help": "Vai para fora da sua estação."
+    },
+    "show_stationinterior": {
+      "label": "Ver o interior da estação",
+      "help": "Vai para dentro da sua estação."
+    },
+    "show_bookmarks": {
+      "label": "Abrir os favoritos",
+      "help": "Abre os favoritos."
+    },
+    "show_lookup": {
+      "label": "Buscar coordenadas",
+      "help": "Abre a busca de coordenadas dos favoritos."
+    },
+    "toggle_instant_warp": {
+      "label": "Alternar a resposta à dobra instantânea",
+      "help": "Alterna a resposta à dobra instantânea entre Perguntar, Dobra e Salto."
+    },
+    "cycle_mining_preview": {
+      "label": "Alternar a prévia de nó ocupado",
+      "help": "Passa por um nó de mineração ocupado, a nave dele e a carga. Segue Ver detalhes do alvo até ter teclas próprias."
+    },
+    "toggle_preview_locate": {
+      "label": "Permitir ou bloquear Localizar em prévias",
+      "help": "Muda se Localizar funciona com uma prévia aberta."
+    },
+    "toggle_preview_recall": {
+      "label": "Permitir ou bloquear Retornar em prévias",
+      "help": "Muda se Retornar funciona com uma prévia aberta."
+    },
+    "toggle_cargo_default": {
+      "label": "Carga automática sim ou não",
+      "help": "Muda se a carga aparece quando uma prévia abre."
+    },
+    "toggle_cargo_player": {
+      "label": "Carga de jogadores sim ou não",
+      "help": "Muda se a carga de jogadores aparece."
+    },
+    "toggle_cargo_station": {
+      "label": "Carga de estações sim ou não",
+      "help": "Muda se a carga de estações aparece."
+    },
+    "toggle_cargo_hostile": {
+      "label": "Carga de hostis sim ou não",
+      "help": "Muda se a carga de hostis aparece."
+    },
+    "toggle_cargo_armada": {
+      "label": "Carga de armadas sim ou não",
+      "help": "Muda se a carga de armadas aparece."
+    },
+    "log_trace": {
+      "label": "Registrar tudo",
+      "help": "Muda quanto o mod grava no registro até o próximo reinício."
+    },
+    "log_debug": {
+      "label": "Registrar detalhes de depuração"
+    },
+    "log_info": {
+      "label": "Registrar informações"
+    },
+    "log_warn": {
+      "label": "Registrar alertas"
+    },
+    "log_error": {
+      "label": "Registrar só os erros"
+    },
+    "log_off": {
+      "label": "Desligar o registro"
+    }
+  },
+  "info": {
+    "settings_file": {
+      "label": "Arquivo de configurações",
+      "help": "De onde o mod lê as configurações."
+    },
+    "kept_in_file": {
+      "label": "Só no arquivo de configurações",
+      "help": "Configurações que ficam no arquivo de configurações.",
+      "text": "A sincronização, [patches] e [config] são editados no arquivo de configurações."
+    }
+  },
+  "details": {
+    "restart": "{{name}} (reinício)",
+    "default": "Padrão: {{value}}",
+    "at_once": "Vale na hora.",
+    "when_reopened": "Vale na próxima vez que a tela afetada for aberta.",
+    "after_restart": "Vale depois de reiniciar o jogo.",
+    "page": "Na página {{page}}.",
+    "in_file": "No arquivo de configurações: {{setting}}",
+    "mod_version": "Versão do mod",
+    "search_results": "Resultados da busca"
+  },
+  "entry": {
+    "number": "Digite um número.",
+    "whole_number": "Digite um número inteiro.",
+    "out_of_range": "Esse número está fora do limite. {{limits}}",
+    "from_to": "De {{lowest}} a {{highest}}.",
+    "above_to": "Acima de {{lowest}}, até {{highest}}.",
+    "above": "Qualquer número acima de {{lowest}}.",
+    "or_more": "{{lowest}} ou mais.",
+    "single_line": "Use uma única linha de texto.",
+    "name_each_ship": "Escreva o nome de cada nave. Só as listas de dobra aceitam * para todas as naves.",
+    "star_alone": "Use * sozinho, para todas as naves.",
+    "not_a_ship": "\"{{name}}\" não é nome de nave.",
+    "no_file": "Não há arquivo nesse caminho.",
+    "not_an_image": "Escolha uma imagem PNG ou JPEG.",
+    "choose_image": "Escolher uma imagem de carregamento"
+  },
+  "dialog": {
+    "not_saved": "Não foi possível mudar o arquivo de configurações. Confira se ele pode ser gravado e tente de novo.",
+    "changed": "Esta configuração mudou. Abra os detalhes dela e tente de novo."
+  },
+  "buttons": {
+    "already_default": "JÁ É O PADRÃO",
+    "use_default": "USAR PADRÃO",
+    "choose_file": "ESCOLHER ARQUIVO",
+    "add_keys": "ADICIONAR TECLAS",
+    "stop": "PARAR",
+    "undo": "DESFAZER",
+    "remove": "REMOVER",
+    "cancel": "CANCELAR",
+    "save": "SALVAR",
+    "apply": "APLICAR",
+    "close": "FECHAR"
+  },
+  "editor": {
+    "no_keys": "Sem teclas",
+    "press": "Aperte agora as novas teclas. Escape interrompe.",
+    "several": "Várias teclas foram apertadas ao mesmo tempo. Aperte uma só, com Ctrl, Alt, Shift ou Cmd se quiser.",
+    "more_keys": "Mais teclas que não aparecem: {{count}}.",
+    "already": "{{keys}} já é uma das teclas.",
+    "conflict": "{{keys}} também é usado por {{names}}.",
+    "off_extended": "Este atalho está desligado. Ative Atalhos estendidos na página Controles para usá-lo.",
+    "off_experimental": "Este atalho é experimental e está desligado. Defina enable_experimental = true em [control] no arquivo de configurações para usá-lo.",
+    "unused_patches": "Os atalhos do mod não estão em uso: hotkeyhooks está desligado em [patches] no arquivo de configurações.",
+    "unused_game": "Os atalhos do mod não estão em uso: valem os do jogo, conforme a página Controles.",
+    "unused_off": "Os atalhos do mod estão desligados no momento."
+  },
+  "about": {
+    "version": "Versão {{version}}",
+    "story": "Criado por Ripper em agosto de 2021 e passado para netniV em fevereiro de 2025, o mod é feito e mantido por voluntários da comunidade.",
+    "discord_helpers": "AJUDANTES DO DISCORD",
+    "contributors": "COLABORADORES"
+  },
+  "screens": {
+    "search": "Buscar",
+    "hide_max": "Ocultar máx.",
+    "can_build": "Construível",
+    "equipped_on": "Equipado em: {{ship}}",
+    "mining": "Mineração",
+    "amount_left": "Restam {{amount}}",
+    "warp": "DOBRA",
+    "jump": "SALTO",
+    "opc_safe_badge": "SEGURO",
+    "opc_safe": "OPC: seguro",
+    "opc_now": "OPC: agora",
+    "opc_unknown": "OPC: desconhecido",
+    "hidden_system": "Oculto"
+  },
+  "orbit": {
+    "menu": "MENU",
+    "views": "VISTAS",
+    "alliance": "ALIANÇA",
+    "inbox": "MENSAGENS",
+    "auto": "AUTO",
+    "research": "PESQUISA",
+    "away_teams": "EQUIPES",
+    "commanders": "COMANDANTES",
+    "coordinates": "COORDENADAS",
+    "settings": "CONFIGURAÇÕES",
+    "system": "SISTEMA",
+    "galaxy": "GALÁXIA",
+    "exterior": "EXTERIOR",
+    "interior": "INTERIOR",
+    "haven": "HAVEN",
+    "off": "NÃO"
+  },
+  "tips": {
+    "customize": "Você sabia? Dá para personalizar as predefinições de zoom, os atalhos e a escala da interface no arquivo de configurações do mod da comunidade, do seu jeito de jogar.",
+    "loading_screens": "O mod da comunidade permite telas de carregamento e fundos de transição personalizados e tela cheia sem bordas, para uma experiência melhor.",
+    "fullscreen": "Aperte F11 a qualquer momento para alternar entre tela cheia sem bordas e modo janela, sem reiniciar o jogo nem perder a sessão.",
+    "stfc_pro": "Visite https://stfc.pro para acompanhar rankings e estatísticas de mais de 236.000 jogadores em 114 servidores do Star Trek Fleet Command.",
+    "discord": "Entre no Discord da comunidade para relatar erros, pedir recursos e ficar por dentro das novas versões do mod.",
+    "welcome": "Boas-vindas ao Star Trek Fleet Command, com o mod da comunidade v{{version}}! Confira nosso Discord para as informações mais recentes!"
+  },
+  "notifications": {
+    "titles": {
+      "Standard": "Notificação",
+      "FactionWarning": "Alerta de facção",
+      "FactionLevelUp": "Subida de nível de facção",
+      "FactionLevelDown": "Queda de nível de facção",
+      "FactionDiscovered": "Facção descoberta",
+      "IncomingAttack": "Ataque a caminho!",
+      "IncomingAttackFaction": "Ataque de facção a caminho!",
+      "FleetBattle": "Batalha de frota",
+      "StationBattle": "Estação sob ataque!",
+      "StationVictory": "Vitória da estação!",
+      "Victory": "Vitória!",
+      "StationDefeat": "Derrota da estação",
+      "Tournament": "Progresso do evento",
+      "ArmadaCreated": "Armada criada",
+      "ArmadaCanceled": "Armada cancelada",
+      "ArmadaIncomingAttack": "Armada sob ataque!",
+      "ArmadaBattleWon": "Vitória da armada!",
+      "ArmadaBattleLost": "Armada derrotada",
+      "DiplomacyUpdated": "Diplomacia atualizada",
+      "JoinedTakeover": "Entrada na conquista de território",
+      "CompetitorJoinedTakeover": "Um concorrente entrou no território",
+      "AbandonedTerritory": "Território abandonado",
+      "TakeoverVictory": "Vitória na conquista!",
+      "TakeoverDefeat": "Derrota na conquista",
+      "TreasuryProgress": "Progresso do tesouro",
+      "TreasuryFull": "Tesouro cheio",
+      "AssaultVictory": "Vitória no assalto!",
+      "AssaultDefeat": "Derrota no assalto",
+      "ChallengeComplete": "Desafio concluído",
+      "ChallengeFailed": "Desafio fracassado",
+      "StrikeHit": "Ataque certeiro",
+      "StrikeDefeat": "Ataque derrotado",
+      "WarchestProgress": "Progresso do baú de guerra",
+      "WarchestFull": "Baú de guerra cheio",
+      "PartialVictory": "Vitória parcial",
+      "ArenaTimeLeft": "A arena acaba em breve",
+      "FleetPresetApplied": "Predefinição de frota aplicada",
+      "SurgeWarmUpEnded": "Surge começou",
+      "SurgeHostileGroupDefeated": "Hostis do Surge derrotados",
+      "SurgeTimeLeft": "O Surge acaba em breve",
+      "QueueForLeaseActivated": "Fila ativada",
+      "QueueForLeaseExpired": "Fila expirada",
+      "PermanentQueuePurchased": "Fila permanente comprada",
+      "OutpostStartedOrEnded": "Novidades dos postos avançados",
+      "CrossAllianceArmadaVictory": "Vitória de armada entre alianças!",
+      "CrossAllianceArmadaDefeat": "Armada entre alianças derrotada",
+      "CrossAllianceArmadaPartialVictory": "Vitória parcial de armada entre alianças",
+      "FactionWeeklyEventsProgress": "Progresso do evento semanal de facção",
+      "FactionWeeklyEventsComplete": "Evento semanal de facção concluído",
+      "ArmadaPlayerBlocked": "Jogador de armada bloqueado",
+      "ArmadaPlayerUnblocked": "Jogador de armada desbloqueado",
+      "DynamicCrisisUpdate": "Novidades da crise dinâmica",
+      "DynamicCrisisFailed": "Crise dinâmica fracassada",
+      "DynamicCrisisCompleted": "Crise dinâmica concluída",
+      "GalacticAnomalySystemEntered": "Entrada em anomalia galáctica"
+    },
+    "categories": {
+      "daily_goals": "Metas diárias",
+      "daily_milestone": "Marco diário",
+      "leaderboard": "Ranking",
+      "stat": "Estatística",
+      "battle_pass_season": "Temporada do passe de batalha",
+      "battle_pass_event": "Evento do passe de batalha",
+      "treasury_reward": "Recompensa do tesouro",
+      "server_clash": "Choque de servidores",
+      "webstore_event": "Evento da loja on-line",
+      "player_lifecycle": "Jornada do jogador",
+      "ft_category": "Categoria de tecnologia proibida",
+      "cutscenes": "Cenas",
+      "minigame": "Minijogo",
+      "minigame_stage": "Etapa do minijogo",
+      "warchest": "Baú de guerra",
+      "alliance_game": "Jogo da aliança",
+      "alliance_game_task": "Tarefa do jogo da aliança",
+      "meta_event": "Metaevento",
+      "meta_event_objective": "Objetivo do metaevento",
+      "invasion": "Invasão",
+      "loop_museum": "Museu do loop",
+      "loop_museum_task": "Tarefa do museu do loop",
+      "plc_bp_season": "Temporada do passe PLC",
+      "plc_bp_event": "Evento do passe PLC",
+      "progression_reward": "Recompensa de progresso",
+      "faction_weekly_events": "Eventos semanais de facção"
+    },
+    "body": {
+      "member": "Um membro da aliança",
+      "target": "Alvo da armada",
+      "armada": "{{player}} iniciou uma armada!",
+      "no_details": "(sem detalhes disponíveis)"
+    }
+  }
+}

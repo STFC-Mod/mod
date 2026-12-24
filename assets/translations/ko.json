@@ -1,0 +1,1250 @@
+{
+  "pages": {
+    "mod_settings": "모드 설정",
+    "controls": "조작",
+    "shortcuts": "단축키",
+    "camera": "카메라",
+    "interface_scale": "인터페이스와 크기",
+    "map_travel": "지도와 이동",
+    "previews_cargo": "미리보기와 화물",
+    "claims_confirmations": "수령과 확인",
+    "officers_ships": "장교와 함선",
+    "search_filters": "검색과 필터",
+    "chat": "채팅",
+    "notifications": "알림",
+    "hidden_banners": "숨긴 배너",
+    "mac_notifications": "Mac 알림",
+    "hud_buttons": "HUD 버튼",
+    "fleet_labels": "함대 라벨",
+    "loading_screens": "로딩 화면",
+    "advanced_configuration": "고급 및 구성",
+    "camera_shortcuts": "카메라 단축키",
+    "chat_shortcuts": "채팅 단축키",
+    "client_shortcuts": "클라이언트 단축키",
+    "fleet_shortcuts": "함대 단축키",
+    "game_screen_shortcuts": "게임 화면 단축키",
+    "interface_shortcuts": "인터페이스 단축키",
+    "map_travel_shortcuts": "지도와 이동 단축키",
+    "preview_cargo_shortcuts": "미리보기와 화물 단축키",
+    "diagnostic_shortcuts": "진단 단축키",
+    "windows_notifications": "Windows 알림"
+  },
+  "values": {
+    "on": "켜짐",
+    "off": "꺼짐",
+    "none": "없음",
+    "ask": "묻기",
+    "warp": "워프",
+    "jump": "즉시 워프",
+    "default": "기본값",
+    "info": "정보",
+    "success": "성공",
+    "warning": "경고",
+    "alarm": "경보",
+    "arrival": "도착",
+    "soft": "부드럽게",
+    "ping": "핑",
+    "repair": "수리",
+    "auto": "자동",
+    "always": "항상",
+    "never": "안 함",
+    "native": "게임 기본",
+    "expanded": "자세히",
+    "compact": "간단히",
+    "threshold": "기준값",
+    "the_mods_image": "모드의 이미지"
+  },
+  "settings": {
+    "control": {
+      "save_settings": {
+        "label": "변경 사항을 TOML에 저장",
+        "help": "여기서 바꾼 내용을 설정 파일에 기록합니다. 끄면 이번 세션에만 적용됩니다."
+      },
+      "hotkeys_enabled": {
+        "label": "모드 단축키 사용",
+        "help": "모드의 키보드와 마우스 단축키를 사용합니다. 끄면 게임 자체 단축키도 꺼집니다."
+      },
+      "hotkeys_extended": {
+        "label": "확장 단축키",
+        "help": "모드의 확장 단축키 모음을 사용합니다."
+      },
+      "use_scopely_hotkeys": {
+        "label": "게임 자체 단축키 사용",
+        "help": "모드 단축키 대신 게임 자체 단축키를 사용합니다."
+      },
+      "show_modify_shortcuts": {
+        "label": "설정에 단축키 변경 표시",
+        "help": "모드 단축키를 쓰는 중에도 게임 자체의 단축키 변경 항목을 설정에 표시합니다."
+      },
+      "queue_enabled": {
+        "label": "행동 대기열 사용",
+        "help": "Kir'Shara 행동 대기열을 기본으로 켭니다."
+      },
+      "kirshara_fixes": {
+        "label": "Kir'Shara 대기열 보호",
+        "help": "대상이나 주소가 바뀐 뒤 Kir'Shara 대기열을 보호하고 복구합니다."
+      },
+      "primary_requires_visible_target": {
+        "label": "보이는 주 대상만 허용",
+        "help": "선택한 대상이 현재 화면에 보일 때만 기본 동작을 허용합니다."
+      },
+      "primary_protects_queue": {
+        "label": "기본 동작으로부터 대기열 보호",
+        "help": "선택한 함선에 대기 중인 대상이 있으면 기본 동작을 막습니다. 대상 추가, 대기열 비우기, 워프 취소는 계속할 수 있습니다."
+      },
+      "repair_speedups": {
+        "label": "수리 단축키로 가속 사용",
+        "help": "수리를 시작하고 도움을 요청한 뒤 다시 누르면 가속 아이템을 열고, 무료 시간까지 사용한 다음 무료 수리를 받습니다."
+      },
+      "select_timer": {
+        "label": "함선 선택 두 번 누르기",
+        "help": "이 시간 안에 함선 번호를 다시 누르면 카메라가 그 함선으로 이동합니다."
+      },
+      "macos_navigation_mouse": {
+        "label": "마우스 뒤로·앞으로 버튼",
+        "help": "macOS에서 마우스의 탐색 버튼을 사용합니다."
+      }
+    },
+    "ui": {
+      "arrow_keys_to_select_ship": {
+        "label": "화살표 키로 함선 선택",
+        "help": "함대 관리 도크에서 왼쪽과 오른쪽 키로 이전 또는 다음 함선을 선택합니다."
+      },
+      "disable_move_keys": {
+        "label": "키보드 이동 끄기",
+        "help": "이동 키로 지도를 움직이는 기능을 끕니다."
+      },
+      "disable_escape_exit": {
+        "label": "Escape 종료 창 막기",
+        "help": "두 번 누르기를 켠 경우를 빼고, Escape로 게임 종료 창이 열리지 않게 합니다."
+      },
+      "disable_escape_exit_timer": {
+        "label": "Escape 두 번 눌러 종료",
+        "help": "이 시간 안에 Escape를 두 번 누르면 종료 창이 열립니다. 0이면 열리지 않습니다."
+      },
+      "orbit_menu_left": {
+        "label": "왼쪽 궤도 메뉴",
+        "help": "동맹과 받은 편지함 버튼을 바로가기 고리를 여는 버튼 하나로 바꿉니다."
+      },
+      "orbit_menu_right": {
+        "label": "오른쪽 궤도 메뉴",
+        "help": "항성계, 은하, 스테이션 버튼을 보기 고리를 여는 버튼 하나로 바꿉니다."
+      },
+      "only_show_first_popup": {
+        "label": "첫 번째 팝업만 표시",
+        "help": "첫 광고 팝업만 표시하고 나머지는 막습니다."
+      },
+      "focus_search": {
+        "label": "검색창 이동 단축키",
+        "help": "지원하는 화면에서 검색창으로 가는 단축키를 허용합니다."
+      },
+      "new_cosmetics_first": {
+        "label": "새 꾸미기 먼저",
+        "help": "아바타 선택 화면에서 새 아바타, 테두리, 플레이어 칭호를 먼저 보여 줍니다."
+      },
+      "auto_confirm_instant_warp": {
+        "label": "즉시 워프 자동 응답",
+        "help": "즉시 워프 확인 창에 일반 워프 또는 즉시 워프로 자동 응답합니다."
+      },
+      "instant_warp_jump_after": {
+        "label": "워프 시간이 이 이상일 때 즉시 워프",
+        "help": "워프 시간이 이 값 이상이면 묻지 않고 즉시 워프합니다. 아래 목록에 포함된 함선은 해당 목록 설정을 따릅니다. 더 짧은 워프나 조건·비용이 부족해 즉시 워프할 수 없는 경우에는 즉시 워프 자동 응답 설정을 따릅니다."
+      },
+      "instant_warp_auto_jump": {
+        "label": "항상 즉시 워프할 함선",
+        "help": "항상 즉시 워프할 함선 이름을 쉼표로 구분해 입력합니다. *는 모든 함선을 의미합니다."
+      },
+      "instant_warp_auto_warp": {
+        "label": "항상 워프할 함선",
+        "help": "항상 일반 워프하는 함선 이름을 쉼표로 구분해 적습니다. * 는 모든 함선입니다."
+      },
+      "instant_warp_always_ask": {
+        "label": "항상 물어볼 함선",
+        "help": "다른 목록과 상관없이 항상 즉시 워프 확인 창을 띄우는 함선 이름을 쉼표로 구분해 적습니다. * 는 모든 함선입니다."
+      },
+      "disable_preview_locate": {
+        "label": "미리보기 중 위치 찾기 막기",
+        "help": "함선이나 노드 미리보기가 열려 있는 동안 위치 찾기 단축키를 막습니다."
+      },
+      "disable_preview_recall": {
+        "label": "미리보기 중 귀환 막기",
+        "help": "함선이나 노드 미리보기가 열려 있는 동안 귀환 단축키를 막습니다."
+      },
+      "show_cargo_default": {
+        "label": "화물 자동으로 열기",
+        "help": "선택한 대상의 미리보기가 열리면 화물을 표시합니다."
+      },
+      "show_player_cargo": {
+        "label": "플레이어 화물",
+        "help": "플레이어 함대의 화물을 표시합니다."
+      },
+      "show_station_cargo": {
+        "label": "스테이션 화물",
+        "help": "스테이션의 화물을 표시합니다."
+      },
+      "show_hostile_cargo": {
+        "label": "적 화물",
+        "help": "적 함선의 화물을 표시합니다."
+      },
+      "show_armada_cargo": {
+        "label": "함대 화물",
+        "help": "함대 대상의 화물을 표시합니다."
+      },
+      "mining_preview_auto_open": {
+        "label": "점유된 채굴 노드 살펴보기",
+        "help": "플레이어 화물이 열리면 다른 플레이어가 점유한 채굴 노드를 살펴보기 시작합니다."
+      },
+      "mining_preview_cargo_first": {
+        "label": "채굴 미리보기를 화물부터 시작",
+        "help": "화물, 함선 전력, 채굴 카드 순서로 보여 줍니다. 끄면 앞의 두 가지가 바뀝니다."
+      },
+      "highlight_opc_fleets": {
+        "label": "용량 초과 함대 강조",
+        "help": "출격한 함선의 화물이 보호 용량을 넘으면 강조합니다."
+      },
+      "fleet_hud_opc_eta": {
+        "label": "화물 보호 시간",
+        "help": "채굴 함선이 보호 용량을 넘는 시점이나 노드를 안전하게 마치는 시점을 표시합니다."
+      },
+      "format_cargo_values": {
+        "label": "화물 값 형식 적용",
+        "help": "줄여 쓴 화물 값에 화물 소수 자릿수를 적용합니다."
+      },
+      "cargo_significant_decimals": {
+        "label": "화물 소수 자릿수",
+        "help": "1.25M처럼 줄여 쓴 화물 값의 소수 자릿수입니다."
+      },
+      "auto_open_bulk_claim_flyout": {
+        "label": "일괄 수령 자동으로 열기",
+        "help": "선물 일괄 수령 창을 자동으로 엽니다."
+      },
+      "daily_bulk_claim_toggle_default_on": {
+        "label": "일일 일괄 수령 기본으로 켜기",
+        "help": "세션마다 화면을 처음 열 때 일일 목표의 모두 수령을 켭니다."
+      },
+      "daily_bulk_claim_factions": {
+        "federation": "연방 일일 목표 수령",
+        "help": "이 진영의 일일 목표를 일일 목표의 모두 수령에 포함합니다. 셋 다 끄면 진영이 없는 일일 목표만 수령합니다.",
+        "klingon": "클링온 일일 목표 수령",
+        "romulan": "로뮬란 일일 목표 수령"
+      },
+      "always_skip_reveal_sequence": {
+        "label": "보상 공개 연출 건너뛰기",
+        "help": "공개 애니메이션을 건너뛰고 상자를 엽니다."
+      },
+      "auto_confirm_ft_upgrade": {
+        "label": "금지된 기술 강화 자동 확인",
+        "help": "금지된 기술의 레벨과 티어 강화를 자동으로 확인합니다."
+      },
+      "auto_confirm_alliance_contribution": {
+        "label": "최대 레벨 동맹 기여 자동 확인",
+        "help": "동맹에 기여할 때 최대 레벨 경고를 건너뜁니다."
+      },
+      "auto_confirm_reveal_ability": {
+        "label": "엑셀시어 탐지 자동 확인",
+        "help": "엑셀시어의 은폐 해제 디플렉터 확인을 건너뜁니다."
+      },
+      "disable_exchange_all": {
+        "label": "유물 모두 교환 숨기기",
+        "help": "유물 조각 창에서 모두 교환을 숨깁니다. 하나씩 교환하는 기능은 남습니다."
+      },
+      "extend_chest_purchase_max": {
+        "label": "상자 최대 수량",
+        "help": "해당하는 상자 구매 슬라이더의 최댓값입니다. 0이면 꺼집니다."
+      },
+      "extend_donation_slider": {
+        "label": "기부 슬라이더 확장",
+        "help": "기부 슬라이더를 기부 최대 수량까지 늘립니다."
+      },
+      "extend_donation_max": {
+        "label": "기부 최대 수량",
+        "help": "확장된 기부 슬라이더의 최댓값입니다."
+      },
+      "double_click_to_assign_ship": {
+        "label": "두 번 클릭해 함선 배치",
+        "help": "함대 관리 도크에서 함선을 두 번 클릭하면 배치합니다."
+      },
+      "dock_syncmanagement": {
+        "label": "도크 선택 동기화",
+        "help": "도크 선택을 함선 관리 화면과 맞춥니다."
+      },
+      "pinned_ships": {
+        "label": "고정한 함선",
+        "help": "함대 관리 도크에서 항상 먼저 보일 함선 이름을 쉼표로 구분해 적습니다."
+      },
+      "show_dock_letters": {
+        "label": "스테이션에 도크 글자 표시",
+        "help": "스테이션 외부 보기에서 각 건선거의 레벨 뒤에 도크 글자를 표시합니다."
+      },
+      "officer_sort": {
+        "label": "하부갑판 능력 정렬",
+        "help": "장교를 하부갑판 능력 기준으로 정렬하는 옵션을 복원합니다."
+      },
+      "officer_reset_buttons": {
+        "label": "장교 배치 초기화 버튼",
+        "help": "장교 배치 화면에 승무원을 비우는 버튼과, 이름 필터 옆에 필터 전체를 지우는 버튼을 추가합니다."
+      },
+      "officer_grey_unavailable": {
+        "label": "배치할 수 없는 장교 흐리게",
+        "help": "장교 배치 목록에서 우주에 있는 함선이나 원정대에 있는 장교를 흐리게 표시합니다."
+      },
+      "lower_decks": {
+        "label": "하부갑판 장교",
+        "help": "스캔, 전투 보고서, 함선 화면에 하부갑판 장교를 표시합니다."
+      },
+      "forbidden_tech_ship_name": {
+        "label": "금지된 기술 장착 함선 이름",
+        "help": "금지된 기술 상세 정보에 장착한 함선의 이름을 표시합니다."
+      },
+      "show_ship_tech_indicators": {
+        "label": "함선 기술 표시",
+        "help": "함선 교체 목록에서 장착 중인 금지된 기술은 왼쪽에, 카오스 테크는 오른쪽에 표시합니다."
+      },
+      "show_ship_tech_indicator_backgrounds": {
+        "label": "기술 표시 배경",
+        "help": "함선 교체 타일의 기술 아이콘 뒤에 어두운 배경을 추가합니다."
+      },
+      "reverse_haven_history": {
+        "label": "최신 헤이븐 도움 먼저",
+        "help": "헤이븐 도움 기록에서 최신 항목을 먼저 표시합니다."
+      },
+      "show_haven_building_name": {
+        "label": "헤이븐 건물 이름",
+        "help": "선택한 헤이븐 건물의 이름을 행동 버튼 위에 표시합니다."
+      },
+      "artifact_search": {
+        "label": "유물 갤러리 검색",
+        "help": "유물 갤러리에 검색창과 최대 숨기기 필터를 추가합니다."
+      },
+      "battlelog_search": {
+        "label": "전투 기록 검색",
+        "help": "받은 편지함의 전투 보고서에 검색창을 추가합니다."
+      },
+      "officer_preset_search": {
+        "label": "장교 프리셋 검색",
+        "help": "장교 프리셋에 프리셋, 시너지, 장교 이름으로 찾는 검색창을 추가합니다."
+      },
+      "exocomp_search": {
+        "label": "엑소콤프 검색",
+        "help": "보유한 엑소콤프 검색창을 추가합니다."
+      },
+      "store_search": {
+        "label": "상점 검색",
+        "help": "상점에 검색창을 추가합니다."
+      },
+      "ship_can_build": {
+        "label": "건조 가능 필터",
+        "help": "설계도가 모자란 함선을 숨기는 건조 가능 확인란을 추가합니다."
+      },
+      "officer_hide_max": {
+        "label": "장교 최대 숨기기 필터",
+        "help": "장교 화면에 완전히 강화한 장교를 숨기는 최대 숨기기 확인란을 추가합니다."
+      },
+      "tech_search": {
+        "label": "금지된 기술과 카오스 테크 검색",
+        "help": "금지된 기술과 카오스 테크 화면에 검색창을 추가합니다."
+      },
+      "show_player_title": {
+        "label": "플레이어 칭호 표시",
+        "help": "채팅 메시지에 플레이어 칭호 줄을 표시합니다."
+      },
+      "streamer_mode": {
+        "label": "스트리머 모드",
+        "help": "시청자가 내가 누구이고 어디에 있는지 알 수 있는 정보를 숨깁니다. 숨길 항목은 스트리머 설정에서 선택합니다."
+      },
+      "streamer_hide_system": {
+        "label": "스트리머: 항성계 이름 숨기기",
+        "help": "스트리머 모드에서 HUD의 항성계 이름과 레벨 대신 '숨김'을 표시합니다."
+      },
+      "streamer_hide_player_id": {
+        "label": "스트리머: 플레이어 ID 숨기기",
+        "help": "스트리머 모드에서 플레이어 ID의 처음과 마지막 몇 글자만 표시합니다. 복사하면 전체 ID가 복사됩니다."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "스트리머: 즐겨찾기 이름 숨기기",
+        "help": "스트리머 모드에서 채팅에 공유된 즐겨찾기 이름을 첫 글자로 줄입니다."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "스트리머: 측면 채팅 닫아 두기",
+        "help": "스트리머 모드에서 로그인할 때 동맹 측면 채팅이 열리지 않게 합니다."
+      },
+      "auto_open_chat": {
+        "label": "로그인 시 동맹 채팅 열기",
+        "help": "로그인할 때마다 한 번 동맹 측면 채팅을 엽니다."
+      },
+      "default_chat_width": {
+        "label": "측면 채팅 너비",
+        "help": "측면 채팅의 처음 너비입니다. 0이면 게임 값을 유지합니다."
+      },
+      "disable_galaxy_chat": {
+        "label": "은하 채팅 끄기",
+        "help": "은하 채팅을 제거합니다."
+      },
+      "disable_veil_chat": {
+        "label": "장막 채팅 끄기",
+        "help": "장막 채팅을 제거합니다."
+      },
+      "hud_q_trials": {
+        "label": "Q의 재판",
+        "help": "HUD의 Q의 재판 버튼이 보이는 때입니다."
+      },
+      "hud_field_training": {
+        "label": "현장 훈련",
+        "help": "HUD의 현장 훈련 버튼이 보이는 때입니다."
+      },
+      "hud_outposts": {
+        "label": "전초기지",
+        "help": "HUD의 전초기지 버튼이 보이는 때입니다."
+      },
+      "hud_missions": {
+        "label": "미션",
+        "help": "HUD에 미션 버튼을 표시할 시점을 설정합니다."
+      },
+      "disabled_banner_types": {
+        "help": "켜면 이 종류의 배너를 숨깁니다."
+      },
+      "notify_banner_types": {
+        "help": "이 종류의 배너를 데스크톱 알림으로도 보냅니다."
+      },
+      "instant_cargo_counter": {
+        "label": "화물 수치 즉시 표시",
+        "help": "숫자를 세어 올리지 않고 사용한 화물과 용량을 바로 표시합니다."
+      }
+    },
+    "graphics": {
+      "zoom": {
+        "label": "항성계 최대 축소 거리",
+        "help": "항성계에서 가장 먼 줌입니다. 값이 크면 라벨도 더 멀리서 보입니다."
+      },
+      "default_system_zoom": {
+        "label": "항성계 기본 줌",
+        "help": "항성계에 들어갈 때 쓰는 줌입니다. 0이면 게임 값을 유지합니다."
+      },
+      "use_presets_as_default": {
+        "label": "마지막 프리셋을 기본 줌으로 사용",
+        "help": "사용한 줌 프리셋이 기본 줌이 됩니다."
+      },
+      "system_zoom_preset_1": {
+        "label": "줌 프리셋 1",
+        "help": "줌 프리셋 1의 거리입니다."
+      },
+      "system_zoom_preset_2": {
+        "label": "줌 프리셋 2",
+        "help": "줌 프리셋 2의 거리입니다."
+      },
+      "system_zoom_preset_3": {
+        "label": "줌 프리셋 3",
+        "help": "줌 프리셋 3의 거리입니다."
+      },
+      "system_zoom_preset_4": {
+        "label": "줌 프리셋 4",
+        "help": "줌 프리셋 4의 거리입니다."
+      },
+      "system_zoom_preset_5": {
+        "label": "줌 프리셋 5",
+        "help": "줌 프리셋 5의 거리입니다."
+      },
+      "keyboard_zoom_speed": {
+        "label": "키보드 줌 속도",
+        "help": "항성계 보기에서 줌 키가 움직이는 속도입니다."
+      },
+      "system_pan_speed": {
+        "label": "항성계 이동 속도",
+        "help": "항성계 보기의 이동 속도 배율입니다."
+      },
+      "galaxy_pan_speed": {
+        "label": "은하 이동 속도",
+        "help": "은하 보기의 이동 속도 배율입니다."
+      },
+      "system_pan_momentum_falloff": {
+        "label": "이동 관성",
+        "help": "손을 뗀 뒤 남는 이동 속도입니다. 값이 크면 더 오래 미끄러집니다."
+      },
+      "disable_target_camera_lock": {
+        "label": "선택 시 카메라 고정 안 함",
+        "help": "대상을 선택할 때 항성계 카메라를 자유롭게 둡니다."
+      },
+      "haven_zoom": {
+        "label": "헤이븐 최대 축소 거리",
+        "help": "헤이븐에서 가장 먼 줌입니다. 0이면 게임 값을 유지합니다."
+      },
+      "interior_zoom_scale": {
+        "label": "스테이션 내부 축소 거리",
+        "help": "스테이션 내부의 축소 한도에 곱하는 값입니다. 1이면 게임 값을 유지합니다."
+      },
+      "ui_scale": {
+        "label": "인터페이스 크기",
+        "help": "게임 인터페이스의 크기입니다."
+      },
+      "ui_scale_step": {
+        "label": "크기 단축키 간격",
+        "help": "크기 단축키가 인터페이스 크기를 바꾸는 정도입니다."
+      },
+      "ui_scale_ship": {
+        "label": "함선 크기",
+        "help": "항성계 보기의 함선 모델 크기입니다."
+      },
+      "ui_scale_viewer": {
+        "label": "뷰어 크기",
+        "help": "함선과 장교 뷰어의 크기입니다."
+      },
+      "fr_scale": {
+        "label": "배경 행성 크기",
+        "help": "항성계 배경에 있는 행성의 크기입니다."
+      },
+      "use_haven_winter_theme": {
+        "label": "헤이븐 겨울 테마",
+        "help": "헤이븐을 눈으로 덮고 얼어붙은 물, 크리스마스트리, 내리는 눈송이를 더합니다."
+      },
+      "galactic_anomaly_timer": {
+        "label": "은하계 이상 현상 타이머",
+        "help": "모두 돕기, 교전, 수령 아래에 은하계 이상 현상의 남은 시간을 표시합니다."
+      },
+      "mirror_space_timer": {
+        "label": "미러 우주 타이머",
+        "help": "미러 우주의 남은 시간을 표시합니다."
+      },
+      "ship_hotkey_badges": {
+        "label": "함선 단축키 배지",
+        "help": "항성계 보기에서 도크 글자 대신 내 함선을 선택하는 단축키를 표시합니다."
+      },
+      "zoom_label_player_detail": {
+        "label": "플레이어 라벨 상세도",
+        "help": "항성계 보기에서 플레이어 함대 라벨에 표시할 내용입니다."
+      },
+      "zoom_label_player_threshold": {
+        "label": "플레이어 라벨 기준값",
+        "help": "상세도가 기준값일 때 플레이어 라벨이 간단해지는 줌입니다. 0은 항상 간단히, 1은 항상 자세히입니다."
+      },
+      "zoom_label_non_player_detail": {
+        "label": "기타 라벨 상세도",
+        "help": "항성계 보기에서 다른 함대 라벨에 표시할 내용입니다."
+      },
+      "zoom_label_non_player_threshold": {
+        "label": "기타 라벨 기준값",
+        "help": "상세도가 기준값일 때 다른 함대의 라벨이 간단해지는 줌입니다."
+      },
+      "loader_enabled": {
+        "label": "사용자 로딩 배경",
+        "help": "로그인 화면에 모드의 로딩 이미지를 사용합니다."
+      },
+      "loader_image": {
+        "label": "로딩 이미지",
+        "help": "로딩 화면에 쓸 PNG 또는 JPEG 이미지의 경로입니다. 비워 두면 모드의 이미지를 씁니다."
+      },
+      "loader_transition": {
+        "label": "사용자 전환 배경",
+        "help": "전환 화면에 로딩 이미지를 사용합니다."
+      },
+      "loader_transition_black": {
+        "label": "검은색 전환 배경",
+        "help": "전환 화면의 배경을 검은색으로 유지합니다."
+      },
+      "loader_tip_enabled": {
+        "label": "로딩 도움말",
+        "help": "로딩 화면에 모드의 도움말을 표시합니다."
+      },
+      "loader_logo_scale": {
+        "label": "로딩 로고 크기",
+        "help": "로딩 화면의 로고 크기입니다."
+      },
+      "allow_cursor": {
+        "label": "커서 변경 허용",
+        "help": "게임이 마우스 커서를 바꾸도록 허용합니다."
+      },
+      "free_resize": {
+        "label": "창 크기 자유 조절",
+        "help": "모든 창 크기를 허용합니다."
+      }
+    },
+    "buffs": {
+      "use_out_of_dock_power": {
+        "label": "도크 밖 전력 사용",
+        "help": "도크에 있는 함선에 도크 밖 전력을 표시합니다."
+      }
+    },
+    "audio": {
+      "alert_victory": {
+        "label": "승리 소리",
+        "help": "승리 배너에 재생되는 소리입니다."
+      },
+      "alert_defeat": {
+        "label": "패배 소리",
+        "help": "패배 배너에 재생되는 소리입니다."
+      },
+      "alert_armada_created": {
+        "label": "함대 생성 소리",
+        "help": "함대가 생성될 때 재생되는 소리입니다."
+      },
+      "alert_armada_battle_won": {
+        "label": "함대 승리 소리",
+        "help": "함대 승리에 재생되는 소리입니다."
+      },
+      "alert_armada_battle_lost": {
+        "label": "함대 패배 소리",
+        "help": "함대 패배에 재생되는 소리입니다."
+      },
+      "alert_private_message": {
+        "label": "개인 메시지 소리",
+        "help": "음소거하지 않은 플레이어에게서 새 개인 메시지가 오면 재생되는 소리입니다."
+      }
+    }
+  },
+  "banners": {
+    "Standard": "표준",
+    "FactionWarning": "진영 경고",
+    "FactionLevelUp": "진영 명성 상승",
+    "FactionLevelDown": "진영 명성 하락",
+    "FactionDiscovered": "진영 발견",
+    "IncomingAttackFaction": "진영 공격 임박",
+    "FleetBattle": "함대 전투",
+    "Victory": "승리",
+    "Defeat": "패배",
+    "Event": "이벤트",
+    "ArmadaCreated": "함대 생성",
+    "ArmadaCanceled": "함대 취소",
+    "ArmadaIncomingAttack": "함대 공격 임박",
+    "ArmadaBattleWon": "함대 승리",
+    "ArmadaBattleLost": "함대 패배",
+    "DiplomacyUpdated": "외교 관계 변경",
+    "JoinedTakeover": "영역 장악 참여",
+    "CompetitorJoinedTakeover": "경쟁 동맹 영역 장악 참여",
+    "AbandonedTerritory": "영역 포기",
+    "TakeoverVictory": "점령전 승리",
+    "TakeoverDefeat": "점령전 패배",
+    "TreasuryProgress": "금고 진행 상황",
+    "TreasuryFull": "금고 가득 참",
+    "Achievement": "업적 달성",
+    "AssaultVictory": "습격 승리",
+    "AssaultDefeat": "습격 패배",
+    "ChallengeComplete": "도전 완료",
+    "ChallengeFailed": "도전 실패",
+    "StrikeHit": "공격 성공",
+    "StrikeDefeat": "공격 실패",
+    "WarchestProgress": "전리품 상자 진행 상황",
+    "WarchestFull": "전리품 상자 가득 참",
+    "PartialVictory": "부분 승리",
+    "ArenaTimeLeft": "아레나 남은 시간",
+    "ChainedEventScored": "연속 이벤트 득점",
+    "FleetPresetApplied": "함대 프리셋 적용",
+    "SurgeWarmUpEnded": "서지 준비 종료",
+    "SurgeHostileGroupDefeated": "서지 적 그룹 격파",
+    "SurgeTimeLeft": "서지 남은 시간"
+  },
+  "shortcuts": {
+    "move_up": {
+      "label": "위로 이동",
+      "help": "누르고 있는 동안 항성계나 은하 지도를 움직입니다."
+    },
+    "move_down": {
+      "label": "아래로 이동"
+    },
+    "move_left": {
+      "label": "왼쪽으로 이동",
+      "help": "누르고 있는 동안 지도를 움직이거나 스테이션을 돌립니다. 일부 화면에서는 이전 항목을 선택합니다."
+    },
+    "move_right": {
+      "label": "오른쪽으로 이동",
+      "help": "누르고 있는 동안 지도를 움직이거나 스테이션을 돌립니다. 일부 화면에서는 다음 항목을 선택합니다."
+    },
+    "zoom_in": {
+      "label": "확대",
+      "help": "누르고 있는 동안 확대합니다."
+    },
+    "zoom_out": {
+      "label": "축소",
+      "help": "누르고 있는 동안 축소합니다."
+    },
+    "zoom_max": {
+      "label": "최대로 확대",
+      "help": "항성계 보기를 끝까지 확대합니다."
+    },
+    "zoom_min": {
+      "label": "최대로 축소",
+      "help": "항성계 보기를 끝까지 축소합니다."
+    },
+    "zoom_reset": {
+      "label": "줌 초기화",
+      "help": "항성계 기본 줌으로 돌아갑니다."
+    },
+    "zoom_preset1": {
+      "label": "줌 프리셋 1 사용",
+      "help": "카메라 페이지에서 정한 이 프리셋으로 항성계 보기의 줌을 맞춥니다."
+    },
+    "zoom_preset2": {
+      "label": "줌 프리셋 2 사용"
+    },
+    "zoom_preset3": {
+      "label": "줌 프리셋 3 사용"
+    },
+    "zoom_preset4": {
+      "label": "줌 프리셋 4 사용"
+    },
+    "zoom_preset5": {
+      "label": "줌 프리셋 5 사용"
+    },
+    "set_zoom_preset1": {
+      "label": "줌 프리셋 1 저장",
+      "help": "현재 항성계 줌을 이 프리셋으로 저장합니다."
+    },
+    "set_zoom_preset2": {
+      "label": "줌 프리셋 2 저장"
+    },
+    "set_zoom_preset3": {
+      "label": "줌 프리셋 3 저장"
+    },
+    "set_zoom_preset4": {
+      "label": "줌 프리셋 4 저장"
+    },
+    "set_zoom_preset5": {
+      "label": "줌 프리셋 5 저장"
+    },
+    "set_zoom_default": {
+      "label": "기본 줌 저장",
+      "help": "현재 항성계 줌을 기본 줌으로 저장합니다."
+    },
+    "show_chat": {
+      "label": "채팅 열기",
+      "help": "전체 화면으로 채팅을 엽니다."
+    },
+    "show_chatside1": {
+      "label": "측면 채팅 열기",
+      "help": "화면 옆에 채팅을 엽니다."
+    },
+    "show_chatside2": {
+      "label": "측면 채팅 열기 (두 번째 단축키)"
+    },
+    "select_chatglobal": {
+      "label": "전체 채팅으로 전환",
+      "help": "채팅이 열려 있을 때 전체 채널을 표시합니다."
+    },
+    "select_chatalliance": {
+      "label": "동맹 채팅으로 전환",
+      "help": "채팅이 열려 있을 때 동맹 채널을 표시합니다."
+    },
+    "select_chatprivate": {
+      "label": "개인 채팅으로 전환",
+      "help": "채팅이 열려 있을 때 개인 메시지를 표시합니다."
+    },
+    "set_hotkeys_disabled": {
+      "label": "모드 단축키 끄기",
+      "help": "이번 세션 동안 모드 단축키를 끕니다."
+    },
+    "set_hotkeys_enabled": {
+      "label": "모드 단축키 켜기",
+      "help": "모드 단축키를 다시 켭니다."
+    },
+    "reload_settings": {
+      "label": "설정 다시 읽기",
+      "help": "모드의 설정 파일을 다시 읽습니다."
+    },
+    "restart": {
+      "label": "텍스트 캐시 지우고 다시 불러오기",
+      "help": "게임에 저장된 텍스트를 지우고 게임을 다시 불러옵니다."
+    },
+    "quit": {
+      "label": "게임 닫기",
+      "help": "묻지 않고 바로 게임을 닫습니다."
+    },
+    "action_primary": {
+      "label": "기본 동작",
+      "help": "선택한 대상에 공격, 채굴, 워프 등 주된 행동을 합니다."
+    },
+    "action_secondary": {
+      "label": "보조 행동",
+      "help": "선택한 대상에 스캔 같은 두 번째 행동을 합니다."
+    },
+    "action_view": {
+      "label": "대상 상세 정보 보기",
+      "help": "선택한 대상에 대해 더 보여 줍니다."
+    },
+    "action_queue": {
+      "label": "행동을 대기열에 추가",
+      "help": "선택한 대상을 Kir'Shara 행동 대기열에 추가합니다."
+    },
+    "action_queue_clear": {
+      "label": "행동 대기열 비우기",
+      "help": "Kir'Shara 행동 대기열을 비웁니다. 진행 중인 공격은 계속됩니다."
+    },
+    "toggle_queue": {
+      "label": "행동 대기열 켜기·끄기",
+      "help": "Kir'Shara 행동 대기열을 켜거나 끕니다."
+    },
+    "action_recall": {
+      "label": "함선 귀환",
+      "help": "선택한 함선을 귀환시킵니다."
+    },
+    "action_recall_cancel": {
+      "label": "귀환 취소",
+      "help": "선택한 함선의 귀환을 멈춥니다."
+    },
+    "action_repair": {
+      "label": "함선 수리",
+      "help": "선택한 함선을 수리합니다. 누를 때마다 한 단계씩 진행합니다."
+    },
+    "select_ship1": {
+      "label": "함선 1 선택",
+      "help": "함대 바에서 이 함선을 선택합니다. 빠르게 다시 누르면 카메라가 함선으로 이동합니다."
+    },
+    "select_ship2": {
+      "label": "함선 2 선택"
+    },
+    "select_ship3": {
+      "label": "함선 3 선택"
+    },
+    "select_ship4": {
+      "label": "함선 4 선택"
+    },
+    "select_ship5": {
+      "label": "함선 5 선택"
+    },
+    "select_ship6": {
+      "label": "함선 6 선택"
+    },
+    "select_ship7": {
+      "label": "함선 7 선택"
+    },
+    "select_ship8": {
+      "label": "함선 8 선택"
+    },
+    "select_current": {
+      "label": "선택한 함선 위치 찾기",
+      "help": "선택한 함선으로 카메라를 옮깁니다."
+    },
+    "show_shipswap": {
+      "label": "함선 교체",
+      "help": "선택한 도크의 함선 선택을 엽니다."
+    },
+    "show_officerswap": {
+      "label": "장교 교체",
+      "help": "선택한 함선의 장교 배치를 엽니다."
+    },
+    "show_alliance": {
+      "label": "동맹 열기",
+      "help": "동맹 화면을 엽니다."
+    },
+    "show_alliance_armada": {
+      "label": "동맹 함대 열기",
+      "help": "동맹의 함대를 엽니다."
+    },
+    "show_alliance_help": {
+      "label": "동맹 도움 열기",
+      "help": "동맹의 도움 요청을 엽니다."
+    },
+    "show_artifacts": {
+      "label": "유물 열기",
+      "help": "유물 갤러리를 엽니다."
+    },
+    "show_awayteam": {
+      "label": "원정대 열기",
+      "help": "원정대를 엽니다."
+    },
+    "show_battlelogs": {
+      "label": "전투 기록 열기",
+      "help": "받은 편지함의 전투 보고서를 엽니다."
+    },
+    "show_daily": {
+      "label": "일일 목표 열기",
+      "help": "일일 목표를 엽니다."
+    },
+    "show_events": {
+      "label": "이벤트 열기",
+      "help": "이벤트를 엽니다."
+    },
+    "show_events_native": {
+      "label": "이벤트 열기 (게임 방식)",
+      "help": "게임 자체 단축키처럼 이벤트를 엽니다."
+    },
+    "show_exocomp": {
+      "label": "엑소콤프 열기",
+      "help": "엑소콤프를 엽니다."
+    },
+    "show_factions": {
+      "label": "진영 열기",
+      "help": "진영을 엽니다."
+    },
+    "show_commander": {
+      "label": "함대 사령관 열기",
+      "help": "함대 사령관을 엽니다."
+    },
+    "show_gifts": {
+      "label": "선물 열기",
+      "help": "상점의 선물을 엽니다."
+    },
+    "show_haven": {
+      "label": "헤이븐 열기",
+      "help": "동맹의 헤이븐을 엽니다."
+    },
+    "show_inventory": {
+      "label": "보관함 열기",
+      "help": "보관함을 엽니다."
+    },
+    "show_missions": {
+      "label": "미션 열기",
+      "help": "미션 화면을 엽니다."
+    },
+    "show_officers": {
+      "label": "장교 열기",
+      "help": "장교를 엽니다."
+    },
+    "show_officerpresets": {
+      "label": "장교 프리셋 열기",
+      "help": "장교 프리셋을 엽니다."
+    },
+    "show_qtrials": {
+      "label": "Q의 재판 열기",
+      "help": "Q의 재판을 엽니다."
+    },
+    "show_refinery": {
+      "label": "정제소 열기",
+      "help": "정제소를 엽니다."
+    },
+    "show_research": {
+      "label": "연구 열기",
+      "help": "연구를 엽니다."
+    },
+    "show_scrapyard": {
+      "label": "폐기장 열기",
+      "help": "폐기장을 엽니다."
+    },
+    "show_settings": {
+      "label": "설정 열기",
+      "help": "게임 설정을 엽니다."
+    },
+    "show_shields": {
+      "label": "보호막 열기",
+      "help": "평화 보호막을 엽니다."
+    },
+    "show_shipconstruction": {
+      "label": "함선 건조 열기",
+      "help": "조선소의 함선 건조 화면을 엽니다."
+    },
+    "show_ships": {
+      "label": "선택한 함선 관리",
+      "help": "선택한 함선의 관리 화면을 엽니다."
+    },
+    "focus_search": {
+      "label": "검색창으로 이동",
+      "help": "화면의 검색창에 입력을 시작합니다."
+    },
+    "toggle_shortcut_hints": {
+      "label": "단축키 힌트 표시·숨기기",
+      "help": "게임 버튼 옆에 그려지는 키를 표시하거나 숨깁니다."
+    },
+    "ui_scaleup": {
+      "label": "인터페이스 크게",
+      "help": "누르고 있는 동안 인터페이스를 키웁니다."
+    },
+    "ui_scaledown": {
+      "label": "인터페이스 작게",
+      "help": "누르고 있는 동안 인터페이스를 줄입니다."
+    },
+    "ui_scaleshipup": {
+      "label": "함선 크게",
+      "help": "누르고 있는 동안 항성계 보기의 함선을 키웁니다."
+    },
+    "ui_scaleshipdown": {
+      "label": "함선 작게",
+      "help": "누르고 있는 동안 항성계 보기의 함선을 줄입니다."
+    },
+    "ui_scaleviewerup": {
+      "label": "뷰어 크게",
+      "help": "누르고 있는 동안 함선과 장교 뷰어를 키웁니다."
+    },
+    "ui_scaleviewerdown": {
+      "label": "뷰어 작게",
+      "help": "누르고 있는 동안 함선과 장교 뷰어를 줄입니다."
+    },
+    "show_galaxy": {
+      "label": "은하 보기",
+      "help": "은하 지도로 이동합니다."
+    },
+    "show_galaxy_native": {
+      "label": "은하 보기 (게임 방식)",
+      "help": "게임 자체 단축키처럼 은하 지도로 이동합니다."
+    },
+    "show_system": {
+      "label": "항성계 보기",
+      "help": "항성계 보기로 이동합니다."
+    },
+    "show_stationexterior": {
+      "label": "스테이션 외부 보기",
+      "help": "내 스테이션 밖으로 이동합니다."
+    },
+    "show_stationinterior": {
+      "label": "스테이션 내부 보기",
+      "help": "내 스테이션 안으로 이동합니다."
+    },
+    "show_bookmarks": {
+      "label": "즐겨찾기 열기",
+      "help": "즐겨찾기를 엽니다."
+    },
+    "show_lookup": {
+      "label": "좌표 찾기",
+      "help": "즐겨찾기의 좌표 검색을 엽니다."
+    },
+    "toggle_instant_warp": {
+      "label": "즉시 워프 응답 바꾸기",
+      "help": "즉시 워프 자동 응답을 묻기, 워프, 즉시 워프 순서로 전환합니다."
+    },
+    "cycle_mining_preview": {
+      "label": "점유 노드 미리보기 넘기기",
+      "help": "점유된 채굴 노드, 그 함선, 화물을 차례로 보여 줍니다. 자체 키를 정하기 전까지는 대상 상세 정보 보기를 따릅니다."
+    },
+    "toggle_preview_locate": {
+      "label": "미리보기 중 위치 찾기 허용·막기",
+      "help": "미리보기가 열려 있을 때 위치 찾기가 작동할지 바꿉니다."
+    },
+    "toggle_preview_recall": {
+      "label": "미리보기 중 귀환 허용·막기",
+      "help": "미리보기가 열려 있을 때 귀환이 작동할지 바꿉니다."
+    },
+    "toggle_cargo_default": {
+      "label": "화물 자동 표시 켜기·끄기",
+      "help": "미리보기가 열릴 때 화물을 표시할지 바꿉니다."
+    },
+    "toggle_cargo_player": {
+      "label": "플레이어 화물 켜기·끄기",
+      "help": "플레이어 화물을 표시할지 바꿉니다."
+    },
+    "toggle_cargo_station": {
+      "label": "스테이션 화물 켜기·끄기",
+      "help": "스테이션 화물을 표시할지 바꿉니다."
+    },
+    "toggle_cargo_hostile": {
+      "label": "적 화물 켜기·끄기",
+      "help": "적 화물을 표시할지 바꿉니다."
+    },
+    "toggle_cargo_armada": {
+      "label": "함대 화물 켜기·끄기",
+      "help": "함대 화물을 표시할지 바꿉니다."
+    },
+    "log_trace": {
+      "label": "모두 로그에 기록",
+      "help": "다음에 다시 시작할 때까지 모드가 로그에 쓰는 양을 바꿉니다."
+    },
+    "log_debug": {
+      "label": "디버그 상세 정보 기록"
+    },
+    "log_info": {
+      "label": "정보 기록"
+    },
+    "log_warn": {
+      "label": "경고 기록"
+    },
+    "log_error": {
+      "label": "오류만 기록"
+    },
+    "log_off": {
+      "label": "로그 끄기"
+    }
+  },
+  "info": {
+    "settings_file": {
+      "label": "설정 파일",
+      "help": "모드가 설정을 읽는 위치입니다."
+    },
+    "kept_in_file": {
+      "label": "설정 파일에서만 변경",
+      "help": "설정 파일에만 있는 설정입니다.",
+      "text": "동기화, [patches], [config]는 설정 파일에서 편집합니다."
+    }
+  },
+  "details": {
+    "restart": "{{name}} (다시 시작 필요)",
+    "default": "기본값: {{value}}",
+    "at_once": "바로 적용됩니다.",
+    "when_reopened": "해당 화면을 다음에 열 때 적용됩니다.",
+    "after_restart": "게임을 다시 시작하면 적용됩니다.",
+    "page": "{{page}} 페이지에 있습니다.",
+    "in_file": "설정 파일 항목: {{setting}}",
+    "mod_version": "모드 버전",
+    "search_results": "검색 결과"
+  },
+  "entry": {
+    "number": "숫자를 입력하세요.",
+    "whole_number": "정수를 입력하세요.",
+    "out_of_range": "범위를 벗어난 숫자입니다. {{limits}}",
+    "from_to": "{{lowest}}부터 {{highest}}까지.",
+    "above_to": "{{lowest}} 초과 {{highest}} 이하.",
+    "above": "{{lowest}}보다 큰 숫자.",
+    "or_more": "{{lowest}} 이상.",
+    "single_line": "한 줄로 입력하세요.",
+    "name_each_ship": "함선 이름을 하나씩 적으세요. 모든 함선을 뜻하는 * 는 워프 목록에서만 쓸 수 있습니다.",
+    "star_alone": "모든 함선을 뜻하려면 * 만 적으세요.",
+    "not_a_ship": "\"{{name}}\"은(는) 함선 이름이 아닙니다.",
+    "no_file": "그 경로에 파일이 없습니다.",
+    "not_an_image": "PNG 또는 JPEG 이미지를 선택하세요.",
+    "choose_image": "로딩 이미지 선택"
+  },
+  "dialog": {
+    "not_saved": "설정 파일을 변경하지 못했습니다. 쓸 수 있는 파일인지 확인한 뒤 다시 시도하세요.",
+    "changed": "이 설정이 바뀌었습니다. 상세 정보를 열고 다시 시도하세요."
+  },
+  "buttons": {
+    "already_default": "이미 기본값",
+    "use_default": "기본값 사용",
+    "choose_file": "파일 선택",
+    "add_keys": "키 추가",
+    "stop": "중지",
+    "undo": "되돌리기",
+    "remove": "제거",
+    "cancel": "취소",
+    "save": "저장",
+    "apply": "적용",
+    "close": "닫기"
+  },
+  "editor": {
+    "no_keys": "키 없음",
+    "press": "새 키를 누르세요. Escape를 누르면 멈춥니다.",
+    "several": "여러 키가 동시에 눌렸습니다. 키 하나만 누르세요. 원하면 Ctrl, Alt, Shift, Cmd를 함께 누를 수 있습니다.",
+    "more_keys": "표시되지 않은 키: {{count}}개.",
+    "already": "{{keys}}은(는) 이미 등록된 키입니다.",
+    "conflict": "{{keys}}을(를) 함께 쓰는 단축키: {{names}}.",
+    "off_extended": "이 단축키는 꺼져 있습니다. 사용하려면 조작 페이지에서 확장 단축키를 켜세요.",
+    "off_experimental": "이 단축키는 실험용이며 꺼져 있습니다. 사용하려면 설정 파일의 [control] 아래에 enable_experimental = true를 적으세요.",
+    "unused_patches": "모드 단축키를 쓰지 않는 중입니다. 설정 파일의 [patches] 아래에서 hotkeyhooks가 꺼져 있습니다.",
+    "unused_game": "모드 단축키를 쓰지 않는 중입니다. 조작 페이지에서 게임 자체 단축키를 선택했습니다.",
+    "unused_off": "모드 단축키가 지금 꺼져 있습니다."
+  },
+  "about": {
+    "version": "버전 {{version}}",
+    "story": "2021년 8월 Ripper가 만들고 2025년 2월 netniV가 이어받은 이 모드는 커뮤니티 자원봉사자들이 개발하고 지원합니다.",
+    "discord_helpers": "DISCORD 도우미",
+    "contributors": "기여자"
+  },
+  "screens": {
+    "search": "검색",
+    "hide_max": "최대 숨기기",
+    "can_build": "건조 가능",
+    "equipped_on": "장착 함선: {{ship}}",
+    "mining": "채굴 중",
+    "amount_left": "{{amount}} 남음",
+    "warp": "워프",
+    "jump": "즉시 워프",
+    "opc_safe_badge": "안전",
+    "opc_safe": "OPC: 안전",
+    "opc_now": "OPC: 초과",
+    "opc_unknown": "OPC: 알 수 없음",
+    "hidden_system": "숨김"
+  },
+  "orbit": {
+    "menu": "메뉴",
+    "views": "보기",
+    "alliance": "동맹",
+    "inbox": "받은 편지함",
+    "auto": "자동",
+    "research": "연구",
+    "away_teams": "원정대",
+    "commanders": "사령관",
+    "coordinates": "좌표",
+    "settings": "설정",
+    "system": "항성계",
+    "galaxy": "은하",
+    "exterior": "외부",
+    "interior": "내부",
+    "haven": "헤이븐",
+    "off": "끔"
+  },
+  "tips": {
+    "customize": "알고 계셨나요? 커뮤니티 모드 설정 파일에서 줌 프리셋, 단축키, 인터페이스 크기를 내 방식에 맞게 바꿀 수 있습니다.",
+    "loading_screens": "커뮤니티 모드는 사용자 로딩 화면, 전환 배경, 테두리 없는 전체 화면을 지원합니다.",
+    "fullscreen": "F11을 누르면 게임을 다시 시작하거나 세션을 잃지 않고 언제든지 테두리 없는 전체 화면과 창 모드를 전환할 수 있습니다.",
+    "stfc_pro": "https://stfc.pro 에서 Star Trek Fleet Command 114개 서버, 236,000명이 넘는 플레이어의 순위와 통계를 확인하세요.",
+    "discord": "커뮤니티 Discord 서버에 참여해 버그를 알리고, 새 기능을 요청하고, 모드의 최신 소식을 받아 보세요.",
+    "welcome": "커뮤니티 모드 v{{version}}와 함께하는 Star Trek Fleet Command에 오신 것을 환영합니다! 최신 소식은 Discord에서 확인하세요!"
+  },
+  "notifications": {
+    "titles": {
+      "Standard": "게임 알림",
+      "FactionWarning": "진영 경고",
+      "FactionLevelUp": "진영 명성 상승",
+      "FactionLevelDown": "진영 명성 하락",
+      "FactionDiscovered": "진영 발견",
+      "IncomingAttack": "공격 임박!",
+      "IncomingAttackFaction": "진영 공격 임박!",
+      "FleetBattle": "함대 전투",
+      "StationBattle": "스테이션이 공격받고 있습니다!",
+      "StationVictory": "스테이션 승리!",
+      "Victory": "승리!",
+      "StationDefeat": "스테이션 패배",
+      "Tournament": "이벤트 진행 상황",
+      "ArmadaCreated": "함대 생성",
+      "ArmadaCanceled": "함대 취소",
+      "ArmadaIncomingAttack": "함대가 공격받고 있습니다!",
+      "ArmadaBattleWon": "함대 승리!",
+      "ArmadaBattleLost": "함대 패배",
+      "DiplomacyUpdated": "외교 관계 변경",
+      "JoinedTakeover": "영역 장악 참여",
+      "CompetitorJoinedTakeover": "경쟁 동맹 영역 참여",
+      "AbandonedTerritory": "영역 포기",
+      "TakeoverVictory": "점령전 승리!",
+      "TakeoverDefeat": "점령전 패배",
+      "TreasuryProgress": "금고 진행 상황",
+      "TreasuryFull": "금고 가득 참",
+      "AssaultVictory": "습격 승리!",
+      "AssaultDefeat": "습격 패배",
+      "ChallengeComplete": "도전 완료",
+      "ChallengeFailed": "도전 실패",
+      "StrikeHit": "공격 성공",
+      "StrikeDefeat": "공격 실패",
+      "WarchestProgress": "전리품 상자 진행 상황",
+      "WarchestFull": "전리품 상자 가득 참",
+      "PartialVictory": "부분 승리",
+      "ArenaTimeLeft": "아레나 종료 임박",
+      "FleetPresetApplied": "함대 프리셋 적용",
+      "SurgeWarmUpEnded": "서지 시작",
+      "SurgeHostileGroupDefeated": "서지 적 격파",
+      "SurgeTimeLeft": "서지 종료 임박",
+      "QueueForLeaseActivated": "대기열 활성화",
+      "QueueForLeaseExpired": "대기열 만료",
+      "PermanentQueuePurchased": "영구 대기열 구매",
+      "OutpostStartedOrEnded": "전초기지 소식",
+      "CrossAllianceArmadaVictory": "연합 함대 승리!",
+      "CrossAllianceArmadaDefeat": "연합 함대 패배",
+      "CrossAllianceArmadaPartialVictory": "연합 함대 부분 승리",
+      "FactionWeeklyEventsProgress": "진영 주간 이벤트 진행 상황",
+      "FactionWeeklyEventsComplete": "진영 주간 이벤트 완료",
+      "ArmadaPlayerBlocked": "함대 플레이어 차단",
+      "ArmadaPlayerUnblocked": "함대 플레이어 차단 해제",
+      "DynamicCrisisUpdate": "동적 위기 소식",
+      "DynamicCrisisFailed": "동적 위기 실패",
+      "DynamicCrisisCompleted": "동적 위기 완료",
+      "GalacticAnomalySystemEntered": "은하계 이상 현상 진입"
+    },
+    "categories": {
+      "daily_goals": "일일 목표",
+      "daily_milestone": "일일 이정표",
+      "leaderboard": "순위표",
+      "stat": "통계",
+      "battle_pass_season": "배틀 패스 시즌",
+      "battle_pass_event": "배틀 패스 이벤트",
+      "treasury_reward": "금고 보상",
+      "server_clash": "서버 대전",
+      "webstore_event": "웹 상점 이벤트",
+      "player_lifecycle": "플레이어 여정",
+      "ft_category": "금지된 기술 분류",
+      "cutscenes": "컷신",
+      "minigame": "미니게임",
+      "minigame_stage": "미니게임 단계",
+      "warchest": "전리품 상자",
+      "alliance_game": "동맹 게임",
+      "alliance_game_task": "동맹 게임 과제",
+      "meta_event": "메타 이벤트",
+      "meta_event_objective": "메타 이벤트 목표",
+      "invasion": "침공",
+      "loop_museum": "루프 박물관",
+      "loop_museum_task": "루프 박물관 과제",
+      "plc_bp_season": "PLC 배틀 패스 시즌",
+      "plc_bp_event": "PLC 배틀 패스 이벤트",
+      "progression_reward": "성장 보상",
+      "faction_weekly_events": "진영 주간 이벤트"
+    },
+    "body": {
+      "member": "동맹원",
+      "target": "함대 대상",
+      "armada": "{{player}} 님이 함대를 시작했습니다!",
+      "no_details": "(상세 정보 없음)"
+    }
+  }
+}
