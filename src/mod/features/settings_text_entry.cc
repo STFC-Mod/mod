@@ -1,6 +1,7 @@
 // The text box of the Mod Settings pages, opened by features/settings.cc.
 #include "features/settings_text_entry.h"
 
+#include "features/game_language.h"
 #include "features/settings_dialog.h"
 
 #include <unity/input.h>
@@ -52,7 +53,8 @@ void ApplyTextEntry()
   if (text_entry.entry->save(text_entry.checked))
     CloseModDialog();
   else
-    ShowTextEntryStatus("The settings file could not be changed. Check that it can be written, then try again.");
+    ShowTextEntryStatus(std::string(
+        Translate("The settings file could not be changed. Check that it can be written, then try again.")));
 }
 
 bool TextEntryAlive()
@@ -132,10 +134,10 @@ bool OpenTextEntry(unity::Component* row, TextEntry entry)
   dialog.height  = 170.0f;
   dialog.click   = TextEntryClick;
   dialog.closed  = [] { text_entry = {}; };
-  dialog.buttons = {{std::string(kTextEntryCancel), "CANCEL"}};
+  dialog.buttons = {{std::string(kTextEntryCancel), GameText("shared_cancel_caps", "shared_common", "CANCEL")}};
   if (!entry.fill_label.empty())
     dialog.buttons.push_back({std::string(kTextEntryFill), entry.fill_label});
-  dialog.buttons.push_back({std::string(kTextEntryApply), "APPLY", true});
+  dialog.buttons.push_back({std::string(kTextEntryApply), GameText("shared_apply", "shared_common", "APPLY"), true});
   text_entry.entry = std::move(entry);
   if (OpenModDialog(row, std::move(dialog)))
     return true;

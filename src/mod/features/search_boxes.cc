@@ -29,6 +29,7 @@
 #include "features/features.h"
 #include "features/search_box.h"
 #include "text.h"
+#include "translations.h"
 
 #include "game/app.h"
 #include "game/artifacts.h"
@@ -289,6 +290,9 @@ unity::Toggle* CreateModCheckbox(unity::RectTransform* parent, std::string_view 
   label->SetAlignment(unity::TMP_Text::Alignment::Left);
   label->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
   label->SetEnableWordWrapping(false);
+  // A translation can be longer than the room, which fits the English texts.
+  label->SetFontSizeRange(0.25f * height, 0.45f * height);
+  label->SetEnableAutoSizing(true);
   label->SetText(label_text);
   label_object.Get<unity::GameObject>()->SetActive(true);
 
@@ -311,7 +315,7 @@ const char* CreateHideMaxCheckbox(ArtifactHallInventoryViewController* gallery)
   if (!font)
     return "the sort dropdown has no label to take the font from";
   const char* failure = nullptr;
-  auto*       toggle  = CreateModCheckbox(sort_rect, "CommunityMod_HideMaxArtifacts", "Hide max", font,
+  auto*       toggle  = CreateModCheckbox(sort_rect, "CommunityMod_HideMaxArtifacts", Translate("Hide max"), font,
                                           sort_rect->rect().height, artifact_hide_max_on, failure);
   if (!toggle)
     return failure;
@@ -1442,7 +1446,7 @@ unity::Toggle* CreateListCheckbox(InventoryListViewController* list, std::string
 const char* CreateCanBuildToggle(InventoryListViewController* list)
 {
   const char* failure = nullptr;
-  auto*       toggle  = CreateListCheckbox(list, "CommunityMod_CanBuild", "Can build", can_build_on, failure);
+  auto*       toggle = CreateListCheckbox(list, "CommunityMod_CanBuild", Translate("Can build"), can_build_on, failure);
   if (!toggle)
     return failure;
   can_build_toggle = il2cpp::GcHandle::Weak(toggle);
@@ -1570,7 +1574,8 @@ OfficerRosterViewController* OfficerRoster()
 const char* CreateOfficerHideMaxToggle(OfficerRosterViewController* roster)
 {
   const char* failure = nullptr;
-  auto* toggle = CreateListCheckbox(roster, "CommunityMod_HideMaxOfficers", "Hide max", officer_hide_max_on, failure);
+  auto*       toggle =
+      CreateListCheckbox(roster, "CommunityMod_HideMaxOfficers", Translate("Hide max"), officer_hide_max_on, failure);
   if (!toggle)
     return failure;
   officer_hide_max_toggle = il2cpp::GcHandle::Weak(toggle);

@@ -6,6 +6,7 @@ const Ctx = @import("ctx.zig").Ctx;
 const Lib = @import("ctx.zig").Lib;
 const OptimizeMode = @import("ctx.zig").OptimizeMode;
 const deps = @import("deps.zig");
+const mod = @import("mod.zig");
 
 /// The libraries the fixtures link. They are the production artifacts, built at -Doptimize.
 pub const Libs = struct {
@@ -137,6 +138,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/translations.cc",
             },
             .flags = mod_flags,
         });
@@ -165,6 +167,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/translations.cc",
             },
             .flags = mod_flags,
         });
@@ -252,6 +255,7 @@ fn settingsModule(ctx: *const Ctx, libs: Libs) *std.Build.Module {
     libs.spdlog.linkInto(module);
     libs.toml.linkInto(module);
     libs.il2cpp.includeInto(module);
+    mod.embedTranslations(ctx, module);
     return module;
 }
 

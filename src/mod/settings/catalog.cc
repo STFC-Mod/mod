@@ -6,6 +6,7 @@
 #include "file.h"
 #include "settings/shortcut_editing.h"
 #include "text.h"
+#include "translations.h"
 
 #include <toml++/toml.h>
 
@@ -107,15 +108,15 @@ namespace
   std::string RefuseShips(std::string_view text, bool all_allowed)
   {
     if (std::ranges::any_of(text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }))
-      return "Use a single line of text.";
+      return std::string(Translate("Use a single line of text."));
+    constexpr std::string_view kNameEach = "Name each ship. Only the warp lists take * for every ship.";
     if (StripAsciiWhitespace(text) == "*")
-      return all_allowed ? "" : "Name each ship. Only the warp lists take * for every ship.";
+      return std::string(all_allowed ? "" : Translate(kNameEach));
     for (const auto& name : StrSplit(text, ',')) {
       if (name.contains('*'))
-        return all_allowed ? "Use * on its own, for every ship."
-                           : "Name each ship. Only the warp lists take * for every ship.";
+        return std::string(Translate(all_allowed ? "Use * on its own, for every ship." : kNameEach));
       if (SearchText(name).empty())
-        return std::format("\"{}\" is not a ship name.", name);
+        return Translate("\"{{name}}\" is not a ship name.", {{"name", name}});
     }
     return {};
   }
@@ -143,11 +144,13 @@ namespace
     const auto      path = File::FromUtf8(std::string(text));
     std::error_code error;
     if (!std::filesystem::is_regular_file(path, error))
-      return "There is no file at that path.";
+      return std::string(Translate("There is no file at that path."));
     // path::string() throws on Windows for names outside the ANSI code page.
     const auto extension = path.extension().u8string();
     const auto type      = AsciiStrToLower(std::string(extension.begin(), extension.end()));
-    return type == ".png" || type == ".jpg" || type == ".jpeg" ? "" : "Choose a PNG or JPEG image.";
+    if (type == ".png" || type == ".jpg" || type == ".jpeg")
+      return {};
+    return std::string(Translate("Choose a PNG or JPEG image."));
   }
 
   int BannerState(std::string_view name)
@@ -539,6 +542,8 @@ namespace
                kSoundValues, "The sound played for an Armada victory."),
         CHOICE(kNotifications, audio, alert_armada_battle_lost, "Armada defeat sound", kLive, kSoundLabels,
                kSoundValues, "The sound played for an Armada defeat."),
+        CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
+               "The sound played for a new private message from a player you have not muted."),
 
         // HUD Buttons
         CHOICE(kHud, ui, hud_q_trials, "Q's Trials", kLive, kHudLabels, kHudValues,
@@ -602,7 +607,9 @@ namespace
             "Kept in the settings file",
             "Settings that stay in the settings file.",
             Timing::kLive,
-            Info{[] { return std::string("Sync, [patches] and [config] are edited in the settings file."); }}},
+            Info{[] {
+              return std::string(Translate("Sync, [patches] and [config] are edited in the settings file."));
+            }}},
     };
     AddBanners<&Config::Ui::disabled_banner_types>(rows, kHidden, "disabled_banner_types",
                                                    "On hides this type of banner.");
@@ -658,7 +665,10 @@ std::string Row::Id() const
 }
 
 std::string Row::DisplayLabel() const
-{ return timing == Timing::kRestart ? std::format("{} (restart)", label) : std::string(label); }
+{
+  const auto name = Translate(label);
+  return timing == Timing::kRestart ? Translate("{{name}} (restart)", {{"name", name}}) : std::string(name);
+}
 
 const Row* FindRow(std::string_view id)
 {
@@ -668,16 +678,21 @@ const Row* FindRow(std::string_view id)
   return nullptr;
 }
 
+bool RowMatches(const Row& row, std::string_view query)
+{
+  return !row.section.empty()
+         && SearchMatches(std::format("{} {} {}.{} {} {} {} {} {}", row.label, row.page, row.section, row.key, row.help,
+                                      KeysText(row), Translate(row.label), Translate(row.page), Translate(row.help)),
+                          query);
+}
+
 std::vector<const Row*> SearchRows(std::string_view query)
 {
   if (StripAsciiWhitespace(SearchText(query)).empty())
     return {};
   std::vector<const Row*> found;
   for (const auto& row : Rows())
-    if (!row.section.empty()
-        && SearchMatches(
-            std::format("{} {} {}.{} {} {}", row.label, row.page, row.section, row.key, row.help, KeysText(row)),
-            query))
+    if (RowMatches(row, query))
       found.push_back(&row);
   return found;
 }
@@ -711,9 +726,9 @@ std::string KeysText(const Row& row)
   if (!keys)
     return {};
   if (!KeysOff(row).empty())
-    return "Off";
+    return std::string(Translate("Off"));
   auto text = Shortcut::Describe(keys->action);
-  return text.empty() ? "None" : text;
+  return text.empty() ? std::string(Translate("None")) : text;
 }
 
 std::string_view KeysOff(const Row& row)
@@ -722,10 +737,10 @@ std::string_view KeysOff(const Row& row)
   const auto* keys    = std::get_if<Keys>(&row.control);
   const auto  tier    = keys ? Shortcut::SettingOf(keys->action).tier : Shortcut::Tier::kAlways;
   if (tier != Shortcut::Tier::kAlways && !control.hotkeys_extended)
-    return "This shortcut is off. Turn on Extended shortcut actions on the Controls page to use it.";
+    return Translate("This shortcut is off. Turn on Extended shortcut actions on the Controls page to use it.");
   if (tier == Shortcut::Tier::kExperimental && !control.enable_experimental)
-    return "This shortcut is experimental and off. Set enable_experimental = true under [control] in the settings file "
-           "to use it.";
+    return Translate("This shortcut is experimental and off. Set enable_experimental = true under [control] in the "
+                     "settings file to use it.");
   return {};
 }
 
@@ -733,11 +748,11 @@ std::string_view ShortcutsOff()
 {
   const auto& config = Config::Get();
   if (!config.patches.hotkeyhooks)
-    return "The mod's shortcuts are not in use: hotkeyhooks is off under [patches] in the settings file.";
+    return Translate("The mod's shortcuts are not in use: hotkeyhooks is off under [patches] in the settings file.");
   if (config.control.use_scopely_hotkeys)
-    return "The mod's shortcuts are not in use: the game's own shortcuts are, as set on the Controls page.";
+    return Translate("The mod's shortcuts are not in use: the game's own shortcuts are, as set on the Controls page.");
   if (!config.control.hotkeys_enabled)
-    return "The mod's shortcuts are turned off at the moment.";
+    return Translate("The mod's shortcuts are turned off at the moment.");
   return {};
 }
 
@@ -835,17 +850,17 @@ namespace
   {
     auto& config = *Defaults().config;
     if (const auto* toggle = std::get_if<Toggle>(&row.control))
-      return toggle->field(config) ? "On" : "Off";
+      return std::string(Translate(toggle->field(config) ? "On" : "Off"));
     if (const auto* item = std::get_if<ListItem>(&row.control))
-      return item->has(config, item->name) ? "On" : "Off";
+      return std::string(Translate(item->has(config, item->name) ? "On" : "Off"));
     if (const auto* number = std::get_if<Number>(&row.control))
       return FormatNumber(*number, number->read(config));
     if (const auto* choice = std::get_if<Choice>(&row.control))
-      return std::string(choice->labels.at(choice->read(config)));
+      return std::string(Translate(choice->labels.at(choice->read(config))));
     if (const auto* keys = std::get_if<Keys>(&row.control))
       return Shortcut::ChordsText(DefaultKeys(*keys));
     const auto text = DefaultSettingText(row);
-    return text.empty() ? std::string(std::get<Text>(row.control).blank) : text;
+    return text.empty() ? std::string(Translate(std::get<Text>(row.control).blank)) : text;
   }
 } // namespace
 
@@ -885,14 +900,16 @@ bool ResetRow(const Row& row)
 std::string RowDetails(const Row& row)
 {
   if (row.section.empty())
-    return std::string(row.help);
+    return std::string(Translate(row.help));
   std::string_view timing = "Takes effect at once.";
   if (row.timing == Timing::kReopen)
     timing = "Takes effect when the screen it changes is next opened.";
   else if (row.timing == Timing::kRestart)
     timing = "Takes effect after a restart of the game.";
-  return std::format("{}\n\nDefault: {}\n{}\nOn the {} page. In the settings file: [{}] {}", row.help,
-                     DefaultLabel(row), timing, row.page, row.section, row.key);
+  return std::format(
+      "{}\n\n{}\n{}\n{} {}", Translate(row.help), Translate("Default: {{value}}", {{"value", DefaultLabel(row)}}),
+      Translate(timing), Translate("On the {{page}} page.", {{"page", Translate(row.page)}}),
+      Translate("In the settings file: {{setting}}", {{"setting", std::format("[{}] {}", row.section, row.key)}}));
 }
 
 double Snap(const Number& number, double value)
@@ -914,17 +931,17 @@ ParsedNumber ParseNumber(const Number& number, std::string_view text)
   parsed.value = std::strtod(plain.c_str(), &end);
   if (plain.empty() || plain.find_first_not_of("0123456789.+-eE") != plain.npos || *end != '\0'
       || !std::isfinite(static_cast<float>(parsed.value)))
-    parsed.error = "Enter a number.";
+    parsed.error = Translate("Enter a number.");
   else if (number.whole && parsed.value != std::round(parsed.value))
-    parsed.error = "Enter a whole number.";
+    parsed.error = Translate("Enter a whole number.");
   else if (parsed.value < number.minimum || parsed.value > number.maximum
            || (number.whole && parsed.value > std::numeric_limits<int32_t>::max()))
-    parsed.error = std::format("That number is out of range. {}", NumberLimits(number));
+    parsed.error = Translate("That number is out of range. {{limits}}", {{"limits", NumberLimits(number)}});
   else if (!number.whole)
     parsed.value = FloatPrecision(parsed.value);
   // A float setting can round a tiny number to zero, which the range then excludes.
   if (parsed.error.empty() && parsed.value < number.minimum)
-    parsed.error = std::format("That number is out of range. {}", NumberLimits(number));
+    parsed.error = Translate("That number is out of range. {{limits}}", {{"limits", NumberLimits(number)}});
   return parsed;
 }
 
@@ -942,14 +959,15 @@ std::string NumberLimits(const Number& number)
   const bool above_zero = number.minimum > 0.0 && number.minimum < 1e-30;
   const auto lowest     = NumberText(number, above_zero ? 0.0 : number.minimum);
   if (std::isfinite(number.maximum))
-    return std::format("{} {} to {}.", above_zero ? "Above" : "From", lowest, NumberText(number, number.maximum));
-  return above_zero ? "Any number above 0." : std::format("{} or more.", lowest);
+    return Translate(above_zero ? "Above {{lowest}} to {{highest}}." : "From {{lowest}} to {{highest}}.",
+                     {{"lowest", lowest}, {"highest", NumberText(number, number.maximum)}});
+  return Translate(above_zero ? "Any number above {{lowest}}." : "{{lowest}} or more.", {{"lowest", lowest}});
 }
 
 std::string FormatNumber(const Number& number, double value)
 {
   if (value == 0.0 && !number.zero.empty())
-    return std::string(number.zero);
+    return std::string(Translate(number.zero));
   std::string text;
   if (number.whole) {
     text = std::format("{}", std::llround(value));

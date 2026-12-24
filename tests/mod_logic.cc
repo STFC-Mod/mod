@@ -15,6 +15,7 @@
 #include "settings/shortcut_editing.h"
 #include "shortcuts.h"
 #include "text.h"
+#include "translations.h"
 
 #include <spdlog/sinks/callback_sink.h>
 #include <spdlog/spdlog.h>
@@ -1101,6 +1102,56 @@ void StreamerText()
   Check(ReplaceAll("text", "", "x") == "text", "an empty name changes nothing");
 }
 
+void Translations()
+{
+  using namespace mod_settings;
+  using translations::Has;
+  const auto listed = [](std::string_view english, std::string_view where) {
+    if (!english.empty() && !Has(english))
+      std::cerr << "not in assets/translations/en.json: " << english << '\n';
+    Check(english.empty() || Has(english), where.data());
+  };
+  Check(translations::Fill("{{a}} and {{b}}, {{a}}", {{"a", "{{b}}"}, {"b", "2"}}) == "{{b}} and 2, {{b}}",
+        "placeholders are filled once, and a value stays as it is");
+  Check(translations::Fill("open {{a", {{"a", "1"}}) == "open {{a", "a placeholder left open is text");
+  for (const auto& page : Pages())
+    listed(page.title, "every page title can be translated");
+  for (const auto& row : Rows()) {
+    listed(row.label, "every setting's name can be translated");
+    listed(row.help, "every setting's help can be translated");
+    if (const auto* choice = std::get_if<Choice>(&row.control))
+      for (const auto label : choice->labels)
+        listed(label, "every choice can be translated");
+    if (const auto* number = std::get_if<Number>(&row.control))
+      listed(number->zero, "every name for zero can be translated");
+    if (const auto* text = std::get_if<Text>(&row.control))
+      listed(text->blank, "every name for a blank setting can be translated");
+  }
+  for (size_t language = 0; language < translations::kLanguages.size(); ++language) {
+    translations::Use(language);
+    std::set<std::string_view> titles;
+    for (const auto& page : Pages())
+      Check(titles.insert(Translate(page.title)).second, "page titles are unique in every language");
+    for (const auto& row : Rows()) {
+      const auto details = RowDetails(row);
+      Check(!row.DisplayLabel().empty() && !details.contains("{{"), "every row shows filled-in text");
+      if (row.section.empty())
+        continue;
+      Check(RowMatches(row, Translate(row.label)), "a setting is found by its name in every language");
+      Check(RowMatches(row, row.label), "a setting is found by its English name in every language");
+    }
+  }
+  translations::Use(5);
+  Check(Translate("Camera") == "Камера", "texts show in the language in use");
+  Check(Translate("Version {{version}}", {{"version", "1.2"}}) == "Версия 1.2", "translated placeholders are filled");
+  Check(Translate("Not a text of the mod") == "Not a text of the mod", "a text without a translation stays English");
+  Check(SearchMatches("Камера ЁЛКА", "камера ёлка"), "search ignores case in Cyrillic");
+  Check(SearchMatches("Élan Übersicht", "élan übersicht"), "search ignores case in accented letters");
+  translations::Use(translations::kLanguages.size());
+  Check(Translate("Camera") == "Camera", "an unknown language is English");
+  translations::Use(0);
+}
+
 int main()
 {
   ShipHints();
@@ -1132,6 +1183,7 @@ int main()
   StreamerText();
   ShortcutEditing();
   ModSettingsCatalog();
+  Translations();
   if (failures)
     return EXIT_FAILURE;
   std::cout << "mod logic tests passed\n";
