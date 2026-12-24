@@ -314,6 +314,7 @@ public:
     bool                     trace_events = false;
     std::vector<std::string> disabled_events;
     bool                     disable_all_events       = false;
+    NotificationSound        alert_incoming_player_attack = NotificationSound::kNone;
     NotificationSound        alert_victory            = NotificationSound::kNone;
     NotificationSound        alert_defeat             = NotificationSound::kNone;
     NotificationSound        alert_armada_created     = NotificationSound::kNone;
@@ -431,6 +432,7 @@ public:
     // ToastState values.
     std::vector<int> disabled_banner_types;
     std::vector<int> notify_banner_types;
+    bool             notify_incoming_player_attack = false;
   } ui;
 
   struct Sync {

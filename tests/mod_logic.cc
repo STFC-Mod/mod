@@ -1,6 +1,7 @@
 // Settings parsing and shortcut matching, run against production code with Unity input replaced by a fake.
 #include "config.h"
 #include "features/chat_startup.h"
+#include "features/incoming_player_attack_tracker.h"
 #include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
@@ -388,6 +389,41 @@ void NotificationAudio()
                                       effective, false);
     Check(config->audio.alert_defeat == expected, "legacy cue aliases remain valid, unknown names fall back to none");
   }
+}
+
+void IncomingPlayerAttackAlerts()
+{
+  using namespace std::chrono_literals;
+  IncomingPlayerAttackTracker tracker;
+  const auto now = IncomingPlayerAttackTracker::Clock::time_point{};
+  Check(!tracker.Accept("", "", "other", 10, "a", now), "unknown receiving account");
+  Check(!tracker.Accept("me", "them", "other", 10, "a", now), "another player's ship");
+  Check(!tracker.Accept("me", "me", "", 10, "a", now), "unidentified attacker");
+  Check(!tracker.Accept("me", "me", "me", 10, "a", now), "own attack");
+  Check(!tracker.Accept("me", "me", "other", 0, "a", now), "missing ship");
+  Check(tracker.Accept("me", "me", "other", 10, "a", now), "incoming player attack");
+  Check(!tracker.Accept("me", "me", "other", 10, "a", now + 1s), "duplicate enqueue");
+  Check(tracker.Accept("you", "you", "other", 10, "a", now + 1s), "separate receiving accounts");
+  Check(tracker.Accept("me", "me", "other", 10, "b", now + 1s), "another attack on this ship");
+  Check(tracker.Accept("me", "me", "other", 11, "a", now + 1s), "another targeted ship");
+  Check(tracker.Accept("me", "me", "other", 10, "a", now + 60s), "event history expires");
+  Check(tracker.Accept("me", "me", "other", 10, "", now + 60s), "missing UUID");
+  Check(!tracker.Accept("me", "me", "other", 10, "", now + 61s), "duplicate without UUID");
+  Check(tracker.Accept("me", "me", "third", 10, "", now + 61s), "different attacker without UUID");
+  Check(tracker.Accept("me", "me", "other", 10, "", now + 62s), "short fallback expires");
+
+  toml::table effective;
+  Check(Config::Parse(toml::table{}, effective, false)->audio.alert_incoming_player_attack == NotificationSound::kNone,
+        "player attack alerts are opt-in");
+  const auto configured =
+      Config::Parse(toml::parse("[audio]\nalert_incoming_player_attack = 'warning'"), effective, false);
+  Check(configured->audio.alert_incoming_player_attack == NotificationSound::kWarning
+            && !configured->ui.notify_incoming_player_attack,
+        "attack sound without a desktop notification");
+  const auto desktop = Config::Parse(toml::parse("[ui]\nnotify_incoming_player_attack = true"), effective, false);
+  Check(desktop->ui.notify_incoming_player_attack
+            && desktop->audio.alert_incoming_player_attack == NotificationSound::kNone,
+        "desktop attack alerts without a sound");
 }
 
 void PrivateMessageAudio()
@@ -1116,6 +1152,7 @@ int main()
   MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();
+  IncomingPlayerAttackAlerts();
   PrivateMessageAudio();
   DailyFactionSettings();
   UpstreamSettings();
