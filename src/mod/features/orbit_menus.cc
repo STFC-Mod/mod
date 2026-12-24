@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "features/game_language.h"
 #include "features/orbit_layout.h"
 #include "features/settings_about.h"
 #include "mod.h"
@@ -116,15 +117,6 @@ constexpr OrbitText kOrbitWarpOff{"game_settings_option_off", "game_settings", "
 constexpr OrbitText kOrbitWarpWarp{"fleetbar_in_warp", "fleet_bar", "WARP"};
 constexpr OrbitText kOrbitWarpJump{"navigation_viewer_set_course_instant", "navigation", "JUMP"};
 
-// The corner buttons' own labels, which the game has no text for, by LanguageManager::Language.
-struct OrbitRootWords {
-  const char *menu, *views;
-};
-constexpr OrbitRootWords kOrbitRootWords[] = {
-    {"MENU", "VIEWS"}, {"MENU", "VUES"},   {"MENU", "VISTE"},      {"MENÜ", "ANSICHTEN"}, {"MENÚ", "VISTAS"},
-    {"МЕНЮ", "ВИДЫ"},  {"MENU", "VISTAS"}, {"メニュー", "ビュー"}, {"메뉴", "보기"},
-};
-
 // --- State ---
 
 constexpr unity::Color kOrbitWhite{1.0f, 1.0f, 1.0f, 1.0f};
@@ -210,29 +202,11 @@ void OrbitClicked(Il2CppObject* receiver, const MethodInfo*)
 
 // --- Words ---
 
-LanguageManager::Language OrbitLanguage()
-{
-  auto* manager = LanguageManager::Existing();
-  return manager ? manager->SelectedLanguage() : LanguageManager::Language::English;
-}
-
 // `text` in the game's language. In capitals, since some of the game's texts have no other form.
 std::string OrbitWords(const OrbitText& text)
 {
-  if (!text.identifier)
-    return text.english;
-  const auto context = il2cpp::GcHandle::Strong(LocaleTextContext::New(text.identifier, text.category));
-  auto*      words   = context.Get<LocaleTextContext>();
-  // A text the locale lacks comes back as its identifier.
-  const auto found = words ? il2cpp::ToUtf8(Localizer::Localise(words)) : std::string();
-  if (found.empty() || found == text.identifier)
-    return text.english;
-  auto capitals = il2cpp::ToUtf8(Localizer::Localise(words, false, 1));
-  // The game's capitals leave this letter small.
-  constexpr std::string_view kSharpS = "ß";
-  for (size_t at = 0; (at = capitals.find(kSharpS, at)) != std::string::npos; at += 2)
-    capitals.replace(at, kSharpS.size(), "SS");
-  return capitals;
+  return text.identifier ? GameText(text.identifier, text.category, text.english)
+                         : std::string(Translate(text.english));
 }
 
 std::string OrbitWarpWords(InstantWarpConfirmation answer)
@@ -248,12 +222,9 @@ std::string OrbitWarpWords(InstantWarpConfirmation answer)
   return fmt::format("{}: {}", OrbitWords(item->label), state);
 }
 
-const char* OrbitRootLabel(const OrbitMenu& menu)
-{
-  const auto  language = static_cast<size_t>(std::to_underlying(menu.language));
-  const auto& words    = kOrbitRootWords[language < std::size(kOrbitRootWords) ? language : 0];
-  return menu.right ? words.views : words.menu;
-}
+// The corner buttons' own labels, which the game has no text for.
+std::string_view OrbitRootLabel(const OrbitMenu& menu)
+{ return Translate(menu.right ? "VIEWS" : "MENU"); }
 
 // --- Building ---
 
@@ -480,7 +451,7 @@ OrbitMenu FindOrbitCorner(ThumbMenuViewController* corner)
 // Puts our button and its menu in the corner. False when they could not be made; the game's buttons then stay.
 bool BuildOrbitMenu(OrbitMenu& menu)
 {
-  menu.language   = OrbitLanguage();
+  menu.language   = GameLanguage();
   auto* found     = OrbitGameButton(menu, "LargeButton");
   auto* large     = found ? found->As<unity::RectTransform>() : nullptr;
   auto* parent    = large ? large->parent() : nullptr;
@@ -719,7 +690,7 @@ void OrbitMenusFrame()
     if (unity::ActiveAndEnabled(corner)
         && std::ranges::none_of(orbit_menus, [&](const auto& menu) { return menu.corner.Get() == corner; }))
       orbit_menus.push_back(FindOrbitCorner(corner));
-  const auto language = OrbitLanguage();
+  const auto language = GameLanguage();
   for (auto& menu : orbit_menus) {
     const bool on    = !menu.failed && (menu.right ? right : left);
     const bool built = unity::Alive(menu.host.Get());

@@ -9,6 +9,7 @@
 #include "features/repair_stage.h"
 #include "features/station_attack.h"
 #include "shortcuts.h"
+#include "translations.h"
 
 #include "game/app.h"
 #include "game/fleet.h"
@@ -761,8 +762,10 @@ void ShowOccupiedMining(PreScanTargetWidget* ship)
     occupied_resource_name = MiningResourceName(resource);
   }
   auto* data = slot->SlotData();
-  mining_info_label.Apply(label, occupied_node::MiningLine(occupied_resource_name, resource->Amount(),
-                                                           data ? data->PerHourRate() : 0, slot->TimeToDepletion()));
+  mining_info_label.Apply(
+      label, occupied_node::MiningLine(occupied_resource_name.empty() ? Translate("Mining") : occupied_resource_name,
+                                       resource->Amount(), data ? data->PerHourRate() : 0, slot->TimeToDepletion(),
+                                       Translate("{{amount}} left")));
 }
 
 void ClearOccupiedInspection()

@@ -3,6 +3,8 @@
 // fills it in, sizes it to its content, and puts it back for the game's next message.
 #include "features/settings_dialog.h"
 
+#include "features/game_language.h"
+
 #include "settings/native_boolean_callback.h"
 
 #include "game/settings.h"
@@ -83,7 +85,6 @@ void DropModDialogKeys()
 
 // --- State ---
 
-constexpr std::string_view kCloseModDialog = "CLOSE";
 constexpr std::string_view kModDialogHelpAction = "ModDialogHelpAction";
 
 // A part of the message box, and where the game had it.
@@ -172,7 +173,7 @@ bool FillModDialogText(MessageBoxViewController* view)
   const auto& dialog = *shown_mod_dialog.dialog;
   ShowModDialogText(view->text(), dialog.text);
   if (auto* button = view->leftButton(); unity::Alive(button))
-    ShowModDialogText(button->mainText(), kCloseModDialog);
+    ShowModDialogText(button->mainText(), GameText("shared_close_caps", "shared_common", "CLOSE"));
   if (dialog.action_label.empty())
     return true;
   auto* right = view->rightButton();
@@ -459,7 +460,8 @@ bool OpenModDialog(unity::Component* row, ModDialog dialog)
   context->SetDescription(LocaleTextContext::New(dialog.text));
   context->SetShowExitButton(true);
   context->SetCustomButtons(
-      NewModDialogButton(kCloseModDialog, GenericButtonContext::Appearance::Secondary),
+      NewModDialogButton(GameText("shared_close_caps", "shared_common", "CLOSE"),
+                         GenericButtonContext::Appearance::Secondary),
       two_buttons ? NewModDialogButton(dialog.action_label, GenericButtonContext::Appearance::Primary, false)
                   : nullptr);
   shown_mod_dialog.dialog   = std::move(dialog);

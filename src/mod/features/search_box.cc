@@ -1,6 +1,8 @@
 // The search box the mod builds for its own filters: those of search_boxes.cc and the Mod Settings page.
 #include "features/search_box.h"
 
+#include "translations.h"
+
 namespace
 {
 // A stretched child of `parent` with `inset` on every side. Inactive until the caller is done with it.
@@ -81,7 +83,7 @@ unity::TMP_InputField* CreateSearchBox(unity::RectTransform* parent, const char*
   auto* text = AddSearchText(area_rect, "Text", font_source, {0.92f, 0.94f, 0.96f, 1.0f}, text_object);
   if (!placeholder || !text)
     return nullptr;
-  placeholder->SetText("Search");
+  placeholder->SetText(Translate("Search"));
 
   auto* input = object->AddComponent<unity::TMP_InputField>();
   if (!input)

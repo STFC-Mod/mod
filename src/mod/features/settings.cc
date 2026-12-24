@@ -6,6 +6,7 @@
 // streamer.cc.
 #include "config.h"
 #include "features/features.h"
+#include "features/game_language.h"
 #include "features/search_box.h"
 #include "features/settings_about.h"
 #include "features/settings_dialog.h"
@@ -16,6 +17,7 @@
 #include "settings/catalog.h"
 #include "settings/native_boolean_callback.h"
 #include "text.h"
+#include "translations.h"
 
 #include "game/settings.h"
 
@@ -142,7 +144,8 @@ const Row* ModDrawerRowOf(DropdownDrawerOptionContext* option)
 std::string ModRowText(const ModRowRef& ref)
 {
   auto label = ref.row->DisplayLabel();
-  return ref.match && ref.row->page != mod_settings::kRootTitle ? std::format("{}: {}", ref.row->page, label) : label;
+  return ref.match && ref.row->page != mod_settings::kRootTitle ? std::format("{}: {}", Translate(ref.row->page), label)
+                                                                : label;
 }
 
 // --- Help and defaults ---
@@ -265,17 +268,18 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
   const bool is_default = mod_settings::IsDefault(*row);
   ModDialog  dialog{.title          = row->DisplayLabel(),
                     .text           = mod_settings::RowDetails(*row),
-                    .action_label   = is_default ? "ALREADY DEFAULT" : "USE DEFAULT",
+                    .action_label   = std::string(Translate(is_default ? "ALREADY DEFAULT" : "USE DEFAULT")),
                     .action_enabled = !is_default};
   dialog.action = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {
     auto*      shown = widget->Get<il2cpp::Object>();
     const auto prior = mod_row_helps.find(shown);
     if (!unity::Alive(shown) || prior == mod_row_helps.end() || prior->second.row != row)
-      return "This setting changed. Open its details and try again.";
+      return std::string(Translate("This setting changed. Open its details and try again."));
     if (!mod_settings::ResetRow(*row))
-      return "The settings file could not be changed. Check that it can be written, then try again.";
-    const auto help  = mod_row_helps.find(shown);
+      return std::string(
+          Translate("The settings file could not be changed. Check that it can be written, then try again."));
+    const auto help = mod_row_helps.find(shown);
     if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
       redraw(shown);
     return {};
@@ -714,7 +718,7 @@ void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
   TextEntry   entry;
   entry.title  = row->DisplayLabel();
   entry.value  = mod_settings::NumberText(number, mod_settings::NumberValue(*row));
-  entry.help   = std::format("{}\n{}", row->help, mod_settings::NumberLimits(number));
+  entry.help   = std::format("{}\n{}", Translate(row->help), mod_settings::NumberLimits(number));
   entry.refuse = [&number](const std::string& text) { return mod_settings::ParseNumber(number, text).error; };
   entry.save   = [row, &number,
                   held = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(widget))](const std::string& text) {
@@ -753,7 +757,7 @@ std::optional<std::string> PickModImage(std::future<std::string>& picked, bool p
 {
   try {
     if (press && !picked.valid())
-      picked = PickImageFile();
+      picked = PickImageFile(std::string(Translate("Choose a loading image")));
     if (!picked.valid() || picked.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
       return std::nullopt;
     auto path = picked.get();
@@ -769,11 +773,11 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
   TextEntry entry;
   entry.title  = row.DisplayLabel();
   entry.value  = mod_settings::TextValue(row);
-  entry.help   = row.help;
+  entry.help   = Translate(row.help);
   entry.refuse = text.refuse;
   entry.save   = [&row](const std::string& typed) { return mod_settings::SetText(row, typed); };
   if (text.image) {
-    entry.fill_label = "CHOOSE FILE";
+    entry.fill_label = Translate("CHOOSE FILE");
     entry.fill       = [picked = std::make_shared<std::future<std::string>>()](bool press) {
       return PickModImage(*picked, press);
     };
@@ -814,7 +818,7 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
     if (const auto* typed = std::get_if<mod_settings::Text>(&row->control)) {
       auto text = mod_settings::TextValue(*row);
       if (text.empty())
-        return std::string(typed->blank);
+        return std::string(Translate(typed->blank));
       // The row has no room for a whole path.
       return typed->image ? text.substr(text.find_last_of("/\\") + 1) : text;
     }
@@ -822,7 +826,7 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
       return mod_settings::KeysText(*row);
     const auto& labels = std::get<mod_settings::Choice>(row->control).labels;
     const auto  index  = mod_settings::ChoiceValue(*row);
-    return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(labels[index]) : std::string();
+    return index >= 0 && std::cmp_less(index, labels.size()) ? std::string(Translate(labels[index])) : std::string();
   }
   auto* drawer = option ? option->Drawer() : nullptr;
   auto* items  = drawer ? drawer->Items() : nullptr;
@@ -942,7 +946,7 @@ public:
     drawer_mod_row = nullptr;
     std::map<std::string_view, SettingsContainerContext*> pages;
     for (const auto& page : mod_settings::Pages()) {
-      auto* added = AddPage(page.parent.empty() ? staged : pages[page.parent], page.title);
+      auto* added = AddPage(page.parent.empty() ? staged : pages[page.parent], Translate(page.title));
       if (!added)
         return nullptr;
       pages[page.title] = added;
@@ -959,7 +963,7 @@ public:
                                         std::vector<il2cpp::Object*>& drawers)
   {
     matches_         = true;
-    auto*      page  = AddPage(staged, mod_settings::kRootTitle);
+    auto*      page  = AddPage(staged, Translate(mod_settings::kRootTitle));
     const bool built = page && std::ranges::all_of(rows, [&](const Row* row) { return Add(page, *row); });
     drawers          = std::move(added_drawers_);
     if (built)
@@ -1045,7 +1049,9 @@ private:
         drawer_get_ = DrawerDelegate(2, drawer_get.method());
       if (!drawer_set_)
         drawer_set_ = DrawerDelegate(1, drawer_set.method());
-      const std::vector<std::string_view> labels = choice ? choice->labels : std::vector<std::string_view>{row.label};
+      std::vector<std::string_view> labels = choice ? choice->labels : std::vector<std::string_view>{row.label};
+      for (auto& label : labels)
+        label = Translate(label);
       auto drawer = il2cpp::GcHandle::Strong(DropdownDrawerDataContext::New(labels, drawer_set_.Get<SettingsDelegate>(),
                                                                             drawer_get_.Get<SettingsDelegate>()));
       if (!drawer)
@@ -1105,7 +1111,7 @@ void AddModVersion(SettingsSectionDirector* director, SettingsContext* context, 
       if (!press || !get)
         return;
       context->Call<"AddButtonAndText", SettingsContext::AddButtonAndText>(
-          page, il2cpp::NewString(kModVersionLabel), il2cpp::NewString(copy->Identifier()),
+          page, il2cpp::NewString(Translate(kModVersionLabel)), il2cpp::NewString(copy->Identifier()),
           press.Get<SettingsDelegate>(), get.Get<SettingsDelegate>(), il2cpp::NewString(""));
       if (page->ChildCount() == before + 1)
         page->MoveLastChildAfter(game);
@@ -1252,7 +1258,7 @@ void ButtonAndTextOptionWidget_SetWidgetData_Hook(auto original, ButtonAndTextOp
   original(_this);
   StreamerMaskSettingsValue(_this);
   auto* context = _this->Context();
-  ShowModVersionLogo(_this, context && context->HasLabel(kModVersionLabel));
+  ShowModVersionLogo(_this, context && context->HasLabel(Translate(kModVersionLabel)));
 }
 
 // --- Settings search ---
@@ -1335,9 +1341,11 @@ void CollectSettingsResultOptions(SettingsOptionContext* option, std::vector<Set
   bool matches = parent_matches || mod_search.query.empty();
   if (!matches) {
     if (auto* label = option->Label()) {
-      const auto id   = label->Identifier();
-      const auto name = il2cpp::ToUtf8(LocaleUtilities::Localize(label));
-      matches        = SearchMatches(id, mod_search.query) || SearchMatches(name, mod_search.query);
+      const auto  id   = label->Identifier();
+      const auto  name = il2cpp::ToUtf8(LocaleUtilities::Localize(label));
+      const auto* row  = ModRowOf(option).row;
+      matches          = SearchMatches(id, mod_search.query) || SearchMatches(name, mod_search.query)
+                         || (row && mod_settings::RowMatches(*row, mod_search.query));
     }
   }
   if (auto* container = option->As<SettingsContainerContext>()) {
@@ -1367,10 +1375,11 @@ SettingsContainerContext* SettingsSearchResultsPage(SettingsContainerContext* sc
   auto       query   = SettingsContext::Delegate(factory, 3, director, settings_query.method());
   if (!query)
     return nullptr;
-  auto* page = context->Call<"AddCategory", SettingsContext::AddCategory>(
-      staged.Get<SettingsContainerContext>(), il2cpp::NewString("Search Results"),
-      il2cpp::NewString("Search Results"), query.Get<SettingsDelegate>());
-  if (!page || !page->HasLabel("Search Results"))
+  const auto title = GameText("emojis_group_search_results", "emojis", "Search Results", false);
+  auto*      page  = context->Call<"AddCategory", SettingsContext::AddCategory>(
+      staged.Get<SettingsContainerContext>(), il2cpp::NewString(title), il2cpp::NewString(title),
+      query.Get<SettingsDelegate>());
+  if (!page || !page->HasLabel(title))
     return nullptr;
   staged.Get<SettingsContainerContext>()->RemoveChild(page);
   if (staged.Get<SettingsContainerContext>()->ChildCount() != 0 || page->Parent())
@@ -1678,7 +1687,7 @@ void SettingsSectionDirector_AddGeneralSettings_Hook(auto original, SettingsSect
     return;
   mod_search.root_page = il2cpp::GcHandle::Weak(root);
   for (auto* child : *root->Children())
-    if (!child || child->HasLabel(mod_settings::kRootTitle))
+    if (!child || child->HasLabel(Translate(mod_settings::kRootTitle)))
       return;
   AddModVersion(_this, context, root);
 

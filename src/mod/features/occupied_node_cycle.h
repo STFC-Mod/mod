@@ -1,5 +1,7 @@
 #pragma once
 
+#include "translations.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -125,10 +127,14 @@ inline std::string ShortDuration(double seconds)
 
 // The node's mining data as one line for the occupant's card: "Parsteel | 12,345 left | 1,200/h | 3h 05m".
 // The rate and time are left out when unknown.
-inline std::string MiningLine(std::string_view resource, int64_t remaining, int64_t per_hour, double seconds_left)
+// `left` is how the amount left is written, for a translation.
+inline std::string MiningLine(std::string_view resource, int64_t remaining, int64_t per_hour, double seconds_left,
+                              std::string_view left = "{{amount}} left")
 {
   std::string line(resource.empty() ? "Mining" : resource);
-  line += " | " + GroupedNumber(static_cast<uint64_t>(std::max<int64_t>(remaining, 0))) + " left";
+  line +=
+      " | "
+      + translations::Fill(left, {{"amount", GroupedNumber(static_cast<uint64_t>(std::max<int64_t>(remaining, 0)))}});
   if (per_hour > 0)
     line += " | " + GroupedNumber(static_cast<uint64_t>(per_hour)) + "/h";
   if (const auto time = ShortDuration(seconds_left); !time.empty())
