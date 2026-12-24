@@ -350,7 +350,23 @@
       },
       "streamer_mode": {
         "label": "Modalità streamer",
-        "help": "Nasconde il nome del sistema, gran parte dell'ID giocatore e i nomi dei segnalibri nella chat, e tiene chiusa la chat laterale all'accesso."
+        "help": "Nasconde ciò che rivela agli spettatori chi sei e dove ti trovi. Le impostazioni Streamer scelgono che cosa."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer: nascondi il sistema",
+        "help": "In modalità streamer, mostra Nascosto al posto del nome e del livello del sistema nell'interfaccia."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer: nascondi l'ID giocatore",
+        "help": "In modalità streamer, mostra solo i primi e gli ultimi caratteri del tuo ID giocatore. Copia copia comunque l'ID intero."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer: nascondi i segnalibri",
+        "help": "In modalità streamer, riduce alla prima lettera i nomi dei segnalibri condivisi in chat."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer: tieni chiusa la chat laterale",
+        "help": "In modalità streamer, impedisce alla chat laterale dell'alleanza di aprirsi all'accesso."
       },
       "auto_open_chat": {
         "label": "Apri la chat alleanza all'accesso",
@@ -1109,7 +1125,8 @@
     "opc_safe_badge": "SICURO",
     "opc_safe": "OPC: sicuro",
     "opc_now": "OPC: ora",
-    "opc_unknown": "OPC: sconosciuto"
+    "opc_unknown": "OPC: sconosciuto",
+    "hidden_system": "Nascosto"
   },
   "orbit": {
     "menu": "MENU",

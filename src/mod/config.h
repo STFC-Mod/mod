@@ -340,9 +340,14 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
-    // Hides the system name, the player id and the names of bookmarks shared in chat, and keeps side chat from opening
-    // on login. -streamer on the command line turns it on.
-    bool streamer_mode = false;
+    // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
+    // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
+    // the names of bookmarks shared in chat, and side chat opening on login.
+    bool streamer_mode             = false;
+    bool streamer_hide_system      = true;
+    bool streamer_hide_player_id   = true;
+    bool streamer_hide_bookmarks   = true;
+    bool streamer_keep_chat_closed = true;
 
     // Side chat: its initial width in canvas units (0 keeps the game's), and opening it once per login.
     float default_chat_width = 0.0f;

@@ -350,7 +350,23 @@
       },
       "streamer_mode": {
         "label": "Mode streamer",
-        "help": "Masque le nom du système, la plus grande partie de l'ID de joueur et les noms de favoris dans la discussion, et garde la discussion latérale fermée à la connexion."
+        "help": "Masque ce qui indique aux spectateurs qui et où vous êtes. Les paramètres Streamer choisissent quoi."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer : masquer le système",
+        "help": "En mode streamer, affiche Masqué à la place du nom et du niveau du système dans l'interface."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer : masquer l'ID de joueur",
+        "help": "En mode streamer, n'affiche que les premiers et derniers caractères de votre ID de joueur. Copier copie toujours l'ID entier."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer : masquer les favoris",
+        "help": "En mode streamer, réduit à leur première lettre les noms des favoris partagés dans la discussion."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer : garder la discussion fermée",
+        "help": "En mode streamer, empêche la discussion latérale d'alliance de s'ouvrir à la connexion."
       },
       "auto_open_chat": {
         "label": "Discussion d'alliance à la connexion",
@@ -1109,7 +1125,8 @@
     "opc_safe_badge": "SÛR",
     "opc_safe": "OPC : sûr",
     "opc_now": "OPC : maintenant",
-    "opc_unknown": "OPC : inconnu"
+    "opc_unknown": "OPC : inconnu",
+    "hidden_system": "Masqué"
   },
   "orbit": {
     "menu": "MENU",

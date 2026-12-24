@@ -906,8 +906,20 @@ disable_veil_chat = false
 # Show player title rows in chat messages.
 show_player_title = true
 
-# Hide the system name and level in the HUD, most of the player ID (Copy still copies all of it) and the names of bookmarks shared in chat, which keep their first letter, and keep alliance side chat from opening on login. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
+# Hide what tells viewers who and where you are. The streamer_ settings below choose what. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
 streamer_mode = false
+
+# Hide the system name and level in the HUD while streamer_mode is on.
+streamer_hide_system = true
+
+# Show only the first and last characters of the player ID while streamer_mode is on. Copy still copies all of it.
+streamer_hide_player_id = true
+
+# Shorten the names of bookmarks shared in chat to their first letter while streamer_mode is on.
+streamer_hide_bookmarks = true
+
+# Keep alliance side chat from opening on login while streamer_mode is on.
+streamer_keep_chat_closed = true
 
 # Subgroup: Chest Purchases
 # -------------------------

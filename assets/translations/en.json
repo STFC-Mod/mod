@@ -350,7 +350,23 @@
       },
       "streamer_mode": {
         "label": "Streamer mode",
-        "help": "Hide the system name, most of the player ID and bookmark names in chat, and keep side chat closed on login."
+        "help": "Hide what tells viewers who and where you are. The Streamer settings choose what."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer: hide system name",
+        "help": "In streamer mode, show Hidden in place of the system name and level in the HUD."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer: hide player ID",
+        "help": "In streamer mode, show only the first and last characters of your player ID. Copy still copies all of it."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer: hide bookmark names",
+        "help": "In streamer mode, shorten the names of bookmarks shared in chat to their first letter."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer: keep side chat closed",
+        "help": "In streamer mode, keep alliance side chat from opening on login."
       },
       "auto_open_chat": {
         "label": "Open alliance chat on login",
@@ -1109,7 +1125,8 @@
     "opc_safe_badge": "SAFE",
     "opc_safe": "OPC: Safe",
     "opc_now": "OPC: Now",
-    "opc_unknown": "OPC: Unknown"
+    "opc_unknown": "OPC: Unknown",
+    "hidden_system": "Hidden"
   },
   "orbit": {
     "menu": "MENU",
