@@ -72,6 +72,9 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - Hide Galaxy or Veil Chat, and player titles under chat names. Set supported HUD buttons to automatic, always shown, or always hidden.
 - Open alliance side chat once per login, once the station and chat have finished loading, and set side chat's
   starting width. Both are off by default.
+- Turn on streamer mode to hide the system name, most of your player ID and the names of bookmarks shared in chat, and
+  to keep side chat closed on login. Each has its own `ui.streamer_` setting, on by default. Streamer mode itself is off
+  until you turn it on or start the game with `-streamer`.
 - Hide **Exchange All** in the artifact-shards popup while retaining single exchanges.
 - List avatars, frames, and player titles marked new first on the avatar selection screen. This is off by default.
 - Restore the native **Research** actions on Alliance Games Store items, and refresh the store's currencies and

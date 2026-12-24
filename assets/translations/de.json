@@ -350,7 +350,23 @@
       },
       "streamer_mode": {
         "label": "Streamer-Modus",
-        "help": "Verbirgt den Systemnamen, den Großteil der Spieler-ID und Lesezeichennamen im Chat und lässt den Seitenchat beim Anmelden geschlossen."
+        "help": "Verbirgt, was Zuschauern verrät, wer und wo du bist. Die Streamer-Einstellungen legen fest, was."
+      },
+      "streamer_hide_system": {
+        "label": "Streamer: Systemnamen verbergen",
+        "help": "Zeigt im Streamer-Modus „Verborgen“ anstelle von Name und Stufe des Systems im HUD."
+      },
+      "streamer_hide_player_id": {
+        "label": "Streamer: Spieler-ID verbergen",
+        "help": "Zeigt im Streamer-Modus nur die ersten und letzten Zeichen deiner Spieler-ID. Kopieren kopiert weiterhin die ganze ID."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "Streamer: Lesezeichen verbergen",
+        "help": "Kürzt im Streamer-Modus die Namen im Chat geteilter Lesezeichen auf den ersten Buchstaben."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "Streamer: Seitenchat geschlossen halten",
+        "help": "Verhindert im Streamer-Modus, dass sich der Allianz-Seitenchat beim Anmelden öffnet."
       },
       "auto_open_chat": {
         "label": "Allianzchat beim Anmelden öffnen",
@@ -1109,7 +1125,8 @@
     "opc_safe_badge": "SICHER",
     "opc_safe": "OPC: sicher",
     "opc_now": "OPC: jetzt",
-    "opc_unknown": "OPC: unbekannt"
+    "opc_unknown": "OPC: unbekannt",
+    "hidden_system": "Verborgen"
   },
   "orbit": {
     "menu": "MENÜ",

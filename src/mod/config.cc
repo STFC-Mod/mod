@@ -989,6 +989,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "show_player_title", u.show_player_title);
   r.Read("ui", "streamer_mode", u.streamer_mode);
+  r.Read("ui", "streamer_hide_system", u.streamer_hide_system);
+  r.Read("ui", "streamer_hide_player_id", u.streamer_hide_player_id);
+  r.Read("ui", "streamer_hide_bookmarks", u.streamer_hide_bookmarks);
+  r.Read("ui", "streamer_keep_chat_closed", u.streamer_keep_chat_closed);
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);

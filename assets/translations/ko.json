@@ -350,7 +350,23 @@
       },
       "streamer_mode": {
         "label": "스트리머 모드",
-        "help": "항성계 이름, 플레이어 ID 대부분, 채팅의 즐겨찾기 이름을 숨기고, 로그인할 때 측면 채팅을 닫아 둡니다."
+        "help": "시청자가 내가 누구이고 어디에 있는지 알 수 있는 정보를 숨깁니다. 숨길 항목은 스트리머 설정에서 선택합니다."
+      },
+      "streamer_hide_system": {
+        "label": "스트리머: 항성계 이름 숨기기",
+        "help": "스트리머 모드에서 HUD의 항성계 이름과 레벨 대신 '숨김'을 표시합니다."
+      },
+      "streamer_hide_player_id": {
+        "label": "스트리머: 플레이어 ID 숨기기",
+        "help": "스트리머 모드에서 플레이어 ID의 처음과 마지막 몇 글자만 표시합니다. 복사하면 전체 ID가 복사됩니다."
+      },
+      "streamer_hide_bookmarks": {
+        "label": "스트리머: 즐겨찾기 이름 숨기기",
+        "help": "스트리머 모드에서 채팅에 공유된 즐겨찾기 이름을 첫 글자로 줄입니다."
+      },
+      "streamer_keep_chat_closed": {
+        "label": "스트리머: 측면 채팅 닫아 두기",
+        "help": "스트리머 모드에서 로그인할 때 동맹 측면 채팅이 열리지 않게 합니다."
       },
       "auto_open_chat": {
         "label": "로그인 시 동맹 채팅 열기",
@@ -1109,7 +1125,8 @@
     "opc_safe_badge": "안전",
     "opc_safe": "OPC: 안전",
     "opc_now": "OPC: 초과",
-    "opc_unknown": "OPC: 알 수 없음"
+    "opc_unknown": "OPC: 알 수 없음",
+    "hidden_system": "숨김"
   },
   "orbit": {
     "menu": "메뉴",

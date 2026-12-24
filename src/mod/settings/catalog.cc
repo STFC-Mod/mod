@@ -522,8 +522,16 @@ namespace
         // Chat
         TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
         TOGGLE(kChat, ui, streamer_mode, "Streamer mode", kReopen,
-               "Hide the system name, most of the player ID and bookmark names in chat, and keep side chat closed on "
-               "login."),
+               "Hide what tells viewers who and where you are. The Streamer settings choose what."),
+        TOGGLE(kChat, ui, streamer_hide_system, "Streamer: hide system name", kReopen,
+               "In streamer mode, show Hidden in place of the system name and level in the HUD."),
+        TOGGLE(kChat, ui, streamer_hide_player_id, "Streamer: hide player ID", kReopen,
+               "In streamer mode, show only the first and last characters of your player ID. Copy still copies all "
+               "of it."),
+        TOGGLE(kChat, ui, streamer_hide_bookmarks, "Streamer: hide bookmark names", kReopen,
+               "In streamer mode, shorten the names of bookmarks shared in chat to their first letter."),
+        TOGGLE(kChat, ui, streamer_keep_chat_closed, "Streamer: keep side chat closed", kLive,
+               "In streamer mode, keep alliance side chat from opening on login."),
         TOGGLE(kChat, ui, auto_open_chat, "Open alliance chat on login", kLive,
                "Open the alliance side chat once per login."),
         NUMBER(kChat, ui, default_chat_width, "Side chat width", kReopen, "", 0.0f, 1500.0f, 25.0f,
