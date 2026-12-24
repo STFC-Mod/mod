@@ -386,8 +386,8 @@ public:
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
-    bool orbit_menu_left  = false;
-    bool orbit_menu_right = false;
+    bool orbit_menu_left  = true;
+    bool orbit_menu_right = true;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.

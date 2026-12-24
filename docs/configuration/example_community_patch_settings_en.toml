@@ -1025,10 +1025,10 @@ officer_reset_buttons = true
 officer_sort = true
 
 # Replace the Alliance and Inbox buttons in the bottom left corner with one button that opens a ring of shortcuts.
-orbit_menu_left = false
+orbit_menu_left = true
 
 # Replace the view buttons in the bottom right corner with one button that opens a ring of views, such as Galaxy and Haven.
-orbit_menu_right = false
+orbit_menu_right = true
 
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
