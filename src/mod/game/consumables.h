@@ -34,6 +34,9 @@ struct ConsumableItemsViewController : unity::Behaviour {
   // The selected slot's category, the header's title.
   TextLocalizer* selectedCategoryText()
   { return Field<"_selectedCategoryText", TextLocalizer*>(); }
+  // The red Clear button left of the store button. It stays active while hidden, faded out by its parent's CanvasGroup.
+  unity::Component* clearSlotButton()
+  { return Field<"_clearSlotButton", unity::Component*>(); }
   unity::Component* storeButton()
   { return Field<"_storeButton", unity::Component*>(); }
   ConsumableLocaleSettings* consumableLocaleSettings()
