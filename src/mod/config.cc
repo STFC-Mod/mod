@@ -886,11 +886,6 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("graphics", "ui_scale_ship", g.ui_scale_ship);
   r.Read("graphics", "ui_scale_viewer", g.ui_scale_viewer);
   r.Read("graphics", "zoom", g.zoom);
-  // Honor the old switch until the player chooses a theme.
-  if (!r.Node("graphics", "haven_theme")) {
-    if (auto winter = r.Node("graphics", "use_haven_winter_theme").value<bool>())
-      g.haven_theme = *winter ? HavenStyle::kWinter : HavenStyle::kDefault;
-  }
   r.Choose("graphics", "haven_theme", g.haven_theme, kHavenStyles);
   r.ReadValid("graphics", "haven_zoom", g.haven_zoom, [](float v) { return std::isfinite(v) && v >= 0.0f; });
   r.ReadValid("graphics", "interior_zoom_scale", g.interior_zoom_scale,

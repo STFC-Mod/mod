@@ -196,15 +196,16 @@ int main()
 
     const auto* theme = mod_settings::FindRow("mod.graphics.haven_theme");
     Check(theme && std::get<mod_settings::Choice>(theme->control).labels.size() == 2, "Haven has two themes");
-    write_bytes("[graphics]\nuse_haven_winter_theme = false\n");
-    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 0, "the old switch can disable winter");
-    write_bytes("[graphics]\nuse_haven_winter_theme = true\n");
-    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 1, "the old switch can enable winter");
-    write_bytes("[graphics]\nuse_haven_winter_theme = true\nhaven_theme = 'default'\n");
-    Check(Config::Reload() && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
-          "an explicit Haven theme takes precedence over the old switch");
+    write_bytes("[control]\nsave_settings = true\n[graphics]\nhaven_theme = 'default'\n");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 0, "the selector reads Default from TOML");
     Check(mod_settings::SetChoice(*theme, 1) && Config::Get().graphics.haven_theme == HavenStyle::kWinter,
           "Winter applies live");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 1, "Winter survives a reload");
+    const auto saved_theme = toml::parse_file(path.string());
+    const auto theme_vars  = toml::parse_file((directory / vars_name).string());
+    Check(saved_theme["graphics"]["haven_theme"].value_or(std::string{}) == "winter"
+              && theme_vars["graphics"]["haven_theme"].value_or(std::string{}) == "winter",
+          "the settings and runtime vars agree on the Haven theme");
     Check(mod_settings::SetChoice(*theme, 0) && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
           "Default restores the original Haven live");
 
