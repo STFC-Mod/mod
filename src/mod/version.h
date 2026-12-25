@@ -6,8 +6,8 @@
 // clang-format off
 #define VERSION_MAJOR               2
 #define VERSION_MINOR               0
-#define VERSION_REVISION            0
-#define VERSION_PATCH               0
+#define VERSION_REVISION            1
+#define VERSION_PATCH               1
 #ifndef VERSION_COMMIT_HASH
 #define VERSION_COMMIT_HASH         ""
 #endif
