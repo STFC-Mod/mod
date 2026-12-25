@@ -206,8 +206,10 @@ constexpr ScreenShortcut kScreens[] = {
     {Action::kShowExoComp, Goto<SectionID::Consumables>},
     {Action::kShowDaily, Goto<SectionID::Missions_DailyGoals>},
     {Action::kShowGifts, Goto<SectionID::Shop_List>},
-    {Action::kShowAlliance, Goto<SectionID::Alliance_Main>},
-    {Action::kShowAllianceHelp, Goto<SectionID::Alliance_Help>},
+    // These two screens need the player's alliance profile, which the game's own handlers pass to them. Without it, the
+    // first visit shows a blank alliance.
+    {Action::kShowAlliance, Native<"OnAllianceAction">},
+    {Action::kShowAllianceHelp, Native<"OnHelpAllianceAction">},
     {Action::kShowAllianceArmada, Goto<SectionID::Alliance_Armadas>},
     {Action::kShowSettings, ShowSettings},
     {Action::kShowShips, [] { OpenManageShips(); }, false},
