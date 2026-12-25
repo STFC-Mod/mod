@@ -30,6 +30,7 @@
     "windows_notifications": "Windowsの通知"
   },
   "values": {
+    "winter": "冬",
     "on": "オン",
     "off": "オフ",
     "none": "なし",
@@ -492,9 +493,9 @@
         "label": "背景の惑星の倍率",
         "help": "星系の背景にある惑星の倍率です。"
       },
-      "use_haven_winter_theme": {
-        "label": "ヘイブンの冬テーマ",
-        "help": "ヘイブンを雪で覆い、凍った水面、クリスマスツリー、舞い落ちる雪を加えます。"
+      "haven_theme": {
+        "label": "ヘイブンのテーマ",
+        "help": "通常のヘイブンと、雪や氷、飾り付けた木々のある冬景色から選べます。"
       },
       "galactic_anomaly_timer": {
         "label": "銀河異常のタイマー",

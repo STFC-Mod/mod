@@ -30,6 +30,7 @@
     "windows_notifications": "Notificações do Windows"
   },
   "values": {
+    "winter": "Inverno",
     "on": "Ativado",
     "off": "Desativado",
     "none": "Nenhum",
@@ -492,9 +493,9 @@
         "label": "Escala do planeta de fundo",
         "help": "Escala do planeta ao fundo do sistema."
       },
-      "use_haven_winter_theme": {
-        "label": "Tema de inverno do Haven",
-        "help": "Cobre o Haven de neve, com água congelada, árvores de Natal e flocos caindo."
+      "haven_theme": {
+        "label": "Tema do Haven",
+        "help": "Escolha o visual original do Haven ou uma paisagem de inverno com neve, gelo e árvores decoradas."
       },
       "galactic_anomaly_timer": {
         "label": "Cronômetro da anomalia galáctica",
