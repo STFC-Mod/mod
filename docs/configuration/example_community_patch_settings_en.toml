@@ -276,7 +276,7 @@ default_system_zoom = 1750.0
 galaxy_pan_speed = 1
 
 # "default" shows the original Haven. "winter" adds snow, ice and decorated trees only you see.
-# If omitted, the mod uses "winter".
+# If omitted, the mod uses "default".
 haven_theme = "default"
 
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.
