@@ -412,8 +412,7 @@ bool ActOnPreScan(PreScanTargetWidget* pre_scan, const FleetPress& pressed, Flee
   return false;
 }
 
-// Acts on whatever other viewer is open: a mining node, a system node, or an empty spot in space. Returns true
-// when the press was used.
+// Acts on the remaining viewers and navigation cards. Returns true when the press was used.
 bool ActOnViewer(const FleetPress& pressed)
 {
   if (auto* mine = unity::Newest<MiningObjectViewerWidget>(); TargetShown(mine, pressed)) {
@@ -447,6 +446,13 @@ bool ActOnViewer(const FleetPress& pressed)
   auto* navigation = unity::Newest<NavigationInteractionUIViewController>();
   if (!navigation || !pressed.primary)
     return false;
+
+  // Mission waypoints have a separate GO button. A rejected press must not reuse the last ordinary destination.
+  if (auto* mission = navigation->missionLocationWidget(); mission && mission->IsShown()) {
+    if (auto* button = mission->SetCourseButton())
+      button->Press();
+    return true;
+  }
 
   auto* armada = unity::Newest<ArmadaObjectViewerWidget>();
   if (!ArmadaViewerShown(armada)) {

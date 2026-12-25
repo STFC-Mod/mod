@@ -211,6 +211,15 @@ struct SetCourseWidget : unity::Behaviour {
   { return Field<"_joinWaveDefenseButton", SemaphoreButtonListener*>(); }
 };
 
+struct MissionLocationWidget : Widget<NavigationInteractionUIContext> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "MissionLocationWidget">;
+
+  bool IsShown()
+  { return Field<"_isVisible", bool>() && isActiveAndEnabled(); }
+  SemaphoreButtonListener* SetCourseButton()
+  { return Get<"SetCourseButton", SemaphoreButtonListener*>(); }
+};
+
 struct ObjectViewerBaseWidget;
 struct ParentObjectViewerLoadAndShow : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ObjectViewer", "ParentObjectViewerLoadAndShow">;
@@ -226,6 +235,8 @@ struct NavigationInteractionUIViewController : il2cpp::Object {
 
   NavigationInteractionUIContext* CanvasContext()
   { return Get<"CanvasContext", NavigationInteractionUIContext*>(); }
+  MissionLocationWidget* missionLocationWidget()
+  { return Field<"_missionLocationWidget", MissionLocationWidget*>(); }
   ParentObjectViewerLoadAndShow* objectViewerLoadAndShow()
   { return Field<"_objectViewerLoadAndShow", ParentObjectViewerLoadAndShow*>(); }
 
