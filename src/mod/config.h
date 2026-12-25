@@ -393,6 +393,8 @@ public:
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
     bool orbit_menu_left  = true;
     bool orbit_menu_right = true;
+    // Use the mod's Galaxy shortcut instead of the HUD button in the right orbit menu.
+    bool orbit_galaxy_shortcut = false;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.

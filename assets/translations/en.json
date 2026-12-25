@@ -126,6 +126,10 @@
         "label": "Left orbit menu",
         "help": "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."
       },
+      "orbit_galaxy_shortcut": {
+        "label": "Use Galaxy shortcut in orbit menu",
+        "help": "Open Galaxy with the mod shortcut (G by default) instead of the HUD button."
+      },
       "orbit_menu_right": {
         "label": "Right orbit menu",
         "help": "Replace the system, galaxy and station buttons with one button that opens a ring of views."

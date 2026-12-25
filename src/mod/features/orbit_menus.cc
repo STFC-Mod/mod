@@ -628,6 +628,22 @@ void SetOrbitMenuOpen(OrbitMenu& menu, bool open)
     panel->SetActive(false);
 }
 
+// The right corner reuses its buttons for different destinations. Look up the current binding on each press.
+unity::Button* OrbitGalaxyButton(const OrbitMenu& menu)
+{
+  auto* corner = menu.corner.Get<ThumbMenuViewController>();
+  auto* object = unity::Alive(corner) ? corner->gameObject() : nullptr;
+  if (!object)
+    return nullptr;
+  for (auto* widget : il2cpp::Items(object->GetComponentsInChildren<SectionChangeActionWidget>(false))) {
+    auto* context = widget ? widget->Context() : nullptr;
+    auto* action  = context ? context->As<SectionChangeAction>() : nullptr;
+    if (action && action->sectionID() == SectionID::Navigation_Galaxy)
+      return widget->button();
+  }
+  return nullptr;
+}
+
 void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
 {
   if (item.action == Action::kToggleAutoConfirmInstantWarp) {
@@ -635,13 +651,19 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     CycleInstantWarpConfirmation();
     return;
   }
-  auto* game   = OrbitGameButton(menu, item.game_button);
-  auto* button = game ? game->gameObject()->GetComponent<unity::Button>() : nullptr;
+  const bool hud_galaxy = item.action == Action::kShowGalaxy && !Config::Get().ui.orbit_galaxy_shortcut;
+  auto*      game       = OrbitGameButton(menu, item.game_button);
+  auto*      button     = game ? game->gameObject()->GetComponent<unity::Button>() : nullptr;
+  if (hud_galaxy)
+    button = OrbitGalaxyButton(menu);
   SetOrbitMenuOpen(menu, false);
   if (unity::ActiveAndEnabled(button) && button->IsInteractable())
     button->Press();
-  else
+  else if (!hud_galaxy)
     OpenScreen(item.action);
+  else if (!button)
+    // Some views have no Galaxy button. Change sections without restoring the shortcut's saved camera.
+    NavigationSectionManager::ChangeNavigationSection(SectionID::Navigation_Galaxy);
 }
 
 void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
