@@ -194,6 +194,20 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
+    const auto* theme = mod_settings::FindRow("mod.graphics.haven_theme");
+    Check(theme && std::get<mod_settings::Choice>(theme->control).labels.size() == 2, "Haven has two themes");
+    write_bytes("[graphics]\nuse_haven_winter_theme = false\n");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 0, "the old switch can disable winter");
+    write_bytes("[graphics]\nuse_haven_winter_theme = true\n");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 1, "the old switch can enable winter");
+    write_bytes("[graphics]\nuse_haven_winter_theme = true\nhaven_theme = 'default'\n");
+    Check(Config::Reload() && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
+          "an explicit Haven theme takes precedence over the old switch");
+    Check(mod_settings::SetChoice(*theme, 1) && Config::Get().graphics.haven_theme == HavenStyle::kWinter,
+          "Winter applies live");
+    Check(mod_settings::SetChoice(*theme, 0) && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
+          "Default restores the original Haven live");
+
     const auto* galaxy = mod_settings::FindRow("mod.ui.orbit_galaxy_shortcut");
     write_bytes("[ui]\n");
     Check(Config::Reload() && !Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy defaults to the HUD button");

@@ -275,9 +275,9 @@ default_system_zoom = 1750.0
 # Galaxy-view panning speed multiplier.
 galaxy_pan_speed = 1
 
-# Cover your Haven in snow, with frozen water, Christmas trees and falling snowflakes.
-# Only you see it.
-use_haven_winter_theme = false
+# "default" shows the original Haven. "winter" adds snow, ice and decorated trees only you see.
+# If omitted, the old use_haven_winter_theme switch still applies. With neither setting, winter is on.
+haven_theme = "default"
 
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.
 haven_zoom = 4000.0
