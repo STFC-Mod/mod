@@ -1150,7 +1150,9 @@
     "exterior": "AUSSEN",
     "interior": "INNEN",
     "haven": "HAVEN",
-    "off": "AUS"
+    "off": "AUS",
+    "on": "EIN",
+    "attack_queue": "ANGRIFFS-WARTESCHLANGE"
   },
   "tips": {
     "customize": "Schon gewusst? In der Einstellungsdatei der Community Mod kannst du Zoom-Voreinstellungen, Kürzel und die Größe der Oberfläche an deinen Spielstil anpassen.",

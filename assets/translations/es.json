@@ -1150,7 +1150,9 @@
     "exterior": "EXTERIOR",
     "interior": "INTERIOR",
     "haven": "HAVEN",
-    "off": "NO"
+    "off": "NO",
+    "on": "SÍ",
+    "attack_queue": "COLA DE ATAQUE"
   },
   "tips": {
     "customize": "¿Lo sabías? Puedes personalizar los preajustes de zoom, los atajos y la escala de la interfaz en el archivo de ajustes del mod de la comunidad para adaptarlo a tu estilo de juego.",

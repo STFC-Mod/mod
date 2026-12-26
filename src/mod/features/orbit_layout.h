@@ -25,13 +25,14 @@ struct Layout {
 inline constexpr float kSpacing = 118.0f;
 
 // Spreads `count` buttons over quarter circles, from straight up to level with the corner button. A few share one
-// ring; more fill rings of 3, 7 and then up to 10.
+// ring; more fill rings of 4, 7 and then up to 10. The inner of several is wider, so that the last label but one stays
+// clear of the button level with the corner.
 inline Layout Arrange(int count)
 {
-  constexpr float kFirstRadius = 215.0f, kRingGap = 155.0f, kMargin = 95.0f;
+  constexpr float kFirstRadius = 215.0f, kInnerRadius = 256.0f, kRingGap = 155.0f, kMargin = 95.0f;
   constexpr float kQuarter = std::numbers::pi_v<float> / 2.0f;
   constexpr int   kOneRing = 5;
-  constexpr int   kRings[] = {3, 7, 10};
+  constexpr int   kRings[] = {4, 7, 10};
   Layout          layout;
   float           radius = 0.0f;
   for (size_t ring = 0; count > 0; ++ring) {

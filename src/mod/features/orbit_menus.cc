@@ -53,6 +53,7 @@ enum class OrbitIcon : int32_t {
   Haven       = 12,
   Views       = 13,
   Disc        = 14,
+  AttackQueue = 15,
 };
 
 // One of the game's own texts, and the English shown when its locale has no such text.
@@ -80,6 +81,7 @@ constexpr OrbitItem kOrbitShortcuts[] = {
     {{"game_settings_quality_auto", "game_settings", "AUTO"},
      OrbitIcon::InstantWarp,
      Action::kToggleAutoConfirmInstantWarp},
+    {{"attack_queue_tooltip_title", "hud", "ATTACK QUEUE"}, OrbitIcon::AttackQueue, Action::kToggleQueue},
     {{"research_screen_title", "research", "RESEARCH"}, OrbitIcon::Research, Action::kShowResearch},
     {{"away_teams_title", "away_teams", "AWAY TEAMS"}, OrbitIcon::AwayTeams, Action::kShowAwayTeam},
     {{"officer_screen_title", "fleet_commander", "COMMANDERS"}, OrbitIcon::Commanders, Action::kShowCommander},
@@ -112,16 +114,19 @@ constexpr OrbitItem kOrbitViews[] = {
     {{nullptr, nullptr, "HAVEN"}, OrbitIcon::Haven, Action::kShowHaven, nullptr, SectionID::Starbase_Planetary},
 };
 
-// What the instant warp button answers prompts with.
-constexpr OrbitText kOrbitWarpOff{"game_settings_option_off", "game_settings", "OFF"};
+// The states of the buttons that show one. The first three are what instant warp answers prompts with.
+constexpr OrbitText kOrbitOff{"game_settings_option_off", "game_settings", "OFF"};
 constexpr OrbitText kOrbitWarpWarp{"fleetbar_in_warp", "fleet_bar", "WARP"};
 constexpr OrbitText kOrbitWarpJump{"navigation_viewer_set_course_instant", "navigation", "JUMP"};
+constexpr OrbitText kOrbitOn{"game_settings_option_on", "game_settings", "ON"};
 
 // --- State ---
 
 constexpr unity::Color kOrbitWhite{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr unity::Color kOrbitNavy{0.09f, 0.17f, 0.45f, 1.0f};
 constexpr unity::Color kOrbitPink{1.0f, 0.74f, 0.85f, 1.0f};
+constexpr unity::Color kOrbitGreen{0.08f, 0.42f, 0.19f, 1.0f};
+constexpr unity::Color kOrbitMaroon{0.45f, 0.06f, 0.14f, 1.0f};
 constexpr unity::Color kOrbitDark{0.08f, 0.10f, 0.22f, 1.0f};
 constexpr unity::Color kOrbitFaded{1.0f, 1.0f, 1.0f, 0.35f};
 
@@ -176,6 +181,7 @@ struct OrbitMenu {
   float                                  progress = 0.0f;
   SectionID                              opened_in{};
   std::optional<InstantWarpConfirmation> warp_shown;
+  std::optional<bool>                    queue_shown;
 };
 
 // Never destroyed: freeing a GC handle in a static destructor can run after the runtime has shut down.
@@ -211,7 +217,7 @@ std::string OrbitWords(const OrbitText& text)
 
 std::string OrbitWarpWords(InstantWarpConfirmation answer)
 {
-  auto state = OrbitWords(answer == InstantWarpConfirmation::kNone   ? kOrbitWarpOff
+  auto state = OrbitWords(answer == InstantWarpConfirmation::kNone   ? kOrbitOff
                           : answer == InstantWarpConfirmation::kJump ? kOrbitWarpJump
                                                                      : kOrbitWarpWarp);
   // The game's word for a ship in warp ends in a colon, for the time that follows it.
@@ -496,6 +502,7 @@ void RemoveOrbitMenu(OrbitMenu& menu)
   menu.host.Reset();
   menu.open = false;
   menu.warp_shown.reset();
+  menu.queue_shown.reset();
   menu.buttons.clear();
   menu.badges.clear();
   menu.hidden.clear();
@@ -522,6 +529,24 @@ void ShowOrbitWarp(OrbitMenu& menu)
   frame->SetColor(off ? kOrbitWhite : jump ? kOrbitPink : kOrbitNavy);
   button.icon.Get<unity::Image>()->SetColor(jump ? kOrbitDark : kOrbitWhite);
   button.label.Get<unity::TMP_Text>()->SetText(OrbitWarpWords(answer));
+}
+
+// Colours the attack queue button by whether the queue is on.
+void ShowOrbitQueue(OrbitMenu& menu)
+{
+  const bool on = Config::Get().control.queue_enabled;
+  if (menu.queue_shown == on)
+    return;
+  menu.queue_shown = on;
+  const auto item  = std::ranges::find(menu.items, Action::kToggleQueue, &OrbitItem::action);
+  if (item == menu.items.end())
+    return;
+  const auto& button = menu.buttons[static_cast<size_t>(item - menu.items.begin())];
+  auto*       frame  = button.frame.Get<unity::Image>();
+  frame->SetSprite(OrbitIconSprite(OrbitIcon::Disc));
+  frame->SetColor(on ? kOrbitGreen : kOrbitMaroon);
+  button.label.Get<unity::TMP_Text>()->SetText(
+      fmt::format("{}: {}", OrbitWords(item->label), OrbitWords(on ? kOrbitOn : kOrbitOff)));
 }
 
 // Moves the buttons out from the corner button; `progress` runs from 0 to 1.
@@ -606,7 +631,7 @@ void SetOrbitMenuOpen(OrbitMenu& menu, bool open)
       const auto& item   = menu.items[i];
       const auto& button = menu.buttons[i];
       // Read on each opening, since the game can still be loading its texts when the corner is built.
-      if (item.action != Action::kToggleAutoConfirmInstantWarp)
+      if (item.action != Action::kToggleAutoConfirmInstantWarp && item.action != Action::kToggleQueue)
         button.label.Get<unity::TMP_Text>()->SetText(OrbitWords(item.label));
       if (item.view) {
         const bool here = *item.view == menu.opened_in;
@@ -620,7 +645,9 @@ void SetOrbitMenuOpen(OrbitMenu& menu, bool open)
         button.icon.Get<unity::Image>()->SetSprite(image->sprite());
     }
     menu.warp_shown.reset();
+    menu.queue_shown.reset();
     ShowOrbitWarp(menu);
+    ShowOrbitQueue(menu);
     FitOrbitArea(menu);
     SpreadOrbitMenu(menu);
   }
@@ -661,6 +688,10 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
   if (item.action == Action::kToggleAutoConfirmInstantWarp) {
     // Stays open, to show the new state or step again.
     CycleInstantWarpConfirmation();
+    return;
+  }
+  if (item.action == Action::kToggleQueue) {
+    ToggleActionQueue();
     return;
   }
   if (item.action == Action::kShowGalaxy) {
@@ -704,6 +735,7 @@ void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
     return;
   }
   ShowOrbitWarp(menu);
+  ShowOrbitQueue(menu);
   if (menu.progress < 1.0f) {
     menu.progress = std::min(menu.progress + unity::Time::deltaTime() / kOrbitOpenTime, 1.0f);
     SpreadOrbitMenu(menu);
