@@ -84,6 +84,7 @@ namespace
       critical.push_back({{"tid", id}, {"score", score}});
     return {{"aid", instance.id()},
             {"template_id", instance.awayassignmenttemplateid()},
+            {"loca_id", instance.idrefs().locaid()},
             {"state", instance.state()},
             {"officer_ids", officers},
             {"job_uuid", instance.jobuuid()},
