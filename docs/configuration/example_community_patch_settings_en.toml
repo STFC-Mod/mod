@@ -1049,6 +1049,9 @@ orbit_menu_left = true
 # Replace the view buttons in the bottom right corner with one button that opens a ring of views, such as Galaxy and Haven.
 orbit_menu_right = true
 
+# Use the mod's Galaxy action (G) instead of the game's native action (Ctrl+G).
+orbit_galaxy_shortcut = false
+
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
 

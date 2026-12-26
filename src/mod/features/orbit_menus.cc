@@ -877,6 +877,11 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     CycleInstantWarpConfirmation();
     return;
   }
+  if (item.action == Action::kShowGalaxy) {
+    SetOrbitMenuOpen(menu, false);
+    OpenScreen(Config::Get().ui.orbit_galaxy_shortcut ? Action::kShowGalaxy : Action::kNativeShortcutGalaxy);
+    return;
+  }
   auto* game   = OrbitGameButton(menu, item.game_button);
   auto* button = game ? game->gameObject()->GetComponent<unity::Button>() : nullptr;
   SetOrbitMenuOpen(menu, false);

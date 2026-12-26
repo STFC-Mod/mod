@@ -194,6 +194,14 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
+    const auto* galaxy = mod_settings::FindRow("mod.ui.orbit_galaxy_shortcut");
+    write_bytes("[ui]\n");
+    Check(Config::Reload() && !Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy defaults to the native action");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
+    Check(Config::Reload() && Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy can use the shortcut");
+    Check(galaxy && mod_settings::SetToggle(*galaxy, false) && !Config::Get().ui.orbit_galaxy_shortcut,
+          "orbit Galaxy can switch back to the native action live");
+
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");
     const std::string queue_original = "# keep queue comment\n[control]\nsave_settings = false\n";
