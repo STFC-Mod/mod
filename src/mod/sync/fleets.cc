@@ -1,10 +1,12 @@
-// [sync] fleets: watches the fleet slots, sends one record per FleetState change, a full snapshot as a first sync,
-// and late re-reads after server updates. Everything that reads the game runs on the game thread from sync's frame
+// [sync] fleets: watches the fleet slots, sends one record per FleetState or crew change, a full snapshot as a first
+// sync, and late re-reads after server updates. Everything that reads the game runs on the game thread from sync's frame
 // work and only publishes; uploads stay on the target workers.
 
 #include "sync/sync.h"
 
 #include "game/fleet.h"
+#include "game/scan.h"
+#include "game/server.h"
 
 #include <spdlog/spdlog.h>
 
@@ -88,6 +90,33 @@ namespace
       out[key] = *value;
   }
 
+  // The first below decks seat, after the captain and the two bridge officers.
+  constexpr int32_t kFirstBelowDeckSeat = 3;
+
+  // The officers aboard by seat: the captain, the two bridge officers, then below decks. 0 is an empty seat, or one
+  // the ship's level has yet to unlock: the game does not crew it, though an officer can be left in it by a ship swap.
+  // Nothing when the client has no crew list.
+  std::optional<std::vector<int64_t>> Crew(FleetPlayerData* fleet)
+  {
+    auto* officers = fleet->FleetOfficersWithLockedCrew();
+    if (!officers)
+      return std::nullopt;
+    std::vector<int64_t> crew;
+    for (auto* officer : il2cpp::Items(officers))
+      crew.push_back(officer ? officer->Id() : 0);
+    auto*      hull  = fleet->Hull();
+    const auto level = fleet->Level();
+    // A hull lists its below decks seats only, counted from 1.
+    for (auto* slot : il2cpp::Items(hull ? hull->CrewSlots() : nullptr)) {
+      if (!slot || slot->Index() < 1 || level <= 0 || slot->UnlockLevel() <= level)
+        continue;
+      const auto seat = static_cast<size_t>(kFirstBelowDeckSeat + slot->Index() - 1);
+      if (seat < crew.size())
+        crew[seat] = 0;
+    }
+    return crew;
+  }
+
   // Absent objects and unset times are left out; members missing from the client read as zero.
   void AddLiveState(json& out, FleetPlayerData* fleet, FleetState state)
   {
@@ -150,13 +179,16 @@ namespace
   {
     auto fields = json::object();
     for (const auto* key : {"is_damaged", "is_destroyed", "is_repairing", "repair_due", "travel_due", "hull_damage",
-                            "mining_due", "node_id", "cargo_max"})
+                            "mining_due", "node_id", "cargo_max", "crew"})
       if (const auto it = record.find(key); it != record.end())
         fields[key] = *it;
     if (record.value("is_repairing", false))
       fields.erase("hull_damage");
     return std::hash<json>{}(fields);
   }
+
+  // The crew as last sent per fleet.
+  std::unordered_map<int64_t, std::optional<std::vector<int64_t>>> sent_crew;
 
   // Reads a FleetPlayerData that is valid for the current frame.
   json Record(int slot, FleetPlayerData* fleet, FleetState state, FleetState previous)
@@ -177,6 +209,9 @@ namespace
                 {"t", UnixSeconds()},
                 {"src", "client"}};
     AddLiveState(out, fleet, state);
+    const auto crew = Crew(fleet);
+    Put(out, "crew", crew);
+    sent_crew[fleet->Id()] = crew;
     sent_late[fleet->Id()] = LateFields(out);
     return out;
   }
@@ -245,10 +280,11 @@ namespace
 
   // --- Fleet watch ---
   //
-  // Every slot is read once a second. A state change of the fleet a slot already held is sent as a record. A slot
-  // that empties, fills or changes hands is not a transition: it schedules a snapshot once the slots have been quiet
-  // for kFleetSettle, which covers the client filling the slots over several frames after login. State changes seen
-  // while a snapshot is pending go out with it.
+  // Every slot is read once a second. A state change of the fleet a slot already held is sent as a record, and so is a
+  // new crew once two reads in a row agree on it, so filling the seats one by one is one record. A slot that empties,
+  // fills or changes hands is not a transition: it schedules a snapshot once the slots have been quiet for
+  // kFleetSettle, which covers the client filling the slots over several frames after login. Changes seen while a
+  // snapshot is pending go out with it.
 
   constexpr auto kFleetPollEvery = 1s;
   constexpr auto kFleetSettle    = 5s;
@@ -279,13 +315,19 @@ namespace
         }
         const auto id    = fleet->Id();
         const auto state = fleet->CurrentState();
+        auto       crew  = Crew(fleet);
         if (known.fleet_id != id) {
           Moved(now, slot, id);
-          known = {id, state};
+          known = {id, state, std::move(crew)};
           continue;
         }
-        if (known.state == state)
+        const bool crew_settled = known.crew == crew;
+        known.crew              = std::move(crew);
+        if (known.state == state) {
+          if (crew_settled && known.crew && !snapshot_at_ && known.crew != sent_crew[id])
+            Append(json::array({Record(slot, fleet, state, fleet->PreviousState())}), false);
           continue;
+        }
         const auto before = std::exchange(known.state, state);
         if (!snapshot_at_)
           Append(json::array({Record(slot, fleet, state, before)}), false);
@@ -299,8 +341,9 @@ namespace
 
   private:
     struct Slot {
-      int64_t    fleet_id = 0;
-      FleetState state    = FleetState::Unknown;
+      int64_t                             fleet_id = 0;
+      FleetState                          state    = FleetState::Unknown;
+      std::optional<std::vector<int64_t>> crew;
     };
 
     void Moved(Clock::time_point now, int slot, int64_t fleet_id)
