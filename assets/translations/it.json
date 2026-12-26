@@ -49,6 +49,8 @@
     "always": "Sempre",
     "never": "Mai",
     "native": "Originale",
+    "game": "Gioco",
+    "mod": "Mod",
     "expanded": "Esteso",
     "compact": "Compatto",
     "threshold": "Soglia",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menu orbitale sinistro",
         "help": "Sostituisce i pulsanti Alleanza e Posta con uno solo che apre un anello di scorciatoie."
+      },
+      "orbit_galaxy_button": {
+        "label": "Pulsante Galassia del menu orbitale",
+        "help": "Gioco funziona come il pulsante Galassia del gioco. Mod funziona come la scorciatoia Galassia (G)."
       },
       "orbit_menu_right": {
         "label": "Menu orbitale destro",

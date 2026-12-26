@@ -267,6 +267,8 @@ namespace
 
   const std::vector<std::string_view> kHudLabels{"Auto", "Always", "Never"};
   const std::vector<std::string_view> kHudValues{"auto", "always", "never"};
+  const std::vector<std::string_view> kOrbitGalaxyLabels{"Game", "Mod"};
+  const std::vector<std::string_view> kOrbitGalaxyValues{"game", "mod"};
   const std::vector<std::string_view> kLabelDetailLabels{"Native", "Expanded", "Compact", "Threshold"};
   const std::vector<std::string_view> kLabelDetailValues{"native", "expanded", "compact", "threshold"};
   const std::vector<std::string_view> kSoundLabels{"Off",   "Default", "Info", "Success", "Warning",
@@ -382,8 +384,9 @@ namespace
                "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."),
         TOGGLE(kInterface, ui, orbit_menu_right, "Right orbit menu", kLive,
                "Replace the system, galaxy and station buttons with one button that opens a ring of views."),
-        TOGGLE(kInterface, ui, orbit_galaxy_shortcut, "Use Galaxy shortcut in orbit menu", kLive,
-               "Use the mod's Galaxy action (G) instead of the game's native action (Ctrl+G)."),
+        CHOICE(kInterface, ui, orbit_galaxy_button, "Orbit menu Galaxy button", kLive, kOrbitGalaxyLabels,
+               kOrbitGalaxyValues,
+               "Game works like the game's own Galaxy button. Mod works like the Galaxy shortcut (G)."),
         TOGGLE(kInterface, ui, only_show_first_popup, "Show only the first popup", kLive,
                "Show the first popup advert and suppress the rest."),
         TOGGLE(kInterface, ui, focus_search, "Search-focus shortcut", kLive,

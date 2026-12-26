@@ -49,6 +49,8 @@
     "always": "Always",
     "never": "Never",
     "native": "Native",
+    "game": "Game",
+    "mod": "Mod",
     "expanded": "Expanded",
     "compact": "Compact",
     "threshold": "Threshold",
@@ -126,9 +128,9 @@
         "label": "Left orbit menu",
         "help": "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."
       },
-      "orbit_galaxy_shortcut": {
-        "label": "Use Galaxy shortcut in orbit menu",
-        "help": "Use the mod's Galaxy action (G) instead of the game's native action (Ctrl+G)."
+      "orbit_galaxy_button": {
+        "label": "Orbit menu Galaxy button",
+        "help": "Game works like the game's own Galaxy button. Mod works like the Galaxy shortcut (G)."
       },
       "orbit_menu_right": {
         "label": "Right orbit menu",
