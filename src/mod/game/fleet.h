@@ -162,6 +162,8 @@ struct IProgressData : il2cpp::Object {
   { return Get<"CurrentValue", double>(); }
   double MaxValue()
   { return Get<"MaxValue", double>(); }
+  double MinValue()
+  { return Get<"MinValue", double>(); }
 };
 
 struct CargoHoldData : il2cpp::Object {
@@ -171,6 +173,9 @@ struct CargoHoldData : il2cpp::Object {
   { return Get<"CurrentCargo", IProgressData*>(); }
   IProgressData* ProtectedCargoProgress()
   { return Get<"ProtectedCargoProgress", IProgressData*>(); }
+  // Starts where the protected cargo ends, so its MinValue is the protected limit.
+  IProgressData* UnprotectedCargoProgress()
+  { return Get<"UnprotectedCargoProgress", IProgressData*>(); }
 };
 
 struct IMiningNodeParams : il2cpp::Object {
