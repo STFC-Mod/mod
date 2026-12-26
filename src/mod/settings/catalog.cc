@@ -555,6 +555,33 @@ namespace
         CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a new private message from a player you have not muted."),
 
+        CHOICE(kNotifications, audio, alert_fleet_arrived_in_system, "System arrival sound", kLive, kSoundLabels,
+               kSoundValues, "Play a sound when one of your ships enters a system after warp."),
+        CHOICE(kNotifications, audio, alert_fleet_arrived_at_destination, "Destination reached sound", kLive,
+               kSoundLabels, kSoundValues, "Play a sound when one of your ships finishes its impulse trip in space."),
+        CHOICE(kNotifications, audio, alert_fleet_started_mining, "Mining started sound", kLive, kSoundLabels,
+               kSoundValues, "Play a sound when one of your ships starts mining."),
+        CHOICE(kNotifications, audio, alert_fleet_docked, "Ship docked sound", kLive, kSoundLabels, kSoundValues,
+               "Play a sound when one of your ships returns to your station."),
+        CHOICE(kNotifications, audio, alert_fleet_repair_complete, "Repair complete sound", kLive, kSoundLabels,
+               kSoundValues, "Play a sound when one of your ships finishes repairs."),
+        CHOICE(kNotifications, audio, alert_fleet_miner_opc, "Miner over protected cargo sound", kLive, kSoundLabels,
+               kSoundValues, "Play a sound when a mining ship crosses its protected cargo limit."),
+#if _WIN32 || __APPLE__
+        TOGGLE(kNotify, ui, notify_fleet_arrived_in_system, "System arrival", kLive,
+               "Send a desktop notification when one of your ships enters a system after warp."),
+        TOGGLE(kNotify, ui, notify_fleet_arrived_at_destination, "Destination reached", kLive,
+               "Send a desktop notification when one of your ships finishes its impulse trip in space."),
+        TOGGLE(kNotify, ui, notify_fleet_started_mining, "Mining started", kLive,
+               "Send a desktop notification when one of your ships starts mining."),
+        TOGGLE(kNotify, ui, notify_fleet_docked, "Ship docked", kLive,
+               "Send a desktop notification when one of your ships returns to your station."),
+        TOGGLE(kNotify, ui, notify_fleet_repair_complete, "Repair complete", kLive,
+               "Send a desktop notification when one of your ships finishes repairs."),
+        TOGGLE(kNotify, ui, notify_fleet_miner_opc, "Miner over protected cargo", kLive,
+               "Send a desktop notification when a mining ship crosses its protected cargo limit."),
+#endif
+
         // HUD Buttons
         CHOICE(kHud, ui, hud_q_trials, "Q's Trials", kLive, kHudLabels, kHudValues,
                "When the Q's Trials HUD button shows."),

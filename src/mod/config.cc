@@ -5,6 +5,7 @@
 
 #include "config_save.h"
 #include "features/desktop_notifications_mac.h"
+#include "features/fleet_notifications.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -638,6 +639,8 @@ void Config::Activate(std::unique_ptr<Config> next)
 #if __APPLE__
   if (current_config && current_config->ui.notify_banner_types != next->ui.notify_banner_types)
     mac_banners::Invalidate();
+  else if (current_config && fleet_alerts::Selected(*current_config).desktop != fleet_alerts::Selected(*next).desktop)
+    mac_banners::Invalidate();
 #endif
   current_config = std::move(next);
 }
@@ -727,6 +730,8 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
   if (!Reload()) {
 #if __APPLE__
     if (section == "ui" && key == "notify_banner_types")
+      mac_banners::Invalidate();
+    else if (section == "ui" && key.starts_with("notify_fleet_"))
       mac_banners::Invalidate();
 #endif
     apply(Get());
@@ -972,6 +977,17 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
     spdlog::warn("audio alerts need patches.toastbannerhooks = true; they stay silent");
   r.Choose("audio", "alert_private_message", audio.alert_private_message, kNotificationSounds);
 
+  constexpr std::pair<std::string_view, NotificationSound Audio::*> kFleetAlerts[] = {
+      {"alert_fleet_arrived_in_system", &Audio::alert_fleet_arrived_in_system},
+      {"alert_fleet_arrived_at_destination", &Audio::alert_fleet_arrived_at_destination},
+      {"alert_fleet_started_mining", &Audio::alert_fleet_started_mining},
+      {"alert_fleet_docked", &Audio::alert_fleet_docked},
+      {"alert_fleet_repair_complete", &Audio::alert_fleet_repair_complete},
+      {"alert_fleet_miner_opc", &Audio::alert_fleet_miner_opc},
+  };
+  for (const auto& [key, alert] : kFleetAlerts)
+    r.Choose("audio", key, audio.*alert, kNotificationSounds);
+
   // [ui]
   auto& u = ui;
   r.Read("ui", "disable_escape_exit", u.disable_escape_exit);
@@ -1051,6 +1067,12 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Choose("ui", "hud_field_training", u.hud_field_training, kHudVisibility);
   r.Choose("ui", "hud_outposts", u.hud_outposts, kHudVisibility);
   r.Choose("ui", "hud_missions", u.hud_missions, kHudVisibility);
+  r.Read("ui", "notify_fleet_arrived_in_system", u.notify_fleet_arrived_in_system);
+  r.Read("ui", "notify_fleet_arrived_at_destination", u.notify_fleet_arrived_at_destination);
+  r.Read("ui", "notify_fleet_started_mining", u.notify_fleet_started_mining);
+  r.Read("ui", "notify_fleet_docked", u.notify_fleet_docked);
+  r.Read("ui", "notify_fleet_repair_complete", u.notify_fleet_repair_complete);
+  r.Read("ui", "notify_fleet_miner_opc", u.notify_fleet_miner_opc);
   u.disabled_banner_types = ReadBannerTypes(r, "disabled_banner_types");
   u.notify_banner_types   = ReadBannerTypes(r, "notify_banner_types");
 

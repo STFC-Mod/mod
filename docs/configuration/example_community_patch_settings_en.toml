@@ -49,6 +49,24 @@ alert_private_message = "none"
 # Optional notification sound; none disables the alert. Requires Toast Banner Hooks.
 alert_victory = "none"
 
+# Optional sound when one of your ships enters a system after warp.
+alert_fleet_arrived_in_system = "none"
+
+# Optional sound when one of your ships finishes its impulse trip in space.
+alert_fleet_arrived_at_destination = "none"
+
+# Optional sound when one of your ships starts mining.
+alert_fleet_started_mining = "none"
+
+# Optional sound when one of your ships returns to your station.
+alert_fleet_docked = "none"
+
+# Optional sound when one of your ships finishes repairs.
+alert_fleet_repair_complete = "none"
+
+# Optional sound when a mining ship crosses its protected cargo limit.
+alert_fleet_miner_opc = "none"
+
 # Comma-separated audio event names to suppress; leave blank to allow all audio events
 disabled_events = ""
 
@@ -881,6 +899,24 @@ instant_warp_jump_after = 0
 
 # Subgroup: Banners
 # -----------------
+
+# Send a desktop notification when one of your ships enters a system after warp.
+notify_fleet_arrived_in_system = false
+
+# Send a desktop notification when one of your ships finishes its impulse trip in space.
+notify_fleet_arrived_at_destination = false
+
+# Send a desktop notification when one of your ships starts mining.
+notify_fleet_started_mining = false
+
+# Send a desktop notification when one of your ships returns to your station.
+notify_fleet_docked = false
+
+# Send a desktop notification when one of your ships finishes repairs.
+notify_fleet_repair_complete = false
+
+# Send a desktop notification when a mining ship crosses its protected cargo limit.
+notify_fleet_miner_opc = false
 
 # Specifies types of banners you don't want to see (comma separated)
 disabled_banner_types = ""
