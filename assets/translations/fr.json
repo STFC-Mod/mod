@@ -1150,7 +1150,9 @@
     "exterior": "EXTÉRIEUR",
     "interior": "INTÉRIEUR",
     "haven": "HAVEN",
-    "off": "NON"
+    "off": "NON",
+    "on": "OUI",
+    "attack_queue": "FILE D'ATTAQUE"
   },
   "tips": {
     "customize": "Le saviez-vous ? Vous pouvez personnaliser les préréglages de zoom, les raccourcis et l'échelle de l'interface dans le fichier de réglages du mod communautaire pour l'adapter à votre style de jeu.",

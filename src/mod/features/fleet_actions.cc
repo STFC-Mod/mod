@@ -21,6 +21,7 @@
 
 #include <il2cpp/hook.h>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 #include <unity/input.h>
 #include <unity/tracker.h>
 
@@ -1085,6 +1086,15 @@ bool SelectShipShortcuts()
   return true;
 }
 
+void ToggleActionQueue()
+{
+  auto& queue_enabled = Config::Get().control.queue_enabled;
+  queue_enabled       = !queue_enabled;
+  spdlog::info("[QueueSwitch] action queue {}", queue_enabled ? "on" : "off");
+  // Kept through a change to another setting.
+  Config::KeepForSession("control", "queue_enabled", toml::value<bool>(queue_enabled));
+}
+
 bool FleetShortcuts()
 {
   if (Shortcut::IsDown(Action::kSelectCurrent)) {
@@ -1095,8 +1105,7 @@ bool FleetShortcuts()
     }
   }
   if (Shortcut::IsDown(Action::kToggleQueue)) {
-    auto& queue_enabled = Config::Get().control.queue_enabled;
-    queue_enabled       = !queue_enabled;
+    ToggleActionQueue();
     return true;
   }
   return false;

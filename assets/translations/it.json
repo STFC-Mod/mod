@@ -1150,7 +1150,9 @@
     "exterior": "ESTERNO",
     "interior": "INTERNO",
     "haven": "HAVEN",
-    "off": "NO"
+    "off": "NO",
+    "on": "SÌ",
+    "attack_queue": "CODA ATTACCHI"
   },
   "tips": {
     "customize": "Lo sapevi? Puoi personalizzare zoom preimpostati, scorciatoie e scala dell'interfaccia nel file delle impostazioni della mod della comunità, secondo il tuo stile di gioco.",

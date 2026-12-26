@@ -1150,7 +1150,9 @@
     "exterior": "EXTERIOR",
     "interior": "INTERIOR",
     "haven": "HAVEN",
-    "off": "OFF"
+    "off": "OFF",
+    "on": "ON",
+    "attack_queue": "ATTACK QUEUE"
   },
   "tips": {
     "customize": "Did you know? You can customize zoom presets, hotkeys, and UI scale in the community mod settings file to suit your playstyle.",
