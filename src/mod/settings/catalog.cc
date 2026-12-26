@@ -546,6 +546,8 @@ namespace
                "The sound played for a victory banner."),
         CHOICE(kNotifications, audio, alert_defeat, "Defeat sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a defeat banner."),
+        CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
+               "Play a sound when you receive a private message from an unmuted player."),
         CHOICE(kNotifications, audio, alert_armada_created, "Armada created sound", kLive, kSoundLabels, kSoundValues,
                "The sound played when an Armada is created."),
         CHOICE(kNotifications, audio, alert_armada_battle_won, "Armada victory sound", kLive, kSoundLabels,
