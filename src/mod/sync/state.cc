@@ -66,6 +66,7 @@ namespace
       Spec{Stream::kCompletedMissions, &SyncConfig::missions, "mission"},
       Spec{Stream::kMissionRequirements, &SyncConfig::mission_requirements, "mission_requirement"},
       Spec{Stream::kOfficers, &SyncConfig::officers, "officer"},
+      Spec{Stream::kPeaceShield, &SyncConfig::peace_shield, "peace_shield"},
       Spec{Stream::kProfile, &SyncConfig::profile, "profile", FullSync::kInitial},
       Spec{Stream::kResearch, &SyncConfig::research, "research"},
       Spec{Stream::kResources, &SyncConfig::resources, "resource", FullSync::kInitial},

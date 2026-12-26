@@ -165,6 +165,17 @@ namespace
         records[module.id()] = {{"bid", module.id()}, {"level", module.level()}};
     });
   }
+  // Without a shield the record is still sent, with null times, so that a target can clear the one it shows. The game
+  // says nothing when a shield runs out, and sends the last one again at login even after it has.
+  void ProcessPeaceShield(const Input& input)
+  {
+    Read<pb::StarbaseShieldResponse>(input, Stream::kPeaceShield, [](const auto& response, auto& records) {
+      const auto& shield = response.shield();
+      records[nullptr]   = {{"expiry_time", Seconds(shield.has_expirytime(), shield.expirytime().seconds())},
+                            {"triggered_on", Seconds(shield.has_triggeredon(), shield.triggeredon().seconds())},
+                            {"resource_id", shield.peaceshieldresourceid()}};
+    });
+  }
   // An empty list is not a complete Haven; upstream never sends one, and the first-sync flag waits for a real list.
   void PublishHaven(Stream stream, RecordSet records, uint64_t generation)
   {
@@ -744,6 +755,7 @@ namespace
       {EntityGroup::Kind::TerritoryAllTakeovers, ProcessAllTerritoryTakeovers},
       {EntityGroup::Kind::TerritoryTakeover, ProcessTerritoryTakeover},
       {EntityGroup::Kind::AllianceGetGameProperties, ProcessAllianceGameProperties},
+      {EntityGroup::Kind::MyShieldState, ProcessPeaceShield},
       {EntityGroup::Kind::StarbaseModules, ProcessStarbaseModules},
       {EntityGroup::Kind::MyDeployedFleets, ProcessDeployedFleets},
       {EntityGroup::Kind::PlanetaryBaseData, ProcessHavenBase},

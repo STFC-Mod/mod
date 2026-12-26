@@ -224,6 +224,8 @@ enum class Stream {
   // Static acceptance requirements of the mission specs the client receives, one record per spec.
   kMissionRequirements,
   kOfficers,
+  // The Peace Shield of the player's own station, one record.
+  kPeaceShield,
   kProfile,
   kResearch,
   kResources,

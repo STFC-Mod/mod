@@ -43,6 +43,7 @@ Digit.PrimeServer.Models.ResourcesDeltaResponse
 Digit.PrimeServer.Models.ResourcesResponse
 Digit.PrimeServer.Models.ServiceResponse
 Digit.PrimeServer.Models.StarbaseModulesResponse
+Digit.PrimeServer.Models.StarbaseShieldResponse
 Digit.PrimeServer.Models.TerritoriesStaticDataResponse
 Digit.PrimeServer.Models.TerritoryTakeoverResponse
 Digit.PrimeServer.Models.UserProfilesResponse

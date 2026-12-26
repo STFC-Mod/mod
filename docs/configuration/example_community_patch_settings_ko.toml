@@ -1026,6 +1026,9 @@ missions = false
 # 보유 장교 데이터를 동기화할지 설정합니다.
 officers = false
 
+# Sync when your own station's Peace Shield ends. Never other players' shields.
+peace_shield = false
+
 # Sync your own player profile (level, XP, power, Haven unlocked), never other players. Requires mod 1.1.10 or newer.
 profile = false
 

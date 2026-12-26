@@ -229,6 +229,30 @@ void AwayAndEmerald()
   Process(EntityGroup::Kind::AllianceGetGameProperties, unclaimed);
   Check(Send(target) == json::parse(R"([{"type":"emerald_chain","level":-1}])"), "no claimed tier is level -1");
 }
+void PeaceShield()
+{
+  auto                         target = Target();
+  game::StarbaseShieldResponse own;
+  auto*                        shield = own.mutable_shield();
+  shield->mutable_triggeredon()->set_seconds(100);
+  shield->mutable_expirytime()->set_seconds(500);
+  shield->set_peaceshieldresourceid(7);
+  Process(EntityGroup::Kind::MyShieldState, own);
+  Delivery other;
+  auto     options     = Options();
+  options.peace_shield = false;
+  other.Configure(options);
+  Check(!other.Next(store, now), "the shield is opt-in");
+  Check(Send(target)
+            == json::parse(R"([{"type":"peace_shield","expiry_time":500,"triggered_on":100,"resource_id":7}])"),
+        "peace shield wire fixture");
+  Process(EntityGroup::Kind::MyShieldState, own);
+  Check(!target.Next(store, now), "an unchanged shield is not uploaded again");
+  Process(EntityGroup::Kind::MyShieldState, game::StarbaseShieldResponse{});
+  Check(Send(target)
+            == json::parse(R"([{"type":"peace_shield","expiry_time":null,"triggered_on":null,"resource_id":0}])"),
+        "no shield is reported with null times");
+}
 void MissionRequirements()
 {
   auto                       target = Target();
@@ -3179,6 +3203,7 @@ int main()
   run("presets", Presets);
   run("slot transports", SlotTransports);
   run("away and emerald", AwayAndEmerald);
+  run("peace shield", PeaceShield);
   run("mission requirements", MissionRequirements);
   run("snapshots", Snapshots);
   run("removals", EmptyAndRemoved);

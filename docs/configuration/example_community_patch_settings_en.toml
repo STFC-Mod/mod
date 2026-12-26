@@ -1160,6 +1160,9 @@ missions = false
 # Do you want to sync owned officer data?
 officers = false
 
+# Sync when your own station's Peace Shield ends. Never other players' shields.
+peace_shield = false
+
 # Sync your own player profile (level, XP, power, Haven unlocked), never other players. Requires mod 1.1.10 or newer.
 profile = false
 
