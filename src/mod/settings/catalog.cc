@@ -383,7 +383,7 @@ namespace
         TOGGLE(kInterface, ui, orbit_menu_right, "Right orbit menu", kLive,
                "Replace the system, galaxy and station buttons with one button that opens a ring of views."),
         TOGGLE(kInterface, ui, orbit_galaxy_shortcut, "Use Galaxy shortcut in orbit menu", kLive,
-               "Open Galaxy with the mod shortcut (G by default) instead of the HUD button."),
+               "Use the mod's Galaxy action (G) instead of the game's native action (Ctrl+G)."),
         TOGGLE(kInterface, ui, only_show_first_popup, "Show only the first popup", kLive,
                "Show the first popup advert and suppress the rest."),
         TOGGLE(kInterface, ui, focus_search, "Search-focus shortcut", kLive,
