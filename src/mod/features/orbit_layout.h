@@ -34,12 +34,13 @@ inline Layout Arrange(int count)
   constexpr int   kOneRing = 5;
   constexpr int   kRings[] = {4, 7, 10};
   Layout          layout;
+  const float     first  = count > kOneRing ? kInnerRadius : kFirstRadius;
   float           radius = 0.0f;
   for (size_t ring = 0; count > 0; ++ring) {
     const int   room = count <= kOneRing && ring == 0 ? kOneRing : kRings[std::min(ring, std::size(kRings) - 1)];
     const int   here = std::min(count, room);
     const float gaps = static_cast<float>(here - 1);
-    radius           = std::max(ring == 0 ? kFirstRadius : radius + kRingGap, gaps * kSpacing / kQuarter);
+    radius           = std::max(ring == 0 ? first : radius + kRingGap, gaps * kSpacing / kQuarter);
     for (int i = 0; i < here; ++i) {
       const float angle = here == 1 ? kQuarter / 2.0f : kQuarter * (1.0f - static_cast<float>(i) / gaps);
       layout.spots.push_back({radius * std::cos(angle), radius * std::sin(angle)});

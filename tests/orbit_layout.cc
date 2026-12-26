@@ -24,4 +24,7 @@ int main()
   assert(std::abs(std::hypot(views.spots[0].x, views.spots[0].y) - std::hypot(views.spots[4].x, views.spots[4].y))
          < 0.1f);
   assert(orbit::Arrange(10).reach < 560.0f);
+  // The label of the inner ring's last button but one ends above the button level with the corner.
+  const auto nine = orbit::Arrange(9);
+  assert(nine.spots[2].y - 88.0f / 2.0f - 40.0f >= nine.spots[3].y + 88.0f / 2.0f - 0.1f);
 }
