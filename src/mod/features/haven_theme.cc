@@ -1,4 +1,4 @@
-// The Haven's winter theme, behind [graphics] use_haven_winter_theme: snowy ground, frozen water, firs and Christmas
+// The Haven's winter theme, selected by [graphics] haven_theme: snowy ground, frozen water, firs and decorated
 // trees in place of the purple and golden growth, a snowstorm in place of the fog, falling snowflakes, and snow on
 // buildings, roads and rocks. That last part is painted on the game's own textures, on threads of its own, from the
 // asset bundles the game has downloaded; the rest is built into the mod. Nothing on disk changes: the theme goes onto
@@ -983,7 +983,8 @@ void ClearHavenTheme()
 // Follows the setting. Whether the theme is on.
 bool FollowHavenThemeSetting()
 {
-  if (const bool on = Config::Get().graphics.use_haven_winter_theme; on != haven_theme.on) {
+  const bool on = Config::Get().graphics.haven_theme == HavenStyle::kWinter;
+  if (on != haven_theme.on) {
     ClearHavenTheme();
     haven_theme.on = on;
     if (on)

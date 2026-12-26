@@ -30,6 +30,7 @@
     "windows_notifications": "Windows-Benachrichtigungen"
   },
   "values": {
+    "winter": "Winter",
     "on": "Ein",
     "off": "Aus",
     "none": "Keine",
@@ -492,9 +493,9 @@
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
       },
-      "use_haven_winter_theme": {
-        "label": "Winterthema für den Haven",
-        "help": "Bedeckt den Haven mit Schnee, dazu gefrorenes Wasser, Weihnachtsbäume und fallende Schneeflocken."
+      "haven_theme": {
+        "label": "Haven-Design",
+        "help": "Wähle die ursprüngliche Ansicht des Haven oder eine Winterlandschaft mit Schnee, Eis und geschmückten Bäumen."
       },
       "galactic_anomaly_timer": {
         "label": "Timer der galaktischen Anomalie",

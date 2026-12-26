@@ -30,6 +30,7 @@
     "windows_notifications": "Windows 알림"
   },
   "values": {
+    "winter": "겨울",
     "on": "켜짐",
     "off": "꺼짐",
     "none": "없음",
@@ -492,9 +493,9 @@
         "label": "배경 행성 크기",
         "help": "항성계 배경에 있는 행성의 크기입니다."
       },
-      "use_haven_winter_theme": {
-        "label": "헤이븐 겨울 테마",
-        "help": "헤이븐을 눈으로 덮고 얼어붙은 물, 크리스마스트리, 내리는 눈송이를 더합니다."
+      "haven_theme": {
+        "label": "헤이븐 테마",
+        "help": "헤이븐의 기본 모습과 눈, 얼음, 장식된 나무가 있는 겨울 풍경 중에서 선택하세요."
       },
       "galactic_anomaly_timer": {
         "label": "은하계 이상 현상 타이머",
