@@ -13,6 +13,7 @@
 
 #include "game/app.h"
 #include "game/hud.h"
+#include "game/server.h"
 #include "game/settings.h"
 #include "game/ui.h"
 
@@ -73,7 +74,12 @@ struct OrbitItem {
   const char* game_button = nullptr;
   // The view it opens, which cannot be opened again from itself.
   std::optional<SectionID> view = std::nullopt;
+  // The Operations level it shows from.
+  int32_t min_ops_level = 0;
 };
+
+// The Operations level that unlocks the Haven.
+constexpr int32_t kOrbitHavenOpsLevel = 51;
 
 // The game names its corner buttons by the section they open. The other texts are the titles of the screens.
 constexpr OrbitItem kOrbitShortcuts[] = {
@@ -112,7 +118,12 @@ constexpr OrbitItem kOrbitViews[] = {
      nullptr,
      SectionID::Starbase_Interior},
     // A name, which the game has no button or title for.
-    {{nullptr, nullptr, "HAVEN"}, OrbitIcon::Haven, Action::kShowHaven, nullptr, SectionID::Starbase_Planetary},
+    {{nullptr, nullptr, "HAVEN"},
+     OrbitIcon::Haven,
+     Action::kShowHaven,
+     nullptr,
+     SectionID::Starbase_Planetary,
+     kOrbitHavenOpsLevel},
 };
 
 // The states of the buttons that show one. The first three are what instant warp answers prompts with.
@@ -173,7 +184,8 @@ struct OrbitMenu {
   il2cpp::GcHandle         corner, host, panel, area, disc;
   OrbitButton              root;
   std::vector<OrbitButton> buttons;
-  orbit::Layout            layout;
+  // Holds a spot for each button that shows, in order.
+  orbit::Layout layout;
   // The game's parts scaled away to hide them, with the scale to put back. They stay active, so they keep working.
   std::vector<std::pair<il2cpp::GcHandle, unity::Vector3>> hidden;
   std::vector<OrbitBadge>                                  badges;
@@ -552,14 +564,35 @@ void ShowOrbitQueue(OrbitMenu& menu)
       fmt::format("{}: {}", OrbitWords(item->label), OrbitWords(on ? kOrbitOn : kOrbitOff)));
 }
 
+// Shows the buttons the player's Operations level has unlocked, and makes room for just those. Read on each opening,
+// since the level can rise, or load after the corner is built.
+void ShowOrbitUnlocked(OrbitMenu& menu)
+{
+  auto* manager = UserProfileManager::Existing();
+  auto* profile = manager ? manager->GetLocalUserProfile() : nullptr;
+  int   shown   = 0;
+  for (size_t i = 0; i < menu.items.size(); ++i) {
+    const int32_t needed   = menu.items[i].min_ops_level;
+    const bool    unlocked = needed == 0 || (profile && profile->Level() >= needed);
+    menu.buttons[i].rect.Get<unity::RectTransform>()->gameObject()->SetActive(unlocked);
+    shown += unlocked;
+  }
+  menu.layout      = orbit::Arrange(shown);
+  const float size = menu.layout.reach * 2.0f;
+  menu.disc.Get<unity::RectTransform>()->SetSizeDelta({size, size});
+}
+
 // Moves the buttons out from the corner button; `progress` runs from 0 to 1.
 void SpreadOrbitMenu(OrbitMenu& menu)
 {
   const float rest = 1.0f - menu.progress;
   const float out  = 1.0f - rest * rest * rest;
+  size_t      next = 0;
   for (size_t i = 0; i < menu.buttons.size(); ++i) {
-    auto*      rect = menu.buttons[i].rect.Get<unity::RectTransform>();
-    const auto spot = menu.layout.spots[i];
+    auto* rect = menu.buttons[i].rect.Get<unity::RectTransform>();
+    if (!rect->gameObject()->activeSelf())
+      continue;
+    const auto spot = menu.layout.spots[next++];
     rect->SetAnchoredPosition({(menu.right ? -spot.x : spot.x) * out, spot.y * out});
     rect->SetLocalScale({out, out, 1.0f});
   }
@@ -630,6 +663,7 @@ void SetOrbitMenuOpen(OrbitMenu& menu, bool open)
   RaiseOrbitMenu(menu, open);
   if (open) {
     menu.opened_in = Hub::CurrentSection();
+    ShowOrbitUnlocked(menu);
     for (size_t i = 0; i < menu.items.size(); ++i) {
       const auto& item   = menu.items[i];
       const auto& button = menu.buttons[i];
