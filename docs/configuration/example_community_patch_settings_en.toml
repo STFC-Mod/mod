@@ -1040,6 +1040,7 @@ officer_sort = true
 orbit_menu_left = true
 
 # Replace the view buttons in the bottom right corner with one button that opens a ring of views, such as Galaxy and Haven.
+# Haven shows from Operations level 51.
 orbit_menu_right = true
 
 # What the Galaxy button in the right orbit menu does.
