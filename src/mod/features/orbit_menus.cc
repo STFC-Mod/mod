@@ -42,6 +42,7 @@ namespace
 // The cells of assets/orbit-icons.png, from its top left.
 enum class OrbitIcon : int32_t {
   Research    = 0,
+  Home        = 1,
   AwayTeams   = 2,
   Commanders  = 3,
   InstantWarp = 4,
@@ -68,14 +69,16 @@ struct OrbitText {
 struct OrbitItem {
   OrbitText label;
   OrbitIcon icon;
-  // The screen it opens, or the setting it steps through.
-  Action action;
+  // The screen it opens, or the setting it steps through. None for Home, which has no shortcut.
+  std::optional<Action> action;
   // The game's own button in the corner, which it presses and borrows the icon and badge of.
   const char* game_button = nullptr;
   // The view it opens, which cannot be opened again from itself.
   std::optional<SectionID> view = std::nullopt;
   // The Operations level it shows from.
   int32_t min_ops_level = 0;
+  // It sits on a ring of its own nearest the corner. These come first in their list.
+  bool inner = false;
 };
 
 // The Operations level that unlocks the Haven.
@@ -97,6 +100,22 @@ constexpr OrbitItem kOrbitShortcuts[] = {
 };
 
 constexpr OrbitItem kOrbitViews[] = {
+    // The tag the game puts on the player's station in space.
+    {{"navigation_starbase_home_tag", "navigation", "HOME"},
+     OrbitIcon::Home,
+     std::nullopt,
+     nullptr,
+     std::nullopt,
+     0,
+     true},
+    // A name, which the game has no button or title for.
+    {{nullptr, nullptr, "HAVEN"},
+     OrbitIcon::Haven,
+     Action::kShowHaven,
+     nullptr,
+     SectionID::Starbase_Planetary,
+     kOrbitHavenOpsLevel,
+     true},
     {{"section_-934817094", "thumb_buttons", "SYSTEM"},
      OrbitIcon::System,
      Action::kShowSystem,
@@ -117,13 +136,6 @@ constexpr OrbitItem kOrbitViews[] = {
      Action::kShowStationInterior,
      nullptr,
      SectionID::Starbase_Interior},
-    // A name, which the game has no button or title for.
-    {{nullptr, nullptr, "HAVEN"},
-     OrbitIcon::Haven,
-     Action::kShowHaven,
-     nullptr,
-     SectionID::Starbase_Planetary,
-     kOrbitHavenOpsLevel},
 };
 
 // The states of the buttons that show one. The first three are what instant warp answers prompts with.
@@ -389,8 +401,8 @@ bool FillOrbitMenu(OrbitMenu& menu, unity::RectTransform* host, unity::RectTrans
   if (!build.Clickable(area, build.Picture(area, nullptr, {0.0f, 0.0f, 0.0f, 0.0f}, true), kOrbitOutsidePress)
       || !area->gameObject()->AddComponent<unity::RectMask2D>())
     return false;
-  menu.layout = orbit::Arrange(static_cast<int>(menu.items.size()));
-  auto* disc  = build.Part("Disc", area, menu.layout.reach * 2.0f);
+  // Sized on each opening, for the buttons that show.
+  auto* disc = build.Part("Disc", area, 0.0f);
   if (!build.Picture(disc, OrbitDiscSprite(), kOrbitWhite, false))
     return false;
   for (size_t i = 0; i < menu.items.size(); ++i) {
@@ -571,13 +583,15 @@ void ShowOrbitUnlocked(OrbitMenu& menu)
   auto* manager = UserProfileManager::Existing();
   auto* profile = manager ? manager->GetLocalUserProfile() : nullptr;
   int   shown   = 0;
+  int   inner   = 0;
   for (size_t i = 0; i < menu.items.size(); ++i) {
     const int32_t needed   = menu.items[i].min_ops_level;
     const bool    unlocked = needed == 0 || (profile && profile->Level() >= needed);
     menu.buttons[i].rect.Get<unity::RectTransform>()->gameObject()->SetActive(unlocked);
     shown += unlocked;
+    inner += unlocked && menu.items[i].inner;
   }
-  menu.layout      = orbit::Arrange(shown);
+  menu.layout      = orbit::Arrange(shown, inner);
   const float size = menu.layout.reach * 2.0f;
   menu.disc.Get<unity::RectTransform>()->SetSizeDelta({size, size});
 }
@@ -722,6 +736,12 @@ void OpenOrbitGalaxy(const OrbitMenu& menu)
 
 void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
 {
+  if (!item.action) {
+    SetOrbitMenuOpen(menu, false);
+    if (!NavigationSectionManager::ViewHome())
+      spdlog::warn("[OrbitMenus] the game has not loaded where your station is");
+    return;
+  }
   if (item.action == Action::kToggleAutoConfirmInstantWarp) {
     // Stays open, to show the new state or step again.
     CycleInstantWarpConfirmation();
@@ -742,7 +762,7 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
   if (unity::ActiveAndEnabled(button) && button->IsInteractable())
     button->Press();
   else
-    OpenScreen(item.action);
+    OpenScreen(*item.action);
 }
 
 void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
