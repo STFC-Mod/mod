@@ -196,11 +196,11 @@ int main()
 
     const auto* galaxy = mod_settings::FindRow("mod.ui.orbit_galaxy_shortcut");
     write_bytes("[ui]\n");
-    Check(Config::Reload() && !Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy defaults to the HUD button");
+    Check(Config::Reload() && !Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy defaults to the native action");
     write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
     Check(Config::Reload() && Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy can use the shortcut");
     Check(galaxy && mod_settings::SetToggle(*galaxy, false) && !Config::Get().ui.orbit_galaxy_shortcut,
-          "orbit Galaxy can switch back to the HUD button live");
+          "orbit Galaxy can switch back to the native action live");
 
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");

@@ -128,7 +128,7 @@
       },
       "orbit_galaxy_shortcut": {
         "label": "Use Galaxy shortcut in orbit menu",
-        "help": "Open Galaxy with the mod shortcut (G by default) instead of the HUD button."
+        "help": "Use the mod's Galaxy action (G) instead of the game's native action (Ctrl+G)."
       },
       "orbit_menu_right": {
         "label": "Right orbit menu",
