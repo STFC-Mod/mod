@@ -121,6 +121,12 @@ enum class InstantWarpConfirmation {
   kJump,
 };
 
+// Whose Galaxy action the right orbit menu's Galaxy button runs.
+enum class OrbitGalaxyButton {
+  kGame,
+  kMod,
+};
+
 enum class FleetLabelDetail {
   kNative,
   kExpanded,
@@ -393,8 +399,8 @@ public:
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
     bool orbit_menu_left  = true;
     bool orbit_menu_right = true;
-    // Use the mod's Galaxy action (G) instead of the native action (Ctrl+G) in the right orbit menu.
-    bool orbit_galaxy_shortcut = false;
+    // The right menu's Galaxy button works like the game's own button, or like the mod's shortcut (G).
+    OrbitGalaxyButton orbit_galaxy_button = OrbitGalaxyButton::kGame;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.

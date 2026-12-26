@@ -194,13 +194,22 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
-    const auto* galaxy = mod_settings::FindRow("mod.ui.orbit_galaxy_shortcut");
+    const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
+    const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
     write_bytes("[ui]\n");
-    Check(Config::Reload() && !Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy defaults to the native action");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "orbit Galaxy defaults to the game's button");
+    Check(galaxy && mod_settings::SetChoice(*galaxy, 1) && galaxy_is(OrbitGalaxyButton::kMod),
+          "orbit Galaxy can switch to the mod's shortcut live");
+    write_bytes("[ui]\norbit_galaxy_button = \"Mod\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "file can select the mod's Galaxy shortcut");
+    write_bytes("[ui]\norbit_galaxy_button = \"other\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "an unknown Galaxy choice uses the default");
+    write_bytes("[ui]\norbit_galaxy_shortcut = false\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the old Galaxy switch still selects the game");
     write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
-    Check(Config::Reload() && Config::Get().ui.orbit_galaxy_shortcut, "orbit Galaxy can use the shortcut");
-    Check(galaxy && mod_settings::SetToggle(*galaxy, false) && !Config::Get().ui.orbit_galaxy_shortcut,
-          "orbit Galaxy can switch back to the native action live");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "the old Galaxy switch still selects the mod");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\norbit_galaxy_button = \"game\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the new Galaxy choice overrides the old switch");
 
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");

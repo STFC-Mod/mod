@@ -49,6 +49,8 @@
     "always": "常に",
     "never": "表示しない",
     "native": "ゲーム標準",
+    "game": "ゲーム",
+    "mod": "Mod",
     "expanded": "詳細",
     "compact": "簡略",
     "threshold": "しきい値",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "左の軌道メニュー",
         "help": "同盟と受信箱のボタンを、ショートカットの輪を開く1つのボタンに置き換えます。"
+      },
+      "orbit_galaxy_button": {
+        "label": "軌道メニューの銀河ボタン",
+        "help": "「ゲーム」はゲーム本来の銀河ボタンと同じ動作、「Mod」は銀河ショートカット（G）と同じ動作です。"
       },
       "orbit_menu_right": {
         "label": "右の軌道メニュー",

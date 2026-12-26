@@ -49,6 +49,8 @@
     "always": "Siempre",
     "never": "Nunca",
     "native": "Original",
+    "game": "Juego",
+    "mod": "Mod",
     "expanded": "Ampliado",
     "compact": "Compacto",
     "threshold": "Umbral",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menú orbital izquierdo",
         "help": "Sustituye los botones Alianza y Buzón por uno que abre un anillo de accesos."
+      },
+      "orbit_galaxy_button": {
+        "label": "Botón Galaxia del menú orbital",
+        "help": "Juego funciona como el botón Galaxia del propio juego. Mod funciona como el atajo de galaxia (G)."
       },
       "orbit_menu_right": {
         "label": "Menú orbital derecho",

@@ -49,6 +49,8 @@
     "always": "항상",
     "never": "안 함",
     "native": "게임 기본",
+    "game": "게임",
+    "mod": "모드",
     "expanded": "자세히",
     "compact": "간단히",
     "threshold": "기준값",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "왼쪽 궤도 메뉴",
         "help": "동맹과 받은 편지함 버튼을 바로가기 고리를 여는 버튼 하나로 바꿉니다."
+      },
+      "orbit_galaxy_button": {
+        "label": "궤도 메뉴의 은하 버튼",
+        "help": "게임은 게임 자체의 은하 버튼처럼, 모드는 은하 단축키(G)처럼 작동합니다."
       },
       "orbit_menu_right": {
         "label": "오른쪽 궤도 메뉴",

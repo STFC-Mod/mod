@@ -49,6 +49,8 @@
     "always": "Toujours",
     "never": "Jamais",
     "native": "D'origine",
+    "game": "Jeu",
+    "mod": "Mod",
     "expanded": "Étendu",
     "compact": "Compact",
     "threshold": "Seuil",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menu orbital gauche",
         "help": "Remplace les boutons Alliance et Boîte de réception par un bouton qui ouvre un anneau de raccourcis."
+      },
+      "orbit_galaxy_button": {
+        "label": "Bouton Galaxie du menu orbital",
+        "help": "Jeu fonctionne comme le bouton Galaxie du jeu. Mod fonctionne comme le raccourci Galaxie (G)."
       },
       "orbit_menu_right": {
         "label": "Menu orbital droit",

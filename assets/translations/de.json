@@ -49,6 +49,8 @@
     "always": "Immer",
     "never": "Nie",
     "native": "Wie im Spiel",
+    "game": "Spiel",
+    "mod": "Mod",
     "expanded": "Ausführlich",
     "compact": "Kompakt",
     "threshold": "Schwelle",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Linkes Orbitmenü",
         "help": "Ersetzt die Schaltflächen für Allianz und Posteingang durch eine, die einen Ring aus Kürzeln öffnet."
+      },
+      "orbit_galaxy_button": {
+        "label": "Galaxie-Schaltfläche im Orbitmenü",
+        "help": "Spiel: wie die Galaxie-Schaltfläche des Spiels. Mod: wie das Galaxie-Kürzel (G)."
       },
       "orbit_menu_right": {
         "label": "Rechtes Orbitmenü",

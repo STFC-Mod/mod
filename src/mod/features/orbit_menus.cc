@@ -1,6 +1,6 @@
 // [ui] orbit_menu_left and orbit_menu_right: fold the buttons in a bottom corner of the HUD into one. Pressing it
 // opens a ring of buttons on a dark circle: shortcuts on the left, views on the right. Pressing anywhere else closes
-// it.
+// it. orbit_galaxy_button picks what the Galaxy button on the right does.
 
 #include "config.h"
 #include "features/features.h"
@@ -628,6 +628,34 @@ void SetOrbitMenuOpen(OrbitMenu& menu, bool open)
     panel->SetActive(false);
 }
 
+// The game's own Galaxy button in `menu`'s corner, or null when the current view has none there. The corner reuses its
+// buttons, so the current binding is read on each press.
+unity::Button* OrbitGameGalaxyButton(const OrbitMenu& menu)
+{
+  auto* corner = menu.corner.Get<ThumbMenuViewController>();
+  auto* object = unity::Alive(corner) ? corner->gameObject() : nullptr;
+  if (!object)
+    return nullptr;
+  for (auto* widget : il2cpp::Items(object->GetComponentsInChildren<SectionChangeActionWidget>(false))) {
+    auto* context = widget ? widget->Context() : nullptr;
+    auto* bound   = context ? context->As<ThumbActionContext>() : nullptr;
+    auto* action  = bound ? bound->action() : nullptr;
+    if (action && action->sectionID() == SectionID::Navigation_Galaxy)
+      return widget->button();
+  }
+  return nullptr;
+}
+
+void OpenOrbitGalaxy(const OrbitMenu& menu)
+{
+  if (Config::Get().ui.orbit_galaxy_button == OrbitGalaxyButton::kMod)
+    OpenScreen(Action::kShowGalaxy);
+  else if (auto* button = OrbitGameGalaxyButton(menu); !button)
+    OpenScreen(Action::kNativeShortcutGalaxy);
+  else if (unity::ActiveAndEnabled(button) && button->IsInteractable())
+    button->Press();
+}
+
 void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
 {
   if (item.action == Action::kToggleAutoConfirmInstantWarp) {
@@ -637,7 +665,7 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
   }
   if (item.action == Action::kShowGalaxy) {
     SetOrbitMenuOpen(menu, false);
-    OpenScreen(Config::Get().ui.orbit_galaxy_shortcut ? Action::kShowGalaxy : Action::kNativeShortcutGalaxy);
+    OpenOrbitGalaxy(menu);
     return;
   }
   auto* game   = OrbitGameButton(menu, item.game_button);

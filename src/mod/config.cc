@@ -93,6 +93,12 @@ constexpr Choice<InstantWarpConfirmation> kInstantWarp[] = {
     {"right", InstantWarpConfirmation::kJump}, {"", InstantWarpConfirmation::kNone},
 };
 
+constexpr Choice<OrbitGalaxyButton> kOrbitGalaxyButton[] = {
+    {"game", OrbitGalaxyButton::kGame},
+    {"mod", OrbitGalaxyButton::kMod},
+    {"", OrbitGalaxyButton::kGame},
+};
+
 constexpr Choice<FleetLabelDetail> kFleetLabelDetail[] = {
     {"native", FleetLabelDetail::kNative},    {"expanded", FleetLabelDetail::kExpanded},
     {"compact", FleetLabelDetail::kCompact},  {"threshold", FleetLabelDetail::kThreshold},
@@ -1019,7 +1025,13 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "tech_search", u.tech_search);
   r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
   r.Read("ui", "orbit_menu_right", u.orbit_menu_right);
-  r.Read("ui", "orbit_galaxy_shortcut", u.orbit_galaxy_shortcut);
+  // orbit_galaxy_shortcut was a switch for the same choice.
+  if (const auto shortcut = r.Node("ui", "orbit_galaxy_shortcut").value<bool>()) {
+    if (!r.Node("ui", "orbit_galaxy_button"))
+      spdlog::warn("deprecated config value ui.orbit_galaxy_shortcut; use ui.orbit_galaxy_button");
+    u.orbit_galaxy_button = *shortcut ? OrbitGalaxyButton::kMod : OrbitGalaxyButton::kGame;
+  }
+  r.Choose("ui", "orbit_galaxy_button", u.orbit_galaxy_button, kOrbitGalaxyButton);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);
