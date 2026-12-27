@@ -20,7 +20,9 @@ Features depend on the game client. A client update can break a hook until the m
 | Camera movement | Pan with configurable keys and set momentum falloff. Keyboard panning can be disabled. The camera can also stop following a selected target, so you can pan away from it. |
 | Station interior | Zoom further out inside the station. `graphics.interior_zoom_scale` multiplies the native distance; `1.0` keeps it. |
 | Haven | Extend camera range while keeping road surfaces above the ground. `graphics.haven_zoom = 0.0` uses the native range. |
+| Haven winter theme | Cover the Haven in snow, with frozen water, Christmas trees, falling snowflakes and a snowstorm over locked ground. Set `graphics.use_haven_winter_theme = true`; only you see it. The mod paints the snow on buildings and roads itself while the Haven loads, which can keep the loading screen a few seconds longer. |
 | Fleet labels | Choose native, expanded, compact, or zoom-threshold detail separately for player and non-player fleets. Show the shortcut for selecting each of your ships in place of its dock letter in System View. |
+| Orbit menus | Replace the buttons in a bottom corner with one that opens a ring. The mod logo on the left opens shortcuts, including Alliance, Inbox, instant warp auto-confirm and the Kir'Shara attack queue, which is green while on and maroon while off. The button on the right opens the System, Galaxy, Exterior, Interior and Haven views, and Home shows your station in its system. Click anywhere else to close it. On by default; turn off **Left orbit menu** or **Right orbit menu** in **Settings → Mod Settings** to get the game's buttons back. |
 | Window and cursor | Resize the game window freely on Windows and control whether the game replaces the system cursor. |
 | Mod version | In **Settings → General**, copy the version with **Copy**. The mod logo beside it opens a popup about the mod, with links to Discord and GitHub, the Discord helpers and the contributors. |
 | Save changes to TOML | In **Settings → Mod Settings**, turn this on to save future edits to the active profile. The switch is off by default and saves its own position. Earlier temporary changes last for the session. Editing the timer key in TOML takes precedence on reload. |
@@ -71,6 +73,9 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - Hide Galaxy or Veil Chat, and player titles under chat names. Set supported HUD buttons to automatic, always shown, or always hidden.
 - Open alliance side chat once per login, once the station and chat have finished loading, and set side chat's
   starting width. Both are off by default.
+- Turn on streamer mode to hide the system name, most of your player ID and the names of bookmarks shared in chat, and
+  to keep side chat closed on login. Each has its own `ui.streamer_` setting, on by default. Streamer mode itself is off
+  until you turn it on or start the game with `-streamer`.
 - Hide **Exchange All** in the artifact-shards popup while retaining single exchanges.
 - List avatars, frames, and player titles marked new first on the avatar selection screen. This is off by default.
 - Restore the native **Research** actions on Alliance Games Store items, and refresh the store's currencies and

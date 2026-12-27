@@ -1,7 +1,8 @@
 #pragma once
 
 // The in-game Mod Settings pages: every row, the setting it shows and how a change is applied and saved. Game-free,
-// so tests check it against the settings reader; features/settings.cc builds the native rows from it.
+// so tests check it against the settings reader; features/settings.cc builds the native rows from it. Pages and rows
+// hold their texts in English, for Translate; what a function returns to be shown is translated already.
 
 #include "config.h"
 #include "shortcuts.h"
@@ -102,7 +103,7 @@ struct Row {
   // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
   // "mod.info.<label>" for Info rows.
   std::string Id() const;
-  // The label as shown, marked when the change waits for a restart.
+  // The translated label, marked when the change waits for a restart.
   std::string DisplayLabel() const;
 };
 
@@ -114,8 +115,9 @@ std::span<const Page> Pages();
 // Rows in display order. The first is [control] save_settings, shown on the Mod Settings page itself.
 std::span<const Row> Rows();
 const Row*           FindRow(std::string_view id);
-// The settings with every word of `query` in their name, help, page, TOML name or keys, in display order. None for a
-// query without words.
+// Whether every word of `query` is in the setting's name, help, page, TOML name or keys, in English or translated.
+bool RowMatches(const Row& row, std::string_view query);
+// The settings that match `query`, in display order. None for a query without words.
 std::vector<const Row*> SearchRows(std::string_view query);
 
 // The value a row shows. ToggleValue also answers for a ListItem.

@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "features/game_language.h"
 #include "file.h"
 #include "reload.h"
 #include "version.h"
@@ -161,6 +162,9 @@ constexpr const Feature* kFeatures[] = {
     &kHavenZoom,
     &kHavenHistory,
     &kHavenBuildingName,
+    // haven_theme.cc
+    &kHavenTheme,
+    &kHavenThemeLoading,
     // hotkeys.cc
     &kHotkeys,
     &kKeyboardConfirm,
@@ -178,6 +182,8 @@ constexpr const Feature* kFeatures[] = {
     &kLowerDecks,
     &kOfficerReset,
     &kOfficerUnavailable,
+    // orbit_menus.cc
+    &kOrbitMenus,
     // proto_schemas.cc
     &kProtoSchemas,
     // search_boxes.cc
@@ -298,9 +304,9 @@ bool ResumeAfterReload(ScreenManager* screen)
   return false;
 }
 
-// ScreenManager.Update is the mod's frame tick and runs in every hotkey mode: input, the settings file watch and
-// each installed feature's frame work, then the shortcut dispatch. Skipping the game's Update swallows a key a
-// shortcut used, so the game does not handle it as well.
+// ScreenManager.Update is the mod's frame tick and runs in every hotkey mode: input, the settings file watch, the
+// game's language and each installed feature's frame work, then the shortcut dispatch. Skipping the game's Update
+// swallows a key a shortcut used, so the game does not handle it as well.
 void ScreenManager_Update_Hook(auto original, ScreenManager* _this)
 {
   unity::Key::Poll();
@@ -319,6 +325,7 @@ void ScreenManager_Update_Hook(auto original, ScreenManager* _this)
     }
   }
   RunGuarded("Settings", Config::ReloadIfChanged);
+  RunGuarded("Language", FollowGameLanguage);
   for (const auto* feature : frame_features) {
     RunGuarded(feature->name, feature->frame);
     if (reload_gate.suspended) {

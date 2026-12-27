@@ -1,7 +1,8 @@
 // Chat: the shortcuts that open it and switch channel; [ui] disable_galaxy_chat and disable_veil_chat, which grey
 // out those tabs in full-screen chat, keep the chat preview off them, and drop their messages from the preview;
 // [ui] show_player_title, which can hide the title row under each sender's name; and [ui] default_chat_width and
-// auto_open_chat, which size side chat and open alliance side chat once per login, except in [ui] streamer_mode.
+// auto_open_chat, which size side chat and open alliance side chat once per login, unless [ui] streamer_mode and
+// streamer_keep_chat_closed keep it closed.
 // [audio] alert_private_message plays an optional sound for new incoming private messages.
 
 #include "config.h"
@@ -103,9 +104,9 @@ void ResetChat()
   chat_width_applied = false;
 }
 
-// Streamer mode keeps side chat closed: it would show the alliance's messages on stream.
+// Streamer mode can keep side chat closed: it would show the alliance's messages on stream.
 bool AutoOpenChat(const Config::Ui& ui)
-{ return ui.auto_open_chat && !ui.streamer_mode; }
+{ return ui.auto_open_chat && !(ui.streamer_mode && ui.streamer_keep_chat_closed); }
 
 void ObserveChatPreview(ChatPreviewController* preview)
 {

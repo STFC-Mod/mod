@@ -121,6 +121,12 @@ enum class InstantWarpConfirmation {
   kJump,
 };
 
+// Whose Galaxy action the right orbit menu's Galaxy button runs.
+enum class OrbitGalaxyButton {
+  kGame,
+  kMod,
+};
+
 enum class FleetLabelDetail {
   kNative,
   kExpanded,
@@ -161,6 +167,9 @@ public:
   static bool SetSaveSettings(bool enabled);
   static bool SetValue(std::string_view section, std::string_view key, const toml::node& value,
                        const std::function<void(Config&)>& apply);
+  // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
+  // value for that key changes. Game thread.
+  static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.
@@ -201,6 +210,7 @@ public:
     bool giftsbulkclaimhooks        = true;
     bool havenbuildingnamehooks     = true;
     bool havenhistoryhooks          = true;
+    bool haventhemeloadinghooks     = true;
     bool havenzoomhooks             = true;
     bool hotkeyhooks                = true;
     bool instantcargocounterhooks   = true;
@@ -263,6 +273,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
+    // Snow, Christmas trees and ice in the Haven.
+    bool use_haven_winter_theme = true;
     // A multiple of the station interior's own zoom-out distance, at least 1.
     float             interior_zoom_scale = 2.0f;
     float             fr_scale            = 2.0f;
@@ -335,9 +347,14 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
-    // Hides the system name, the player id and the names of bookmarks shared in chat, and keeps side chat from opening
-    // on login. -streamer on the command line turns it on.
-    bool streamer_mode = false;
+    // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
+    // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
+    // the names of bookmarks shared in chat, and side chat opening on login.
+    bool streamer_mode             = false;
+    bool streamer_hide_system      = true;
+    bool streamer_hide_player_id   = true;
+    bool streamer_hide_bookmarks   = true;
+    bool streamer_keep_chat_closed = true;
 
     // Side chat: its initial width in canvas units (0 keeps the game's), and opening it once per login.
     float default_chat_width = 0.0f;
@@ -380,6 +397,11 @@ public:
     bool officer_hide_max = true;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
+    // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
+    bool orbit_menu_left  = true;
+    bool orbit_menu_right = true;
+    // The right menu's Galaxy button works like the game's own button, or like the mod's shortcut (G).
+    OrbitGalaxyButton orbit_galaxy_button = OrbitGalaxyButton::kGame;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.

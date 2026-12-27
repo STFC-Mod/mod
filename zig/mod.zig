@@ -74,6 +74,7 @@ pub fn add(ctx: *const Ctx, libs: []const Lib) void {
     if (ctx.options.use_original_bg) module.addCMacro("_USE_ORIGINAL_BG", "1");
     for (libs) |lib| lib.includeInto(module);
     embedImages(ctx, module);
+    embedTranslations(ctx, module);
     addModSources(ctx, module, flags);
     const mods = ctx.staticLib("mods", module);
     const mods_step = b.step("mods", "Build the core mod static library");
@@ -188,6 +189,8 @@ fn embedImages(ctx: *const Ctx, module: *std.Build.Module) void {
         .{ "embedded_logo_image.h", "g_embeddedLogoImage", b.path("assets/stfc-mod-logo.png") },
         .{ "embedded_cc_logo_image.h", "g_embeddedCCLogoImage", b.path("assets/official-cc-logo.png") },
         .{ "embedded_reset_image.h", "g_embeddedResetImage", b.path("assets/reset-icon.png") },
+        .{ "embedded_orbit_icons.h", "g_embeddedOrbitIcons", b.path("assets/orbit-icons.png") },
+        .{ "embedded_orbit_disc.h", "g_embeddedOrbitDisc", b.path("assets/orbit-disc.png") },
     };
     for (table) |entry| {
         const header, const symbol, const path = entry;
@@ -211,6 +214,106 @@ fn embedImages(ctx: *const Ctx, module: *std.Build.Module) void {
         _ = images.add(header, out.written());
     }
     module.addIncludePath(images.getDirectory());
+}
+
+/// The languages of assets/translations, in the order of translations::kLanguages.
+const languages = [_][]const u8{ "en", "fr", "it", "de", "es", "ru", "pt", "ja", "ko" };
+
+/// Generate embedded_translations.h: a row for each English text, with its translations. A key en.json lacks, a text
+/// listed twice or a translation with other placeholders fails the build; a missing translation does not.
+pub fn embedTranslations(ctx: *const Ctx, module: *std.Build.Module) void {
+    const b = ctx.b;
+    const Texts = std.StringArrayHashMapUnmanaged([languages.len]?[]const u8);
+    var texts: Texts = .empty;
+    var english: std.StringHashMapUnmanaged([]const u8) = .empty;
+    for (languages, 0..) |language, i| {
+        const file = b.fmt("assets/translations/{s}.json", .{language});
+        const data = compat.readFile(b, b.path(file), .limited(4 * 1024 * 1024));
+        const root = std.json.parseFromSliceLeaky(std.json.Value, b.allocator, data, .{}) catch |err|
+            std.debug.panic("{s} is not valid JSON: {t}", .{ file, err });
+        var strings: std.ArrayList(Translation) = .empty;
+        flattenTranslations(b, file, "", root, &strings);
+        for (strings.items) |string| {
+            if (i == 0) {
+                const same = english.getOrPut(b.allocator, string.text) catch @panic("OOM");
+                if (same.found_existing)
+                    std.debug.panic("{s}: {s} has the same text as {s}", .{ file, string.key, same.value_ptr.* });
+                same.value_ptr.* = string.key;
+                var row: [languages.len]?[]const u8 = @splat(null);
+                row[0] = string.text;
+                texts.put(b.allocator, string.key, row) catch @panic("OOM");
+                continue;
+            }
+            const row = texts.getPtr(string.key) orelse
+                std.debug.panic("{s}: en.json has no {s}", .{ file, string.key });
+            if (!samePlaceholders(row[0].?, string.text))
+                std.debug.panic("{s}: {s} must have the placeholders of the English text", .{ file, string.key });
+            row[i] = string.text;
+        }
+    }
+
+    var out: std.Io.Writer.Allocating = .init(b.allocator);
+    const w = &out.writer;
+    w.print("#pragma once\nstatic constexpr const char* kTranslatedTexts[][{d}] = {{\n", .{languages.len}) catch
+        @panic("OOM");
+    for (texts.values()) |row| {
+        w.writeAll("{") catch @panic("OOM");
+        for (row) |cell| {
+            if (cell) |text| {
+                w.writeAll("\"") catch @panic("OOM");
+                for (text) |byte| w.print("\\x{x:0>2}", .{byte}) catch @panic("OOM");
+                w.writeAll("\",") catch @panic("OOM");
+            } else w.writeAll("nullptr,") catch @panic("OOM");
+        }
+        w.writeAll("},\n") catch @panic("OOM");
+    }
+    w.writeAll("};\n") catch @panic("OOM");
+    const header = b.addWriteFiles();
+    _ = header.add("embedded_translations.h", out.written());
+    module.addIncludePath(header.getDirectory());
+}
+
+const Translation = struct { key: []const u8, text: []const u8 };
+
+/// Append each text of nested JSON objects under its dotted key.
+fn flattenTranslations(
+    b: *std.Build,
+    file: []const u8,
+    key: []const u8,
+    value: std.json.Value,
+    out: *std.ArrayList(Translation),
+) void {
+    switch (value) {
+        .string => |text| {
+            if (text.len == 0) std.debug.panic("{s}: {s} is empty", .{ file, key });
+            out.append(b.allocator, .{ .key = key, .text = text }) catch @panic("OOM");
+        },
+        .object => |object| {
+            var fields = object.iterator();
+            while (fields.next()) |field| {
+                const name = field.key_ptr.*;
+                const path = if (key.len == 0) name else b.fmt("{s}.{s}", .{ key, name });
+                flattenTranslations(b, file, path, field.value_ptr.*, out);
+            }
+        },
+        else => std.debug.panic("{s}: {s} must be a text or an object", .{ file, key }),
+    }
+}
+
+/// Whether both texts have the same {{name}} placeholders, in any order.
+fn samePlaceholders(one: []const u8, other: []const u8) bool {
+    return std.mem.count(u8, one, "{{") == std.mem.count(u8, other, "{{") and
+        hasPlaceholdersOf(one, other) and hasPlaceholdersOf(other, one);
+}
+
+fn hasPlaceholdersOf(text: []const u8, from: []const u8) bool {
+    var rest = from;
+    while (std.mem.indexOf(u8, rest, "{{")) |open| {
+        const close = std.mem.indexOfPos(u8, rest, open, "}}") orelse return false;
+        if (std.mem.indexOf(u8, text, rest[open .. close + 2]) == null) return false;
+        rest = rest[close + 2 ..];
+    }
+    return true;
 }
 
 /// The macOS loader executable, which launches the game with the dylib injected.

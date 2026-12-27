@@ -194,6 +194,23 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
+    const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
+    const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
+    write_bytes("[ui]\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "orbit Galaxy defaults to the game's button");
+    Check(galaxy && mod_settings::SetChoice(*galaxy, 1) && galaxy_is(OrbitGalaxyButton::kMod),
+          "orbit Galaxy can switch to the mod's shortcut live");
+    write_bytes("[ui]\norbit_galaxy_button = \"Mod\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "file can select the mod's Galaxy shortcut");
+    write_bytes("[ui]\norbit_galaxy_button = \"other\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "an unknown Galaxy choice uses the default");
+    write_bytes("[ui]\norbit_galaxy_shortcut = false\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the old Galaxy switch still selects the game");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "the old Galaxy switch still selects the mod");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\norbit_galaxy_button = \"game\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the new Galaxy choice overrides the old switch");
+
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");
     const std::string queue_original = "# keep queue comment\n[control]\nsave_settings = false\n";
@@ -278,7 +295,7 @@ int main()
           "a disabled banner is stale before the next game frame");
     Check(mod_settings::SetToggle(*banner, true), "enable one Mac banner again");
     const auto fallback = mac_banners::generation.load();
-    fail_vars = true;
+    fail_vars           = true;
     Check(mod_settings::SetToggle(*banner, false) && fallback != mac_banners::generation.load(),
           "a session edit still retires old banners when a reload fails");
     fail_vars = false;
@@ -300,6 +317,13 @@ int main()
     Check(Config::SetSaveSettings(true) && set_scale(0.6) && ReadConfigText(path).contains("ui_scale = 0.6 # scale")
               && Config::Get().graphics.ui_scale == 0.6f,
           "a saved number replaces only its literal");
+    // A scale stepped with a shortcut survives saving another setting, and gives way to an edit of its own key.
+    Config::Get().graphics.ui_scale = 1.25f;
+    Config::KeepForSession("graphics", "ui_scale", toml::value<double>(1.25));
+    Check(set_hud("always") && Config::Get().graphics.ui_scale == 1.25f
+              && ReadConfigText(path).contains("ui_scale = 0.6 # scale"),
+          "a value set by a shortcut survives a change to another setting, unsaved");
+    Check(set_scale(0.6) && Config::Get().graphics.ui_scale == 0.6f, "saving the same setting replaces it");
     Check(set_hud("never") && ReadConfigText(path).contains("hud_missions = \"never\"")
               && Config::Get().ui.hud_missions == MissionHudVisibility::kNever,
           "a choice saves its name");

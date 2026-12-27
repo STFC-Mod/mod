@@ -6,6 +6,7 @@ const Ctx = @import("ctx.zig").Ctx;
 const Lib = @import("ctx.zig").Lib;
 const OptimizeMode = @import("ctx.zig").OptimizeMode;
 const deps = @import("deps.zig");
+const mod = @import("mod.zig");
 
 /// The libraries the fixtures link. They are the production artifacts, built at -Doptimize.
 pub const Libs = struct {
@@ -68,6 +69,26 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "ship-tier-up-steps-tests", module);
     }
 
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/orbit_layout.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "orbit-layout-tests", module);
+    }
+
+    // The Haven's winter theme: its files, those built into the mod, and painting snow from the game's bundles.
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/haven_theme.cc"), .flags = flags });
+        module.addCSourceFiles(.{
+            .root = b.path("src/mod/haven"),
+            .files = &.{ "bundle.cc", "snow.cc", "texture.cc", "winter_files.cc" },
+            .flags = flags,
+        });
+        addFixture(ctx, build_tests, test_mod, "haven-theme-tests", module);
+    }
+
     // IL2CPP bindings and GC handles against a fake runtime API defined in each test file.
     {
         const module = ctx.createModule(true);
@@ -125,6 +146,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/translations.cc",
             },
             .flags = mod_flags,
         });
@@ -153,6 +175,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/translations.cc",
             },
             .flags = mod_flags,
         });
@@ -240,6 +263,7 @@ fn settingsModule(ctx: *const Ctx, libs: Libs) *std.Build.Module {
     libs.spdlog.linkInto(module);
     libs.toml.linkInto(module);
     libs.il2cpp.includeInto(module);
+    mod.embedTranslations(ctx, module);
     return module;
 }
 

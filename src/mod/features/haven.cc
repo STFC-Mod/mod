@@ -33,7 +33,7 @@ namespace
 
 // From further out the roads sink into the ground mesh. A depth bias on the road materials keeps them drawn on top.
 // Walking the visuals for them (GetComponentsInChildren and every material's name) is costly, so it runs every 5 s,
-// which also picks up the materials of a base that was rebuilt.
+// which also picks up the materials of a base that was rebuilt, and once before the loading screen closes.
 bool IsHavenRoad(unity::Material* material)
 {
   static constexpr std::string_view kRoadMaterials[] = {
@@ -47,12 +47,8 @@ bool IsHavenRoad(unity::Material* material)
   return shader && shader->Name() == "Custom/LitMSAE";
 }
 
-void ApplyHavenRoadDepthBias()
+void ApplyHavenRoadDepthBias(unity::GameObject* root)
 {
-  static Throttle throttle(std::chrono::seconds(5));
-  if (!throttle.Due())
-    return;
-  auto*            root = unity::GameObject::Find("StarbaseRoot/StarbaseManager/StarbasePlanetaryVisualsHolder");
   const std::array properties{il2cpp::NewString("_OffsetFactor"), il2cpp::NewString("_OffsetUnits")};
   // Negative offsets pull the roads toward the camera. Keep an already stronger native bias.
   for (auto* renderer : il2cpp::Items(root ? root->GetComponentsInChildren<unity::Renderer>(true) : nullptr))
@@ -146,7 +142,10 @@ void BlendFrameProvider_UpdateCameraFrame_Hook(auto original, BlendFrameProvider
   const auto native_distance = inner_radius + gap * weight;
   const auto progress        = std::clamp((weight - inner_weight) / (outer_weight - inner_weight), 0.0, 1.0);
   const auto extra           = std::min(max_zoom - native_distance, (max_zoom - native_outer) * progress);
-  ApplyHavenRoadDepthBias();
+
+  static Throttle throttle(std::chrono::seconds(5));
+  if (throttle.Due())
+    ApplyHavenRoadDepthBias(PlanetaryStarbaseManager::Visuals());
   if (extra <= 0.0)
     return;
 
@@ -613,6 +612,13 @@ bool InstallHavenBuildingName()
   return hooks.Commit();
 }
 } // namespace
+
+void PrepareHavenRoads(unity::GameObject* root)
+{
+  const auto& config = Config::Get();
+  if (config.patches.havenzoomhooks && config.graphics.haven_zoom > 0.0f)
+    ApplyHavenRoadDepthBias(root);
+}
 
 const Feature kHavenZoom{"HavenZoom", &Config::Patches::havenzoomhooks, InstallHavenZoom};
 const Feature kHavenHistory{"HavenHistory", &Config::Patches::havenhistoryhooks, InstallHavenHistory};

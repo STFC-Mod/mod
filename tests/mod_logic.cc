@@ -7,6 +7,7 @@
 #include "features/private_message_audio.h"
 #include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
+#include "features/station_attack.h"
 #include "features/streamer_text.h"
 #include "features/toast_text.h"
 #include "reload.h"
@@ -14,6 +15,7 @@
 #include "settings/shortcut_editing.h"
 #include "shortcuts.h"
 #include "text.h"
+#include "translations.h"
 
 #include <spdlog/sinks/callback_sink.h>
 #include <spdlog/spdlog.h>
@@ -670,6 +672,59 @@ bool IsModified()
 }
 } // namespace unity::Key
 
+void StationAttacks()
+{
+  Load("");
+  const StationCard station{.valid         = true,
+                            .foreign       = true,
+                            .without_add   = true,
+                            .selected      = true,
+                            .owner         = "player",
+                            .selected_user = "player"};
+  for (auto key : {unity::KeyCode::Space, unity::KeyCode::Mouse1}) {
+    Hold({key});
+    const auto retry = ChooseFleetRetry(Shortcut::IsDown(Action::kActionPrimary),
+                                        Shortcut::IsDown(Action::kActionQueue), 123, 0, station);
+    Check(retry && retry->primary && !retry->queue && retry->station_user == "player",
+          "Space and right-click can engage a selected station without a queueable ID");
+    Hold({});
+  }
+
+  const auto shared = [](const StationCard& card) { return ChooseFleetRetry(true, true, 123, 42, card); };
+  const auto saved  = shared(station);
+  Check(saved && saved->primary && !saved->queue && saved == shared(station), "same station can retry Engage");
+  Check(saved != ChooseFleetRetry(true, true, 124, 42, station), "changed battle target cancels Engage");
+  Check(saved != ChooseFleetRetry(true, true, 123, 43, station), "changed map target cancels Engage");
+  Check(saved != ChooseFleetRetry(true, true, 123, 42, std::nullopt), "a ship cannot inherit a station press");
+  auto changed  = station;
+  changed.owner = changed.selected_user = "other";
+  Check(saved != shared(changed), "reusing the same card for another player cancels Engage");
+  changed             = station;
+  changed.without_add = false;
+  const auto add      = shared(changed);
+  Check(add && add->queue && !add->primary && saved != add, "Add takes priority on a fresh press and cancels a retry");
+  for (auto field : {&StationCard::valid, &StationCard::foreign, &StationCard::selected}) {
+    changed             = station;
+    changed.*field      = false;
+    const auto rejected = shared(changed);
+    Check(rejected && !rejected->primary && saved != rejected, "invalid, own and stale station cards cannot engage");
+  }
+  changed               = station;
+  changed.selected_user = "other";
+  Check(!ChooseFleetRetry(true, true, 123, 0, changed), "buttons and map must identify the same player");
+  changed.owner = changed.selected_user = "";
+  Check(!ChooseFleetRetry(true, true, 123, 0, changed), "missing player IDs cannot confirm a station");
+  const auto queue = ChooseFleetRetry(false, true, 123, 42, station);
+  Check(queue && queue->queue && !queue->primary, "Queue alone or queue protection cannot attack a station");
+  Check(!ChooseFleetRetry(false, true, 123, 0, station), "Queue alone still needs a queueable ID");
+  Check(!ChooseFleetRetry(true, true, 123, 0, std::nullopt), "a loading ship needs its original queue target");
+  const auto ship = ChooseFleetRetry(true, true, 123, 42, std::nullopt);
+  Check(ship && ship->queue && ship->station_user.empty(), "an unresolved ship keeps its queue press");
+  Check(!ChooseFleetRetry(true, true, -1, 0, station), "an unbound battle target cannot engage");
+  const auto primary = ChooseFleetRetry(true, false, 123, 0, std::nullopt);
+  Check(primary && primary->primary && !primary->queue, "Primary alone still uses the battle target");
+}
+
 void ChatStartupGate()
 {
   ChatStartup::Gate gate;
@@ -1047,6 +1102,56 @@ void StreamerText()
   Check(ReplaceAll("text", "", "x") == "text", "an empty name changes nothing");
 }
 
+void Translations()
+{
+  using namespace mod_settings;
+  using translations::Has;
+  const auto listed = [](std::string_view english, std::string_view where) {
+    if (!english.empty() && !Has(english))
+      std::cerr << "not in assets/translations/en.json: " << english << '\n';
+    Check(english.empty() || Has(english), where.data());
+  };
+  Check(translations::Fill("{{a}} and {{b}}, {{a}}", {{"a", "{{b}}"}, {"b", "2"}}) == "{{b}} and 2, {{b}}",
+        "placeholders are filled once, and a value stays as it is");
+  Check(translations::Fill("open {{a", {{"a", "1"}}) == "open {{a", "a placeholder left open is text");
+  for (const auto& page : Pages())
+    listed(page.title, "every page title can be translated");
+  for (const auto& row : Rows()) {
+    listed(row.label, "every setting's name can be translated");
+    listed(row.help, "every setting's help can be translated");
+    if (const auto* choice = std::get_if<Choice>(&row.control))
+      for (const auto label : choice->labels)
+        listed(label, "every choice can be translated");
+    if (const auto* number = std::get_if<Number>(&row.control))
+      listed(number->zero, "every name for zero can be translated");
+    if (const auto* text = std::get_if<Text>(&row.control))
+      listed(text->blank, "every name for a blank setting can be translated");
+  }
+  for (size_t language = 0; language < translations::kLanguages.size(); ++language) {
+    translations::Use(language);
+    std::set<std::string_view> titles;
+    for (const auto& page : Pages())
+      Check(titles.insert(Translate(page.title)).second, "page titles are unique in every language");
+    for (const auto& row : Rows()) {
+      const auto details = RowDetails(row);
+      Check(!row.DisplayLabel().empty() && !details.contains("{{"), "every row shows filled-in text");
+      if (row.section.empty())
+        continue;
+      Check(RowMatches(row, Translate(row.label)), "a setting is found by its name in every language");
+      Check(RowMatches(row, row.label), "a setting is found by its English name in every language");
+    }
+  }
+  translations::Use(5);
+  Check(Translate("Camera") == "Камера", "texts show in the language in use");
+  Check(Translate("Version {{version}}", {{"version", "1.2"}}) == "Версия 1.2", "translated placeholders are filled");
+  Check(Translate("Not a text of the mod") == "Not a text of the mod", "a text without a translation stays English");
+  Check(SearchMatches("Камера ЁЛКА", "камера ёлка"), "search ignores case in Cyrillic");
+  Check(SearchMatches("Élan Übersicht", "élan übersicht"), "search ignores case in accented letters");
+  translations::Use(translations::kLanguages.size());
+  Check(Translate("Camera") == "Camera", "an unknown language is English");
+  translations::Use(0);
+}
+
 int main()
 {
   ShipHints();
@@ -1069,6 +1174,7 @@ int main()
   PanControls();
   ParseDoesNotActivateSettings();
   Matching();
+  StationAttacks();
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();
@@ -1077,6 +1183,7 @@ int main()
   StreamerText();
   ShortcutEditing();
   ModSettingsCatalog();
+  Translations();
   if (failures)
     return EXIT_FAILURE;
   std::cout << "mod logic tests passed\n";

@@ -52,8 +52,11 @@ Outputs use `zig-out`, generated sources use `.zig-cache`, and SDKs use `.cache/
 | `src/mod/features/` | One file per feature domain, with its hooks, shortcuts, and state |
 | `src/mod/game/` | Header-only STFC bindings, grouped by domain |
 | `src/mod/game/proto/` | Protobuf definitions for sync |
+| `src/mod/haven/` | The winter theme's files, and painting snow from the game's asset bundles; runs without the game |
 | `src/mod/sync/` | Response processing, records, acknowledgements, uploads, battle journals, and fleet state |
 | `src/mod/text.h`, `features/toast_text.h` | Game-free text helpers used by tests |
+| `src/mod/translations.h`, `translations.cc` | The mod's texts in the game's language |
+| `assets/translations/` | Those texts, one JSON file per game language |
 | `src/platform/` | Windows proxy DLL, macOS dylib entry point, and macOS loader |
 | `src/launcher/macos/` | Swift launcher for updates, entitlements, and game launch |
 | `tests/` | Controlled-runtime, mod, sync, detour, and launcher tests |
@@ -137,6 +140,22 @@ When changing settings:
 The unsuffixed example is a pointer to translations. Do not change it for new settings.
 Actions, TOML keys, defaults, optional tiers, and aliases belong in `shortcuts.def`.
 Feature files keep dispatch order and context checks.
+
+## Texts and translations
+
+Text the player reads follows the game's language. Prefer the game's own text, through `GameText` in
+`features/game_language.h`. Where the game has none, write the English in code and show it with `Translate`:
+
+- Add the English once to `assets/translations/en.json` under a readable key. The build rejects duplicates.
+- Use `{{name}}` placeholders for values, never text joined from pieces. The build checks that translations keep them.
+- Add the translations under the same key in the other files. A missing one shows in English.
+- Run `scripts/sync-translations.sh` afterwards. It sends the English to the config repository in `../config`, which
+  holds the translations of every STFC project, and brings the translations back. Its copy wins, so change an existing
+  translation there, not here.
+- Page, row, choice and help texts in `settings/catalog.cc` stay English there; `zig build test-mod` checks that
+  `en.json` lists them.
+
+Log lines, TOML names and key names stay in English.
 
 ## Code and writing style
 

@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "features/game_language.h"
 #include "file.h"
 #include "version.h"
 
@@ -234,19 +235,20 @@ struct TipPicker {
   size_t       last         = std::size(kTipTexts);
   std::mt19937 random{std::random_device{}()};
 
-  const char* Next()
+  std::string Next()
   {
     if (std::exchange(first_screen, false))
-      return "Welcome to Star Trek Fleet Command, Supported by the Community Mod "
-             "v" VER_FILE_VERSION_STR VERSION_PATCH_STR "! Please check our discord for the latest information!";
+      return Translate("Welcome to Star Trek Fleet Command, Supported by the Community Mod v{{version}}! Please check "
+                       "our discord for the latest information!",
+                       {{"version", VER_FILE_VERSION_STR VERSION_PATCH_STR}});
     if (std::bernoulli_distribution(0.5)(random))
-      return nullptr;
+      return {};
 
     std::array<int, std::size(kTipTexts)> weights{};
     for (size_t i = 0; i < weights.size(); ++i)
       weights[i] = i == last ? 0 : kTipTexts[i].weight;
     last = std::discrete_distribution<size_t>(weights.begin(), weights.end())(random);
-    return kTipTexts[last].text;
+    return std::string(Translate(kTipTexts[last].text));
   }
 
   void Reset()
@@ -261,8 +263,9 @@ void LoadingTipViewController_SetRandomTipLocalisedText_Hook(auto original, Load
   original(_this);
   if (!Config::Get().graphics.loader_tip_enabled)
     return;
+  FollowGameLanguage();
   auto* label = _this->textMeshPro();
-  if (const char* tip = tip_picker.Next(); tip && label)
+  if (const auto tip = tip_picker.Next(); !tip.empty() && label)
     label->SetText(tip);
 }
 

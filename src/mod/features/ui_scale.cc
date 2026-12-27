@@ -11,6 +11,7 @@
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 #include <unity/tracker.h>
 #include <unity/ui.h>
 
@@ -104,6 +105,7 @@ void AdjustUiScale(bool up)
   graphics.ui_scale    = std::clamp(new_scale, 0.1f, 2.0f);
   spdlog::info("[UiScale] interface scale {} -> {} (asked {}), DPI scale {}", old_scale, graphics.ui_scale, new_scale,
                WindowDpiScale(true));
+  Config::KeepForSession("graphics", "ui_scale", toml::value<double>(graphics.ui_scale));
 }
 
 void AdjustUiViewerScale(bool up)
@@ -116,6 +118,7 @@ void AdjustUiViewerScale(bool up)
   const auto new_scale     = old_scale + (up ? 1.0f : -1.0f) * graphics.ui_scale_step * 0.25f;
   graphics.ui_scale_viewer = std::clamp(new_scale, 0.1f, 2.0f);
   spdlog::info("[UiScale] viewer scale {} -> {} (asked {})", old_scale, graphics.ui_scale_viewer, new_scale);
+  Config::KeepForSession("graphics", "ui_scale_viewer", toml::value<double>(graphics.ui_scale_viewer));
 }
 
 void AdjustUiShipScale(bool up)
@@ -125,6 +128,7 @@ void AdjustUiShipScale(bool up)
   const auto new_scale   = old_scale + (up ? 1.0f : -1.0f) * graphics.ui_scale_step;
   graphics.ui_scale_ship = std::clamp(new_scale, 0.1f, 20.0f);
   spdlog::info("[UiScale] ship scale {} -> {} (asked {})", old_scale, graphics.ui_scale_ship, new_scale);
+  Config::KeepForSession("graphics", "ui_scale_ship", toml::value<double>(graphics.ui_scale_ship));
   RescaleLoadedShips(old_scale, graphics.ui_scale_ship);
 }
 

@@ -2,6 +2,7 @@
 // keys; only Save makes them live and writes them to the settings file.
 #include "features/settings_shortcut_editor.h"
 
+#include "features/game_language.h"
 #include "features/settings_dialog.h"
 #include "settings/shortcut_editing.h"
 #include "shortcuts.h"
@@ -59,21 +60,24 @@ std::pair<std::string, bool> ShortcutEditorMessage()
 {
   const auto& editor = shortcut_editor;
   if (editor.capture.active())
-    return {editor.capture.ambiguous() ? "Several keys went down at once. Press one key, with Ctrl, Alt, Shift or Cmd "
-                                         "held if you want them."
-                                       : "Press the new keys now. Escape stops.",
+    return {std::string(Translate(editor.capture.ambiguous()
+                                      ? "Several keys went down at once. Press one key, with Ctrl, Alt, Shift or Cmd "
+                                        "held if you want them."
+                                      : "Press the new keys now. Escape stops.")),
             editor.capture.ambiguous()};
   if (!editor.problem.empty())
     return {editor.problem, true};
   if (const auto off = mod_settings::KeysOff(*editor.row); !off.empty())
     return {std::string(off), true};
   if (const auto off = mod_settings::ShortcutsOff(); !off.empty())
-    return {std::format("{}\n{}", editor.row->help, off), false};
+    return {std::format("{}\n{}", Translate(editor.row->help), off), false};
   // The settings file can hold more than fit. They are kept, and show as others are removed.
   if (const auto count = editor.draft.chords().size(); count > editor.chords.size())
-    return {std::format("{}\nMore keys that are not shown: {}.", editor.row->help, count - editor.chords.size()),
+    return {std::format("{}\n{}", Translate(editor.row->help),
+                        Translate("More keys that are not shown: {{count}}.",
+                                  {{"count", std::to_string(count - editor.chords.size())}})),
             false};
-  return {std::string(editor.row->help), false};
+  return {std::string(Translate(editor.row->help)), false};
 }
 
 void EnableEditorButton(GenericButtonWidget* button, bool enabled)
@@ -112,7 +116,7 @@ void RefreshShortcutEditor()
   for (size_t i = 0; i < editor.chords.size(); ++i) {
     const bool used = i < chords.size();
     editor.chords[i].box.Get<unity::GameObject>()->SetActive(i < shown);
-    editor.chords[i].text.Get<unity::TMP_Text>()->SetText(used ? chords[i].Text() : "No keys");
+    editor.chords[i].text.Get<unity::TMP_Text>()->SetText(used ? chords[i].Text() : std::string(Translate("No keys")));
     auto* remove = editor.chords[i].remove.Get<GenericButtonWidget>();
     remove->As<unity::Component>()->gameObject()->SetActive(used);
     if (used)
@@ -128,7 +132,7 @@ void RefreshShortcutEditor()
 
   auto* add = editor.add.Get<GenericButtonWidget>();
   EnableEditorButton(add, recording || (editable && editor.draft.HasRoom()));
-  SetDialogButtonText(add, recording ? "STOP" : "ADD KEYS");
+  SetDialogButtonText(add, Translate(recording ? "STOP" : "ADD KEYS"));
   EnableEditorButton(editor.use_default.Get<GenericButtonWidget>(),
                      editable && Shortcut::ChordsText(chords) != Shortcut::ChordsText(DefaultShortcutKeys()));
   EnableEditorButton(editor.undo.Get<GenericButtonWidget>(), editable && editor.draft.CanUndo());
@@ -142,7 +146,8 @@ void SaveShortcut()
 {
   if (mod_settings::SetKeys(*shortcut_editor.row, shortcut_editor.draft.chords()))
     return CloseModDialog();
-  shortcut_editor.problem = "The settings file could not be changed. Check that it can be written, then try again.";
+  shortcut_editor.problem =
+      Translate("The settings file could not be changed. Check that it can be written, then try again.");
   RefreshShortcutEditor();
 }
 
@@ -186,10 +191,11 @@ bool AddEditorChord(unity::Transform* body, il2cpp::Object* font, size_t index)
   auto*                    box = AddDialogPart(body, "Keys", kBox, {x, y});
   if (!AddDialogImage(box, {0.04f, 0.08f, 0.11f, 1.0f}))
     return false;
-  const auto id     = std::format("{}{}", kEditorRemove, index);
-  auto*      text   = AddDialogText(box->transform(), "Text", font, 22.0f, {214.0f, 44.0f}, {-63.0f, 0.0f},
-                                    unity::TMP_Text::Alignment::Left);
-  auto*      remove = AddDialogButton(box->transform(), {id, "REMOVE"}, {122.0f, 40.0f}, {116.0f, 0.0f});
+  const auto id   = std::format("{}{}", kEditorRemove, index);
+  auto*      text = AddDialogText(box->transform(), "Text", font, 22.0f, {214.0f, 44.0f}, {-63.0f, 0.0f},
+                                  unity::TMP_Text::Alignment::Left);
+  auto*      remove =
+      AddDialogButton(box->transform(), {id, std::string(Translate("REMOVE"))}, {122.0f, 40.0f}, {116.0f, 0.0f});
   if (!text || !remove)
     return false;
   text->SetEnableWordWrapping(false);
@@ -215,9 +221,9 @@ bool BuildShortcutEditor(unity::Transform* body, il2cpp::Object* font)
   };
   editor.message     = text("Message");
   editor.conflicts   = text("Conflicts");
-  editor.add         = button(kEditorAdd, "ADD KEYS");
-  editor.use_default = button(kEditorDefault, "USE DEFAULT");
-  editor.undo        = button(kEditorUndo, "UNDO");
+  editor.add         = button(kEditorAdd, Translate("ADD KEYS"));
+  editor.use_default = button(kEditorDefault, Translate("USE DEFAULT"));
+  editor.undo        = button(kEditorUndo, Translate("UNDO"));
   if (!editor.message || !editor.conflicts || !editor.add || !editor.use_default || !editor.undo)
     return false;
   editor.conflicts.Get<unity::TMP_Text>()->SetColor(kDialogWarningColor);
@@ -236,7 +242,8 @@ bool OpenShortcutEditor(unity::Component* row, const mod_settings::Row& setting)
   dialog.build   = BuildShortcutEditor;
   dialog.click   = ShortcutEditorClick;
   dialog.closed  = [] { shortcut_editor = {}; };
-  dialog.buttons = {{std::string(kEditorCancel), "CANCEL"}, {std::string(kEditorSave), "SAVE", true}};
+  dialog.buttons = {{std::string(kEditorCancel), GameText("shared_cancel_caps", "shared_common", "CANCEL")},
+                    {std::string(kEditorSave), GameText("fleet_presets_save_preset", "ship_management", "SAVE"), true}};
   if (OpenModDialog(row, std::move(dialog)))
     return true;
   shortcut_editor = {};
@@ -269,7 +276,7 @@ void ShortcutEditorFrame()
   if (auto chord = editor.capture.Frame()) {
     const auto text = chord->Text();
     if (!editor.draft.Add(std::move(*chord)))
-      editor.problem = std::format("{} is already one of the keys.", text);
+      editor.problem = Translate("{{keys}} is already one of the keys.", {{"keys", text}});
   }
   if (!editor.capture.active() || editor.capture.ambiguous() != ambiguous)
     RefreshShortcutEditor();

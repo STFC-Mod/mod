@@ -10,6 +10,7 @@
 #include <cstring>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -21,6 +22,10 @@ struct Vector2 {
 
 struct Vector3 {
   float x, y, z;
+};
+
+struct Vector4 {
+  float x, y, z, w;
 };
 
 // Each component times `scale`: the same float multiplies as writing them out.
@@ -73,6 +78,36 @@ struct Application {
   // Opens `url` in the system's browser.
   static void OpenURL(std::string_view url)
   { Class::Call<"OpenURL">(il2cpp::NewString(url)); }
+
+  static std::string TemporaryCachePath()
+  { return il2cpp::ToUtf8(Class::Get<"temporaryCachePath", Il2CppString*>()); }
+  static std::string PersistentDataPath()
+  { return il2cpp::ToUtf8(Class::Get<"persistentDataPath", Il2CppString*>()); }
+  static std::string Identifier()
+  { return il2cpp::ToUtf8(Class::Get<"identifier", Il2CppString*>()); }
+};
+
+struct Caching {
+  // The folder where Unity keeps downloaded asset bundles, or empty when it does not say. The game leaves out
+  // Cache.path, so this asks the engine the way that property does.
+  static std::string DefaultPath()
+  {
+    // UnityEngine.Bindings.ManagedSpanWrapper: UTF-16 text that the engine allocated.
+    struct Span {
+      void*   begin  = nullptr;
+      int32_t length = 0;
+    };
+    using Marshaller = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine.Bindings", "OutStringMarshaller">;
+    static const il2cpp::ICall<void(int32_t*)>       default_cache{"UnityEngine.Caching::get_defaultCache_Injected"};
+    static const il2cpp::ICall<void(int32_t, Span*)> get_path{"UnityEngine.Cache::Cache_GetPath_Injected"};
+    int32_t                                          cache = 0;
+    Span                                             path;
+    default_cache(&cache);
+    if (cache)
+      get_path(cache, &path);
+    // Also frees the text.
+    return path.begin ? il2cpp::ToUtf8(Marshaller::Call<"GetStringAndDispose", Il2CppString*(Span)>(path)) : "";
+  }
 };
 
 // UnityEngine.Object's static members. il2cpp::ObjectClass() is System.Object, a different class.
@@ -148,6 +183,11 @@ struct GameObject : il2cpp::Object {
   { return Get<"transform", Transform*>(); }
   void SetActive(bool active)
   { Call<"SetActive">(active); }
+  // The layer cameras choose what to draw by.
+  int32_t layer()
+  { return Get<"layer", int32_t>(); }
+  void SetLayer(int32_t value)
+  { Set<"layer">(value); }
   bool activeSelf()
   { return Get<"activeSelf", bool>(); }
   // Active, and so are all its parents.
@@ -197,6 +237,8 @@ struct Transform : il2cpp::Object {
   { return Get<"gameObject", GameObject*>(); }
   Vector3 localScale()
   { return Get<"localScale", Vector3>(); }
+  void SetLocalPosition(Vector3 value)
+  { Set<"localPosition">(value); }
   void SetLocalScale(Vector3 value)
   { Set<"localScale">(value); }
   void SetLocalEulerAngles(Vector3 value)
@@ -355,6 +397,21 @@ struct Camera : il2cpp::Object {
   { Set<"clearFlags">(value); }
   void SetBackgroundColor(Color value)
   { Set<"backgroundColor">(value); }
+  float farClipPlane()
+  { return Get<"farClipPlane", float>(); }
+  float nearClipPlane()
+  { return Get<"nearClipPlane", float>(); }
+  // The vertical angle of view, in degrees.
+  float fieldOfView()
+  { return Get<"fieldOfView", float>(); }
+  bool orthographic()
+  { return Get<"orthographic", bool>(); }
+  // One bit for each layer the camera draws.
+  int32_t cullingMask()
+  { return Get<"cullingMask", int32_t>(); }
+  // Every enabled camera.
+  static il2cpp::Array<Camera*>* All()
+  { return Class::Get<"allCameras", il2cpp::Array<Camera*>*>(); }
 };
 
 struct AnimationCurve : il2cpp::Object {
@@ -367,8 +424,112 @@ struct AnimationCurve : il2cpp::Object {
 struct Shader : il2cpp::Object {
   using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Shader">;
 
+  // A shader built into the game by name, or null.
+  static Shader* Find(std::string_view name)
+  { return Class::Call<"Find", Shader*>(il2cpp::NewString(name)); }
   std::string Name()
   { return il2cpp::ToUtf8(Get<"name", Il2CppString*>()); }
+};
+
+// HideFlags.DontUnloadUnusedAsset: Unity keeps the object when nothing in a scene refers to it.
+constexpr int32_t kDontUnloadUnusedAsset = 32;
+
+// A loaded texture or mesh.
+struct Asset : il2cpp::Object {
+  using Class = UnityObject::Class;
+
+  std::string Name()
+  { return il2cpp::ToUtf8(Get<"name", Il2CppString*>()); }
+  int32_t HideFlags()
+  { return Get<"hideFlags", int32_t>(); }
+  void SetHideFlags(int32_t flags)
+  { Set<"hideFlags">(flags); }
+};
+
+struct Mesh : Asset {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Mesh">;
+
+  // A mesh from corners, at most 65535, and triangles of indices into them, clockwise from the front. The texture
+  // coordinates start at the bottom left. All but the triangles are as long as `positions`.
+  static Mesh* Create(std::span<const Vector3> positions, std::span<const Vector3> normals,
+                      std::span<const Vector4> tangents, std::span<const Vector2> uv,
+                      std::span<const int32_t> triangles)
+  {
+    using Vector2Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Vector2">;
+    using Vector3Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Vector3">;
+    using Vector4Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Vector4">;
+    auto* mesh         = il2cpp::New<Mesh>();
+    // A mesh without triangles draws nothing.
+    if (!mesh || triangles.empty())
+      return mesh;
+    mesh->Set<"vertices">(Copy(Vector3Class::Raw(), positions));
+    mesh->Set<"normals">(Copy(Vector3Class::Raw(), normals));
+    mesh->Set<"tangents">(Copy(Vector4Class::Raw(), tangents));
+    mesh->Set<"uv">(Copy(Vector2Class::Raw(), uv));
+    // This also works out the bounds.
+    mesh->Set<"triangles">(Copy(il2cpp::PrimitiveClass<int32_t>(), triangles));
+    return mesh;
+  }
+
+private:
+  template <typename T> static il2cpp::Array<T>* Copy(Il2CppClass* element, std::span<const T> values)
+  {
+    auto* array = il2cpp::Array<T>::New(element, values.size());
+    std::ranges::copy(values, array->data());
+    return array;
+  }
+};
+
+struct MeshFilter : Component {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "MeshFilter">;
+
+  Mesh* sharedMesh()
+  { return Get<"sharedMesh", Mesh*>(); }
+  void SetSharedMesh(Mesh* mesh)
+  { Set<"sharedMesh">(mesh); }
+};
+
+struct Texture : Asset {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Texture">;
+};
+
+struct Texture2D : Texture {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Texture2D">;
+
+  int32_t width()
+  { return Get<"width", int32_t>(); }
+  int32_t height()
+  { return Get<"height", int32_t>(); }
+
+  // A texture decoded from PNG or JPG bytes, or null. `mipmaps` keep it smooth when drawn far below its own size.
+  static Texture2D* Decode(const uint8_t* data, size_t size, bool mipmaps = false)
+  {
+    using ImageConversion = il2cpp::Class<"UnityEngine.ImageConversionModule", "UnityEngine", "ImageConversion">;
+    auto* bytes = data && size ? il2cpp::Array<uint8_t>::New(il2cpp::PrimitiveClass<uint8_t>(), size) : nullptr;
+    if (!bytes)
+      return nullptr;
+    std::memcpy(bytes->data(), data, size);
+    // Texture2D(width, height, TextureFormat.RGBA32, mipChain); LoadImage resizes it.
+    auto* texture = il2cpp::New<Texture2D>(int32_t{2}, int32_t{2}, int32_t{4}, mipmaps);
+    return texture && ImageConversion::Call<"LoadImage", bool>(texture, bytes, false) ? texture : nullptr;
+  }
+
+  // A texture from DXT1 data, or DXT5 with `alpha`: every mipmap, largest first, bottom row first. The colours are
+  // sRGB. Its pixels live only on the GPU, so they cannot be read back.
+  static Texture2D* FromDxt(int32_t width, int32_t height, bool alpha, const uint8_t* data, size_t size)
+  {
+    auto* bytes = data && size ? il2cpp::Array<uint8_t>::New(il2cpp::PrimitiveClass<uint8_t>(), size) : nullptr;
+    if (!bytes)
+      return nullptr;
+    std::memcpy(bytes->data(), data, size);
+    // Texture2D(width, height, TextureFormat, mipChain), then Apply(updateMipmaps, makeNoLongerReadable).
+    auto* texture = il2cpp::New<Texture2D>(width, height, alpha ? int32_t{12} : int32_t{10}, true);
+    if (!texture)
+      return nullptr;
+    texture->Call<"LoadRawTextureData", void(il2cpp::Array<uint8_t>*)>(bytes);
+    texture->Call<"Apply", void(bool, bool)>(false, true);
+    return texture;
+  }
 };
 
 struct Material : il2cpp::Object {
@@ -382,6 +543,19 @@ struct Material : il2cpp::Object {
   { return Call<"GetFloat", float>(name); }
   void SetFloat(Il2CppString* name, float value)
   { Call<"SetFloat">(name, value); }
+  bool HasProperty(Il2CppString* name)
+  { return Call<"HasProperty", bool>(name); }
+  Texture* GetTexture(Il2CppString* name)
+  { return Call<"GetTexture", Texture*>(name); }
+  void SetTexture(Il2CppString* name, Texture* texture)
+  { Call<"SetTexture", void(Il2CppString*, Texture*)>(name, texture); }
+  Vector4 GetVector(Il2CppString* name)
+  { return Call<"GetVector", Vector4(Il2CppString*)>(name); }
+  // Also sets colours.
+  void SetVector(Il2CppString* name, Vector4 value)
+  { Call<"SetVector", void(Il2CppString*, Vector4)>(name, value); }
+  void CopyPropertiesFrom(Material* other)
+  { Call<"CopyPropertiesFromMaterial", void(Material*)>(other); }
 };
 
 struct Renderer : Component {
@@ -389,6 +563,14 @@ struct Renderer : Component {
 
   il2cpp::Array<Material*>* sharedMaterials()
   { return Get<"sharedMaterials", il2cpp::Array<Material*>*>(); }
+  void SetSharedMaterial(Material* material)
+  { Set<"sharedMaterial">(material); }
+  bool enabled()
+  { return Get<"enabled", bool>(); }
+};
+
+struct MeshRenderer : Renderer {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "MeshRenderer">;
 };
 
 struct Canvas : Behaviour {
@@ -407,6 +589,19 @@ struct Canvas : Behaviour {
   // The top canvas of a nested hierarchy; itself when it is not nested.
   Canvas* rootCanvas()
   { return Get<"rootCanvas", Canvas*>(); }
+  // Whether a nested canvas sorts by its own order instead of its parent's. Unity ignores this on an inactive canvas.
+  void SetOverrideSorting(bool value)
+  { Set<"overrideSorting">(value); }
+  void SetSortingOrder(int32_t value)
+  { Set<"sortingOrder">(value); }
+  // One of the game's sorting layers, which count before the order.
+  void SetSortingLayerName(std::string_view name)
+  { Set<"sortingLayerName">(il2cpp::NewString(name)); }
+  // AdditionalCanvasShaderChannels, the extra vertex data its graphics get. TextMeshPro needs its parent's.
+  int32_t additionalShaderChannels()
+  { return Get<"additionalShaderChannels", int32_t>(); }
+  void SetAdditionalShaderChannels(int32_t value)
+  { Set<"additionalShaderChannels">(value); }
 };
 
 // Fades its GameObject and everything under it; nested groups multiply.
@@ -443,28 +638,6 @@ struct Time {
   {
     static const il2cpp::ICall<float()> call{"UnityEngine.Time::get_deltaTime()"};
     return call();
-  }
-};
-
-struct Texture2D : il2cpp::Object {
-  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Texture2D">;
-
-  int32_t width()
-  { return Get<"width", int32_t>(); }
-  int32_t height()
-  { return Get<"height", int32_t>(); }
-
-  // A texture decoded from PNG or JPG bytes, or null. `mipmaps` keep it smooth when drawn far below its own size.
-  static Texture2D* Decode(const uint8_t* data, size_t size, bool mipmaps = false)
-  {
-    using ImageConversion = il2cpp::Class<"UnityEngine.ImageConversionModule", "UnityEngine", "ImageConversion">;
-    auto* bytes = data && size ? il2cpp::Array<uint8_t>::New(il2cpp::PrimitiveClass<uint8_t>(), size) : nullptr;
-    if (!bytes)
-      return nullptr;
-    std::memcpy(bytes->data(), data, size);
-    // Texture2D(width, height, TextureFormat.RGBA32, mipChain); LoadImage resizes it.
-    auto* texture = il2cpp::New<Texture2D>(int32_t{2}, int32_t{2}, int32_t{4}, mipmaps);
-    return texture && ImageConversion::Call<"LoadImage", bool>(texture, bytes, false) ? texture : nullptr;
   }
 };
 
