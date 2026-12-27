@@ -28,12 +28,13 @@
 
 namespace
 {
-constexpr std::string_view         kOpcHighlight = "CommunityOPCHighlight";
-constexpr std::string_view         kNodeHighlight = "CommunityEmptyNodeHighlight";
-constexpr std::string_view         kOpcLabel     = "CommunityOpcEtaLabel";
-constexpr std::string_view         kOpcBacking   = "CommunityOpcEtaBackground";
-constexpr std::string_view         kOpcCardLabel = "CommunityOpcCardEtaLabel";
-constexpr std::string_view         kOpcRecall    = "CommunityOpcRecall";
+constexpr std::string_view         kOpcHighlight     = "CommunityOPCHighlight";
+constexpr std::string_view         kNodeHighlight    = "CommunityEmptyNodeHighlight";
+constexpr std::string_view         kNodeOpcHighlight = "CommunityEmptyNodeOpcHighlight";
+constexpr std::string_view         kOpcLabel         = "CommunityOpcEtaLabel";
+constexpr std::string_view         kOpcBacking       = "CommunityOpcEtaBackground";
+constexpr std::string_view         kOpcCardLabel     = "CommunityOpcCardEtaLabel";
+constexpr std::string_view         kOpcRecall        = "CommunityOpcRecall";
 mod_settings::NativeCallback<void> opc_recall_click;
 struct OpcRecallRequest {
   uint64_t generation;
@@ -53,7 +54,7 @@ struct OpcView {
 };
 struct OpcAppearance {
   il2cpp::GcHandle label, backing;
-  bool             selected = false, safe = false;
+  bool             selected = false, safe = false, depleted = false, opc = false;
 
   bool Matches(unity::RectTransform* current_label, unity::RectTransform* current_backing = nullptr) const
   { return label.Get() == current_label && backing.Get() == current_backing; }
@@ -68,7 +69,7 @@ struct OpcMiningSample {
 using OpcMiningSamples = std::array<OpcMiningSample, 10>;
 
 struct OpcUi {
-  std::array<fleet_opc::NodeWatch, 10> node_watches{};
+  std::array<fleet_opc::NodeWatch, 10>                   node_watches{};
   bool                                                   installed      = false;
   bool                                                   updating       = false;
   uint8_t                                                options_active = 0;
@@ -106,6 +107,7 @@ void OpcHideBody(unity::Transform* body)
 {
   OpcShow(body, kOpcHighlight, false);
   OpcShow(body, kNodeHighlight, false);
+  OpcShow(body, kNodeOpcHighlight, false);
   OpcShow(body, kOpcLabel, false);
   OpcShow(body, kOpcBacking, false);
   OpcShow(OpcRecallHost(body), kOpcRecall, false);
@@ -131,7 +133,16 @@ void OpcRecallClicked(Il2CppObject* receiver, const MethodInfo*)
   }
 }
 
-unity::GameObject* OpcCreateHighlight(unity::Transform* body, bool depleted)
+std::string_view OpcHighlightName(bool depleted, bool opc)
+{ return depleted ? (opc ? kNodeOpcHighlight : kNodeHighlight) : kOpcHighlight; }
+
+unity::Color OpcWarningColor(bool depleted, bool opc)
+{
+  return depleted ? (opc ? unity::Color{1.0f, 0.15f, 0.12f, 1.0f} : unity::Color{0.18f, 1.0f, 0.38f, 1.0f})
+                  : unity::Color{1.0f, 0.66f, 0.12f, 1.0f};
+}
+
+unity::GameObject* OpcCreateHighlight(unity::Transform* body, bool depleted, bool opc)
 {
   auto* source        = fleet_opc_binding::ChildObject(body, "Background");
   auto* source_mining = fleet_opc_binding::ChildObject(body, "MiningContainer");
@@ -165,15 +176,16 @@ unity::GameObject* OpcCreateHighlight(unity::Transform* body, bool depleted)
   auto*      source_transform = source->transform();
   const auto source_index =
       source_transform ? source_transform->TryCall<"GetSiblingIndex", int32_t>() : il2cpp::CallResult<int32_t>{};
-  const auto border = depleted ? unity::Color{0.18f, 1.0f, 0.38f, 1.0f} : unity::Color{1.0f, 0.66f, 0.12f, 1.0f};
-  const auto fill   = depleted ? unity::Color{0.04f, 0.65f, 0.20f, 0.62f} : unity::Color{0.78f, 0.40f, 0.06f, 0.62f};
-  const auto name   = depleted ? kNodeHighlight : kOpcHighlight;
+  const auto border = OpcWarningColor(depleted, opc);
+  const auto fill   = depleted
+                          ? (opc ? unity::Color{0.80f, 0.05f, 0.04f, 0.62f} : unity::Color{0.04f, 0.65f, 0.20f, 0.62f})
+                          : unity::Color{0.78f, 0.40f, 0.06f, 0.62f};
+  const auto name   = OpcHighlightName(depleted, opc);
   if (!outer->TryCall<"set_color", void(unity::Color)>(border)
       || !outer->TryCall<"set_raycastTarget", void(bool)>(false)
       || !inner->TryCall<"set_sprite", void(unity::Sprite*)>(sprite_root.Get<unity::Sprite>())
       || !inner->TryCall<"set_type", void(unity::Image::Type)>(unity::Image::Type::Filled)
-      || !inner->TryCall<"set_fillAmount", void(float)>(1.0f)
-      || !inner->TryCall<"set_color", void(unity::Color)>(fill)
+      || !inner->TryCall<"set_fillAmount", void(float)>(1.0f) || !inner->TryCall<"set_color", void(unity::Color)>(fill)
       || !inner->TryCall<"set_raycastTarget", void(bool)>(false) || !source_index
       || !transform->TryCall<"SetSiblingIndex", void(int32_t)>(source_index.value)
       || !copy->TryCall<"set_name", void(Il2CppString*)>(il2cpp::NewString(name))) {
@@ -431,7 +443,7 @@ void OpcProcessRecall()
     spdlog::info("[OpcIndicators] Manual recall requested for fleet {}", id.value);
 }
 
-bool OpcRenderEta(unity::Transform* body, bool selected, const fleet_opc::Status& status)
+bool OpcRenderEta(unity::Transform* body, bool selected, const fleet_opc::Status& status, bool visible)
 {
   const auto display = std::string(Translate(fleet_opc::Display(status)));
   if (!body || display.empty()) {
@@ -456,8 +468,10 @@ bool OpcRenderEta(unity::Transform* body, bool selected, const fleet_opc::Status
   const bool same_objects =
       previous != appearances.end() && previous->second.Matches(label_transform, backing_transform);
   const bool move    = !same_objects || previous->second.selected != selected;
-  const bool recolor = !same_objects || previous->second.safe != status.safe_on_node;
-  const auto color   = status.safe_on_node ? unity::Color{0.45f, 0.86f, 1, 1} : unity::Color{1, 0.69f, 0.13f, 1};
+  const bool recolor = !same_objects || previous->second.safe != status.safe_on_node
+                       || previous->second.depleted != status.depleted || previous->second.opc != status.cargo.opc;
+  const auto color =
+      status.safe_on_node ? unity::Color{0.45f, 0.86f, 1, 1} : OpcWarningColor(status.depleted, status.cargo.opc);
   // Lay out both siblings when either object is replaced so the label stays on top of its backing.
   if ((move
        && (!OpcPlace(backing_transform, {0.5f, 1}, {0.5f, 0}, {108, 30}, {0, selected ? 25.0f : 15.0f})
@@ -472,17 +486,19 @@ bool OpcRenderEta(unity::Transform* body, bool selected, const fleet_opc::Status
   if (!same_objects) {
     appearances.insert_or_assign(body, OpcAppearance{il2cpp::GcHandle::Weak(label_transform),
                                                      il2cpp::GcHandle::Weak(backing_transform), selected,
-                                                     status.safe_on_node});
+                                                     status.safe_on_node, status.depleted, status.cargo.opc});
   } else {
     auto& painted    = appearances.at(body);
     painted.selected = selected;
     painted.safe     = status.safe_on_node;
+    painted.depleted = status.depleted;
+    painted.opc      = status.cargo.opc;
   }
-  OpcSetActive(backing, true);
-  OpcSetActive(label_transform->gameObject(), true);
+  OpcSetActive(backing, visible);
+  OpcSetActive(label_transform->gameObject(), visible);
   return true;
 }
-bool OpcRenderCard(unity::Transform* timer, const std::string& display)
+bool OpcRenderCard(unity::Transform* timer, const std::string& display, const fleet_opc::Status& status, bool visible)
 {
   if (!timer || display.empty()) {
     OpcShow(timer, kOpcCardLabel, false);
@@ -499,17 +515,21 @@ bool OpcRenderCard(unity::Transform* timer, const std::string& display)
   }
   const auto previous    = appearances.find(timer);
   const bool same_object = previous != appearances.end() && previous->second.Matches(rect);
-  if ((!same_object
-       && (!OpcPlace(rect, {0.5f, 0.5f}, {0.5f, 0.5f}, {190, 26}, {7.6f, -39})
-           || !label->TryCall<"set_color", void(unity::Color)>(unity::Color{0.82f, 0.91f, 0.96f, 1})))
-      || !OpcText(label, display)) {
+  const bool recolor =
+      !same_object || previous->second.depleted != status.depleted || previous->second.opc != status.cargo.opc;
+  const auto color = status.depleted ? OpcWarningColor(true, status.cargo.opc) : unity::Color{0.82f, 0.91f, 0.96f, 1};
+  if ((!same_object && !OpcPlace(rect, {0.5f, 0.5f}, {0.5f, 0.5f}, {190, 26}, {7.6f, -39}))
+      || (recolor && !label->TryCall<"set_color", void(unity::Color)>(color)) || !OpcText(label, display)) {
     appearances.erase(timer);
     OpcShow(timer, kOpcCardLabel, false);
     return false;
   }
   if (!same_object)
     appearances.insert_or_assign(timer, OpcAppearance{il2cpp::GcHandle::Weak(rect), {}});
-  OpcSetActive(rect->gameObject(), true);
+  auto& painted    = appearances.at(timer);
+  painted.depleted = status.depleted;
+  painted.opc      = status.cargo.opc;
+  OpcSetActive(rect->gameObject(), visible);
   return true;
 }
 
@@ -622,15 +642,17 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   const auto native_state  = static_cast<int32_t>(fleet_state.value);
   const bool deployed      = (native_state & static_cast<int32_t>(FleetState::Deployed)) != 0;
   const bool can_highlight = highlight_enabled && body && has_ship && has_ship.value && deployed;
-  auto&      watch = state.node_watches[slot.value];
-  const bool mining = eta && fleet_state.value == FleetState::Mining;
-  const bool idle   = eta && fleet_state.value == FleetState::IdleInSpace;
+  auto&      watch         = state.node_watches[slot.value];
+  const bool mining        = eta && fleet_state.value == FleetState::Mining;
+  const bool idle          = eta && fleet_state.value == FleetState::IdleInSpace;
   const bool can_observe_mining = mining || (idle && watch.fleet == id.value);
-  auto status = can_observe_mining ? OpcObserveMining(fleet_root, slot.value, id.value, native_state, samples)
-                                   : fleet_opc::Status{};
+  auto       status = can_observe_mining ? OpcObserveMining(fleet_root, slot.value, id.value, native_state, samples)
+                                         : fleet_opc::Status{};
   if (!still_owned())
     return;
-  watch.Update(id.value, mining, idle, status);
+  const auto now = OpcNow();
+  watch.Update(id.value, mining, idle, status, now);
+  const bool warning_visible = fleet_opc::WarningVisible(status, now);
   const auto cargo = can_observe_mining
                          ? status.cargo
                          : (can_highlight || recall_enabled ? fleet_opc::Read(fleet, slot.value, id.value, native_state)
@@ -645,10 +667,10 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   const auto card_display = timer ? std::string(Translate(fleet_opc::CardDisplay(status))) : std::string{};
   if (!still_owned())
     return;
-  if (!show || status.depleted)
-    OpcShow(body, kOpcHighlight, false);
-  if (!show || !status.depleted)
-    OpcShow(body, kNodeHighlight, false);
+  const auto highlight_name = OpcHighlightName(status.depleted, cargo.opc);
+  for (const auto name : {kOpcHighlight, kNodeHighlight, kNodeOpcHighlight})
+    if (!show || !warning_visible || name != highlight_name)
+      OpcShow(body, name, false);
   if (!show_recall)
     OpcShow(OpcRecallHost(body), kOpcRecall, false);
   if (display.empty()) {
@@ -690,16 +712,16 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   if (show_recall)
     success = OpcRenderRecall(body, generation, OpcNow() >= current->second.recall_after);
   if (show) {
-    auto* highlight = fleet_opc_binding::ChildObject(body, status.depleted ? kNodeHighlight : kOpcHighlight);
+    auto* highlight = fleet_opc_binding::ChildObject(body, highlight_name);
     if (!highlight)
-      highlight = OpcCreateHighlight(body, status.depleted);
-    OpcSetActive(highlight, true);
+      highlight = OpcCreateHighlight(body, status.depleted, cargo.opc);
+    OpcSetActive(highlight, warning_visible);
     success = highlight != nullptr && success;
   }
   if (!display.empty())
-    success = OpcRenderEta(body, selected_view, status) && success;
+    success = OpcRenderEta(body, selected_view, status, warning_visible) && success;
   if (!card_display.empty())
-    success = OpcRenderCard(timer, card_display) && success;
+    success = OpcRenderCard(timer, card_display, status, warning_visible) && success;
   // Native calls may rebind/release a row. Do not publish bookkeeping through a
   // stale unordered_map iterator or apply the previous generation's backoff.
   const auto latest = state.views.find(key);

@@ -91,21 +91,23 @@ private:
 struct Status {
   bool    mining = false;
   Cargo   cargo;
-  bool    rate_known      = false;
-  bool    node_known      = false;
-  bool    depleted        = false;
-  bool    safe_on_node    = false;
-  double  rate_per_second = 0;
-  double  node_remaining  = 0;
-  int64_t eta_seconds     = -1;
+  bool    rate_known        = false;
+  bool    node_known        = false;
+  bool    depleted          = false;
+  bool    safe_on_node      = false;
+  double  rate_per_second   = 0;
+  double  node_remaining    = 0;
+  int64_t eta_seconds       = -1;
+  int64_t depleted_since_ms = -1;
 };
 
 // Keep a confirmed zero visible if the client drops MiningData on the transition to idle.
 struct NodeWatch {
-  int64_t fleet = 0;
-  bool    empty = false;
+  int64_t fleet          = 0;
+  bool    empty          = false;
+  int64_t empty_since_ms = -1;
 
-  void Update(int64_t id, bool mining, bool idle, Status& sample)
+  void Update(int64_t id, bool mining, bool idle, Status& sample, int64_t now)
   {
     if (fleet != id || (!mining && !idle))
       *this = {};
@@ -115,11 +117,26 @@ struct NodeWatch {
       return;
     if (sample.node_known)
       empty = sample.depleted;
+    if (!empty)
+      empty_since_ms = -1;
+    else if (empty_since_ms < 0 || now < empty_since_ms)
+      empty_since_ms = now;
     if (!mining)
       sample.mining = false;
-    sample.depleted = empty;
+    sample.depleted          = empty;
+    sample.depleted_since_ms = empty_since_ms;
   }
 };
+
+inline bool WarningVisible(const Status& status, int64_t now)
+{
+  if (!status.depleted || status.depleted_since_ms < 0 || now < status.depleted_since_ms)
+    return true;
+  const auto elapsed = now - status.depleted_since_ms;
+  if (!status.cargo.opc)
+    return elapsed < 60000 || ((elapsed - 60000) / 1000) % 2 != 0;
+  return (elapsed / 1000) % 2 == 0;
+}
 
 inline Status Evaluate(bool mining, Cargo cargo, bool rate_observed, double rate, bool node_observed,
                        double amount_mined, double node_amount)
