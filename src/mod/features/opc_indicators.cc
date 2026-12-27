@@ -29,6 +29,7 @@
 namespace
 {
 constexpr std::string_view         kOpcHighlight = "CommunityOPCHighlight";
+constexpr std::string_view         kNodeHighlight = "CommunityEmptyNodeHighlight";
 constexpr std::string_view         kOpcLabel     = "CommunityOpcEtaLabel";
 constexpr std::string_view         kOpcBacking   = "CommunityOpcEtaBackground";
 constexpr std::string_view         kOpcCardLabel = "CommunityOpcCardEtaLabel";
@@ -104,6 +105,7 @@ unity::Transform* OpcRecallHost(unity::Transform* body)
 void OpcHideBody(unity::Transform* body)
 {
   OpcShow(body, kOpcHighlight, false);
+  OpcShow(body, kNodeHighlight, false);
   OpcShow(body, kOpcLabel, false);
   OpcShow(body, kOpcBacking, false);
   OpcShow(OpcRecallHost(body), kOpcRecall, false);
@@ -129,7 +131,7 @@ void OpcRecallClicked(Il2CppObject* receiver, const MethodInfo*)
   }
 }
 
-unity::GameObject* OpcCreateHighlight(unity::Transform* body)
+unity::GameObject* OpcCreateHighlight(unity::Transform* body, bool depleted)
 {
   auto* source        = fleet_opc_binding::ChildObject(body, "Background");
   auto* source_mining = fleet_opc_binding::ChildObject(body, "MiningContainer");
@@ -163,15 +165,18 @@ unity::GameObject* OpcCreateHighlight(unity::Transform* body)
   auto*      source_transform = source->transform();
   const auto source_index =
       source_transform ? source_transform->TryCall<"GetSiblingIndex", int32_t>() : il2cpp::CallResult<int32_t>{};
-  if (!outer->TryCall<"set_color", void(unity::Color)>(unity::Color{1.0f, 0.66f, 0.12f, 1.0f})
+  const auto border = depleted ? unity::Color{0.18f, 1.0f, 0.38f, 1.0f} : unity::Color{1.0f, 0.66f, 0.12f, 1.0f};
+  const auto fill   = depleted ? unity::Color{0.04f, 0.65f, 0.20f, 0.62f} : unity::Color{0.78f, 0.40f, 0.06f, 0.62f};
+  const auto name   = depleted ? kNodeHighlight : kOpcHighlight;
+  if (!outer->TryCall<"set_color", void(unity::Color)>(border)
       || !outer->TryCall<"set_raycastTarget", void(bool)>(false)
       || !inner->TryCall<"set_sprite", void(unity::Sprite*)>(sprite_root.Get<unity::Sprite>())
       || !inner->TryCall<"set_type", void(unity::Image::Type)>(unity::Image::Type::Filled)
       || !inner->TryCall<"set_fillAmount", void(float)>(1.0f)
-      || !inner->TryCall<"set_color", void(unity::Color)>(unity::Color{0.78f, 0.40f, 0.06f, 0.62f})
+      || !inner->TryCall<"set_color", void(unity::Color)>(fill)
       || !inner->TryCall<"set_raycastTarget", void(bool)>(false) || !source_index
       || !transform->TryCall<"SetSiblingIndex", void(int32_t)>(source_index.value)
-      || !copy->TryCall<"set_name", void(Il2CppString*)>(il2cpp::NewString(kOpcHighlight))) {
+      || !copy->TryCall<"set_name", void(Il2CppString*)>(il2cpp::NewString(name))) {
     unity::Destroy(copy);
     return nullptr;
   }
@@ -609,8 +614,7 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
       OpcShow(fleet_opc_binding::TimerAnchor(panel), kOpcCardLabel, false);
     return;
   }
-  if (!highlight_enabled)
-    OpcShow(body, kOpcHighlight, false);
+
   // Setup backoff must not keep artwork visible after its data ceases to apply.
   // These observations retain the shared cargo cache and frame cadence; only
   // allocation/configuration work below waits for the retry deadline.
@@ -631,7 +635,7 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
                          ? status.cargo
                          : (can_highlight || recall_enabled ? fleet_opc::Read(fleet, slot.value, id.value, native_state)
                                                             : fleet_opc::Cargo{});
-  const bool show  = can_highlight && cargo.opc;
+  const bool show  = can_highlight && (status.depleted || cargo.opc);
   const bool show_recall  = body
                             && fleet_opc::CanRecallCargo(cargo, recall_enabled, bar && !panel_component,
                                                          OpcRecallable(fleet_state.value), id.value, id.value);
@@ -641,8 +645,10 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   const auto card_display = timer ? std::string(Translate(fleet_opc::CardDisplay(status))) : std::string{};
   if (!still_owned())
     return;
-  if (!show)
+  if (!show || status.depleted)
     OpcShow(body, kOpcHighlight, false);
+  if (!show || !status.depleted)
+    OpcShow(body, kNodeHighlight, false);
   if (!show_recall)
     OpcShow(OpcRecallHost(body), kOpcRecall, false);
   if (display.empty()) {
@@ -684,9 +690,9 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   if (show_recall)
     success = OpcRenderRecall(body, generation, OpcNow() >= current->second.recall_after);
   if (show) {
-    auto* highlight = fleet_opc_binding::ChildObject(body, kOpcHighlight);
+    auto* highlight = fleet_opc_binding::ChildObject(body, status.depleted ? kNodeHighlight : kOpcHighlight);
     if (!highlight)
-      highlight = OpcCreateHighlight(body);
+      highlight = OpcCreateHighlight(body, status.depleted);
     OpcSetActive(highlight, true);
     success = highlight != nullptr && success;
   }

@@ -171,7 +171,7 @@ inline std::string Duration(int64_t seconds)
 inline std::string Display(const Status& status)
 {
   if (status.depleted)
-    return status.cargo.opc ? "0 OPC" : "EMPTY";
+    return status.cargo.opc ? "0 OPC" : "0 Node";
   if (!status.mining || !status.cargo.known)
     return {};
   if (status.cargo.opc)

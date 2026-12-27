@@ -1130,7 +1130,7 @@
     "amount_left": "{{amount}} left",
     "warp": "WARP",
     "jump": "JUMP",
-    "node_empty_badge": "EMPTY",
+    "node_empty_badge": "0 Node",
     "node_empty_opc_badge": "0 OPC",
     "node_empty": "Node empty",
     "node_empty_opc": "Node empty (OPC)",

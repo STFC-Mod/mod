@@ -55,7 +55,7 @@ int main()
   assert(!stopped.depleted && Display(stopped).empty());
   auto zero = Evaluate(true, {}, false, 0, true, 10, 10);
   watch.Update(1, false, true, zero);
-  assert(Display(zero) == "EMPTY" && CardDisplay(zero) == "Node empty");
+  assert(Display(zero) == "0 Node" && CardDisplay(zero) == "Node empty");
   Status missing;
   watch.Update(1, false, true, missing);
   assert(missing.depleted);
