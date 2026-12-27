@@ -49,7 +49,7 @@ Cargo Read(FleetPlayerData* fleet, int32_t slot, int64_t fleet_id, int32_t state
 Status Observe(FleetPlayerData* fleet, int32_t slot, int64_t fleet_id, int32_t state)
 {
   const bool mining = state == static_cast<int32_t>(FleetState::Mining);
-  if (!mining || !fleet)
+  if (!fleet || (!mining && state != static_cast<int32_t>(FleetState::IdleInSpace)))
     return {};
   const auto cargo  = Read(fleet, slot, fleet_id, state);
   auto       root   = il2cpp::GcHandle::Strong(fleet->MiningData());

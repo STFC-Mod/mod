@@ -93,10 +93,32 @@ struct Status {
   Cargo   cargo;
   bool    rate_known      = false;
   bool    node_known      = false;
+  bool    depleted        = false;
   bool    safe_on_node    = false;
   double  rate_per_second = 0;
   double  node_remaining  = 0;
   int64_t eta_seconds     = -1;
+};
+
+// Keep a confirmed zero visible if the client drops MiningData on the transition to idle.
+struct NodeWatch {
+  int64_t fleet = 0;
+  bool    empty = false;
+
+  void Update(int64_t id, bool mining, bool idle, Status& sample)
+  {
+    if (fleet != id || (!mining && !idle))
+      *this = {};
+    if (mining)
+      fleet = id;
+    if (!fleet)
+      return;
+    if (sample.node_known)
+      empty = sample.depleted;
+    if (!mining)
+      sample.mining = false;
+    sample.depleted = empty;
+  }
 };
 
 inline Status Evaluate(bool mining, Cargo cargo, bool rate_observed, double rate, bool node_observed,
@@ -110,10 +132,11 @@ inline Status Evaluate(bool mining, Cargo cargo, bool rate_observed, double rate
   result.rate_known      = rate_observed && std::isfinite(rate) && rate > 0;
   result.rate_per_second = rate;
   result.node_known = node_observed && std::isfinite(amount_mined) && std::isfinite(node_amount) && amount_mined >= 0
-                      && node_amount >= amount_mined;
+                      && node_amount > 0 && node_amount >= amount_mined;
   if (result.node_known)
     result.node_remaining = node_amount - amount_mined;
-  if (!cargo.known)
+  result.depleted = result.node_known && result.node_remaining == 0;
+  if (!cargo.known || result.depleted)
     return result;
   if (cargo.opc) {
     result.eta_seconds = 0;
@@ -147,6 +170,8 @@ inline std::string Duration(int64_t seconds)
 
 inline std::string Display(const Status& status)
 {
+  if (status.depleted)
+    return status.cargo.opc ? "0 OPC" : "EMPTY";
   if (!status.mining || !status.cargo.known)
     return {};
   if (status.cargo.opc)
@@ -160,6 +185,8 @@ inline std::string Display(const Status& status)
 
 inline std::string CardDisplay(const Status& status)
 {
+  if (status.depleted)
+    return status.cargo.opc ? "Node empty (OPC)" : "Node empty";
   if (!status.mining || !status.cargo.known)
     return {};
   if (status.safe_on_node)

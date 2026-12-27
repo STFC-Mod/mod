@@ -67,6 +67,7 @@ struct OpcMiningSample {
 using OpcMiningSamples = std::array<OpcMiningSample, 10>;
 
 struct OpcUi {
+  std::array<fleet_opc::NodeWatch, 10> node_watches{};
   bool                                                   installed      = false;
   bool                                                   updating       = false;
   uint8_t                                                options_active = 0;
@@ -617,9 +618,15 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   const auto native_state  = static_cast<int32_t>(fleet_state.value);
   const bool deployed      = (native_state & static_cast<int32_t>(FleetState::Deployed)) != 0;
   const bool can_highlight = highlight_enabled && body && has_ship && has_ship.value && deployed;
-  const bool can_observe_mining = eta && fleet_state.value == FleetState::Mining;
-  const auto status = can_observe_mining ? OpcObserveMining(fleet_root, slot.value, id.value, native_state, samples)
-                                         : fleet_opc::Status{};
+  auto&      watch = state.node_watches[slot.value];
+  const bool mining = eta && fleet_state.value == FleetState::Mining;
+  const bool idle   = eta && fleet_state.value == FleetState::IdleInSpace;
+  const bool can_observe_mining = mining || (idle && watch.fleet == id.value);
+  auto status = can_observe_mining ? OpcObserveMining(fleet_root, slot.value, id.value, native_state, samples)
+                                   : fleet_opc::Status{};
+  if (!still_owned())
+    return;
+  watch.Update(id.value, mining, idle, status);
   const auto cargo = can_observe_mining
                          ? status.cargo
                          : (can_highlight || recall_enabled ? fleet_opc::Read(fleet, slot.value, id.value, native_state)
@@ -732,6 +739,7 @@ void OpcFrame()
   OpcProcessRecall();
   if (state.views.empty()) {
     state.appearances.clear();
+    state.node_watches = {};
     return;
   }
   const auto& ui      = Config::Get().ui;

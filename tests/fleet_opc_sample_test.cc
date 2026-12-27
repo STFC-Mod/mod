@@ -49,6 +49,26 @@ int main()
   assert(!cache.Read(0, 1, 3, 4, 2004, invalidating_read).known);
   assert(!cache.Read(0, 1, 3, 4, 2005, reader).opc && reads == 5);
 
+  NodeWatch watch;
+  auto stopped = Evaluate(true, {}, true, 0, true, 7, 10);
+  watch.Update(1, true, false, stopped);
+  assert(!stopped.depleted && Display(stopped).empty());
+  auto zero = Evaluate(true, {}, false, 0, true, 10, 10);
+  watch.Update(1, false, true, zero);
+  assert(Display(zero) == "EMPTY" && CardDisplay(zero) == "Node empty");
+  Status missing;
+  watch.Update(1, false, true, missing);
+  assert(missing.depleted);
+  watch.Update(1, true, false, stopped);
+  assert(!watch.empty);
+  auto both = Evaluate(true, opc, true, 1, true, 10, 10);
+  watch.Update(1, true, false, both);
+  assert(Display(both) == "0 OPC" && CardDisplay(both) == "Node empty (OPC)");
+  missing = {};
+  watch.Update(2, false, true, missing);
+  assert(!missing.depleted && !watch.fleet);
+  assert(!Evaluate(true, {}, false, 0, true, 0, 0).depleted);
+  assert(!Evaluate(true, {}, false, 0, true, 11, 10).depleted);
   const Cargo protected_cargo{true, false, 99, 100};
   assert(Display(Evaluate(true, protected_cargo, true, 1, true, 0, 1)) == "SAFE");
   assert(CardDisplay(Evaluate(true, protected_cargo, true, 1, true, 0, 1)) == "OPC: Safe");

@@ -1105,6 +1105,7 @@ mining_preview_cargo_first = true
 highlight_opc_fleets = true
 
 # Show when your mining ship will exceed protected capacity or finish the node safely.
+# EMPTY marks a depleted node. The badge reads 0 OPC if the ship also exceeds protected cargo.
 fleet_hud_opc_eta = true
 
 # Show a manual Recall button below a deployed ship's icon once cargo exceeds protection.
