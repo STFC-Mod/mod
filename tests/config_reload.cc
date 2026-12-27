@@ -140,6 +140,24 @@ int main()
     Check(reader_retained && reader_ok && retired.expired(), "an old snapshot lives exactly as long as its reader");
     Check(Config::Get().patches.uiscalehooks && Shortcut::Describe(Action::kQuit) == "F2",
           "reload activates bindings but preserves startup hook groups");
+    Write(R"(
+      [sync]
+      chat_private = true
+      fleets = true
+      [sync.targets.plain]
+      url = "https://example.invalid"
+      token = "a"
+      [sync.targets.chat]
+      url = "https://example.invalid"
+      token = "b"
+      chat_private = true
+    )");
+    Check(Config::Reload() && Config::Sync::Get()->targets.at("plain").fleets
+              && !Config::Sync::Get()->targets.at("plain").chat_private
+              && Config::Sync::Get()->targets.at("chat").chat_private,
+          "chat reaches only the targets that ask for it themselves");
+    Write("[shortcuts]\nquit = \"F2\"");
+    Check(Config::Reload(), "settings without targets");
     const auto current  = Config::Sync::Get();
     const auto ui_scale = Config::Get().graphics.ui_scale;
     Write("[shortcuts]\nquit = \"F3\"\n[sync]\nresolver_cache_ttl = 999\n[graphics]\nui_scale = 2.0");

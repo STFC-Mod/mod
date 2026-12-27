@@ -25,6 +25,8 @@ struct SyncConfig {
     bool SyncConfig::* option;
     // The key's name in older releases, still read when the new one is missing.
     std::string_view old_name = {};
+    // Read only from a target's own section: [sync] cannot turn it on for every target at once.
+    bool target_only = false;
   };
 
   std::string proxy;
@@ -34,6 +36,9 @@ struct SyncConfig {
   bool        battlelogs           = false;
   bool        buffs                = false;
   bool        buildings            = false;
+  bool        chat_alliance        = false;
+  bool        chat_private         = false;
+  bool        chat_public          = false;
   bool        events               = false;
   bool        fleets               = false;
   bool        haven                = false;
@@ -64,6 +69,9 @@ constexpr auto SyncOptions = std::to_array<SyncConfig::Option>({
     {"battlelogs", &SyncConfig::battlelogs},
     {"buffs", &SyncConfig::buffs},
     {"buildings", &SyncConfig::buildings},
+    {"chat_alliance", &SyncConfig::chat_alliance, {}, true},
+    {"chat_private", &SyncConfig::chat_private, {}, true},
+    {"chat_public", &SyncConfig::chat_public, {}, true},
     {"events", &SyncConfig::events},
     {"fleets", &SyncConfig::fleets},
     {"haven", &SyncConfig::haven},
