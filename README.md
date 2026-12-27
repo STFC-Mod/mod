@@ -11,11 +11,11 @@ It adds adjustable UI scaling, camera controls, keyboard shortcuts, cargo previe
 
 This branch keeps the upstream v2.0.0 features plus the personal hostile queue,
 website sync and crew transfer, optional overlay, separate Galaxy/Veil views,
-deployed-ship Systems list, and manual OPC Recall buttons. Mod loading and
+deployed-ship Systems list, manual OPC Recall buttons, and depleted-node alerts. Mod loading and
 transition screens remain disabled.
 
-[Download Personal Mod R7](https://github.com/punkindrublic02/stfc-mod/releases/tag/personal-r7-v2.0.0)
-and read the [release/install notes](docs/personal-r7-release.md) or
+[Download Personal Mod R8](https://github.com/punkindrublic02/stfc-mod/releases/tag/personal-r8-v2.0.0)
+and read the [release/install notes](docs/personal-r8-release.md) or
 [personal feature guide](docs/personal-build.md). Python is not required for the
 DLL. Keep existing personal TOML settings and tokens when updating.
 
