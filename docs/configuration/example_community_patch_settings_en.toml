@@ -147,6 +147,7 @@ enable_experimental = false
 repair_speedups = true
 
 # Save changes made in the in-game Mod settings to the configuration file. When disabled, those changes apply only for the current session.
+# Pinning and unpinning ships in the game follows this too.
 save_settings = false
 
 #  <[===========================================================================================================================]>
@@ -412,7 +413,8 @@ officersorthooks = true
 officerunavailablehooks = true
 panhooks = true
 
-# SHIFT+click a fleet dock ship tile to pin or unpin exactly that ship.
+# SHIFT+click a fleet dock ship tile to pin or unpin exactly that ship. Pins are kept after a restart only with
+# save_settings in [control] enabled.
 pinnedshipclicktoggle = true
 
 # Pin configured ships to the front of the fleet management dock

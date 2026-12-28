@@ -170,8 +170,6 @@ public:
   // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
   // value for that key changes. Game thread.
   static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
-  // Whether an unsaved in-game value of the setting is in use. Game thread.
-  static bool KeptForSession(std::string_view section, std::string_view key);
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.

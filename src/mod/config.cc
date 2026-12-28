@@ -749,12 +749,6 @@ void Config::KeepForSession(std::string_view section, std::string_view key, cons
       {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
 }
 
-bool Config::KeptForSession(std::string_view section, std::string_view key)
-{
-  return std::ranges::any_of(session_edits,
-                             [&](const SessionEdit& edit) { return edit.section == section && edit.key == key; });
-}
-
 std::string Config::SettingText(std::string_view section, std::string_view key)
 {
   for (const auto& edit : session_edits)
