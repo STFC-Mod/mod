@@ -266,7 +266,7 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
-  // The pinned ships are kept by dock.cc, which always saves them, whatever [control] save_settings says.
+  // The pinned ships are kept by dock.cc, since they are more than this setting.
   const auto* text       = std::get_if<mod_settings::Text>(&row->control);
   const bool  ship_pins  = text && text->ship_pins;
   const bool  is_default = ship_pins ? !HasPinnedShips() : mod_settings::IsDefault(*row);
@@ -274,10 +274,6 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
                      .text           = mod_settings::RowDetails(*row),
                      .action_label   = std::string(Translate(is_default ? "ALREADY DEFAULT" : "USE DEFAULT")),
                      .action_enabled = !is_default};
-  if (ship_pins)
-    dialog.text += "\n\n"
-                   + std::string(Translate("Pinned ships are saved at once, even when Save changes to TOML is off. "
-                                           "The default unpins all of them for good."));
   dialog.action = [row, ship_pins,
                    widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {

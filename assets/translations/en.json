@@ -1127,7 +1127,6 @@
     "not_loaded": "Your ships are not loaded yet. Open the ship dock once, then reopen this.",
     "all_pinned": "Every ship is pinned.",
     "no_match": "No unpinned ship matches.",
-    "reset": "Pinned ships are saved at once, even when Save changes to TOML is off. The default unpins all of them for good.",
     "not_saved": "The pins could not be saved. Check that the mod's files can be written, then try again."
   },
   "about": {

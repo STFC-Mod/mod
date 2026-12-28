@@ -1127,7 +1127,6 @@
     "not_loaded": "Le tue navi non sono ancora caricate. Apri una volta il molo delle navi, poi riapri questa finestra.",
     "all_pinned": "Tutte le navi sono in evidenza.",
     "no_match": "Nessun'altra nave corrisponde.",
-    "reset": "Le navi in evidenza vengono salvate subito, anche se «Salva le modifiche nel TOML» è disattivato. Il valore predefinito le rimuove tutte in modo definitivo.",
     "not_saved": "Impossibile salvare le navi in evidenza. Controlla che i file della mod siano scrivibili, poi riprova."
   },
   "about": {

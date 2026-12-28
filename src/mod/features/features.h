@@ -111,8 +111,8 @@ extern const Feature kAssignOnEnter;
 extern const Feature kDockSelection;
 // Select a fleet bar slot in ship management. True when the management screen consumes the shortcut.
 bool SelectManagedDock(int32_t index);
-// For the Pinned ships editor of Mod Settings. Each change is saved and re-sorts any ship management screen; false
-// when it could not be saved.
+// For the Pinned ships editor of Mod Settings. Each change re-sorts any ship management screen, and is saved with
+// [control] save_settings, or else lasts for this session; false when it could not be saved.
 // One pin in pin order: a ship pinned by ID, with its name, level and tier while the player owns it, or an entry of
 // [ui] pinned_ships, with id 0.
 using PinnedShipEntry = pinned_ship_order::ShipChoice;

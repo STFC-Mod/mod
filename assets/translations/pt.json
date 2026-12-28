@@ -1127,7 +1127,6 @@
     "not_loaded": "Suas naves ainda não foram carregadas. Abra a doca de naves uma vez e depois abra esta janela de novo.",
     "all_pinned": "Todas as naves estão fixadas.",
     "no_match": "Nenhuma nave não fixada corresponde.",
-    "reset": "As naves fixadas são salvas na hora, mesmo com “Salvar alterações no TOML” desligado. O padrão desafixa todas de forma definitiva.",
     "not_saved": "Não foi possível salvar as naves fixadas. Verifique se os arquivos do mod podem ser gravados e tente de novo."
   },
   "about": {

@@ -1,6 +1,6 @@
 // The Pinned ships editor of the Mod Settings pages, opened by features/settings.cc for [ui] pinned_ships. A box with
 // a list of the player's unpinned ships that match what is typed, then the pinned ships in pin order, each with
-// buttons that move it or unpin it. Both lists scroll. Every change is saved at once by dock.cc, which keeps the pins.
+// buttons that move it or unpin it. Both lists scroll. Every change is made at once by dock.cc, which keeps the pins.
 #include "features/settings_pinned_ships.h"
 
 #include "features/features.h"
