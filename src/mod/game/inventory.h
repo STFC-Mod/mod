@@ -8,10 +8,22 @@
 #include <il2cpp/il2cpp.h>
 #include <unity/core.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 struct InterstitialViewController : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Interstitial", "InterstitialViewController">;
+};
+
+// Shows the daily login streak popup when a game session starts.
+struct LoginStreakManager : MonoSingleton<LoginStreakManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.LoginStreak", "LoginStreakManager">;
+
+  // The level check the shop's bulk claims share with the login streak.
+  bool IsUserAboveOpsLevel()
+  { return Call<"IsUserAboveOpsLevel", bool>(); }
 };
 
 // The context of a use, purchase or donation popup.
@@ -99,11 +111,40 @@ struct ShipConstructionInventoryListViewController : InventoryListViewController
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Ships", "ShipConstructionInventoryListViewController">;
 };
 
+// Digit.Prime.Shop.BundleState, a struct around the state's number: whether an offer is Ready, Expired, Locked,
+// Unavailable or Hidden. The client keeps it current for every offer it has loaded.
+struct BundleState {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.Prime.Shop", "BundleState">;
+
+  int32_t value;
+
+  static BundleState Ready()
+  { return Class::Field<"Ready", BundleState>(); }
+  std::string Name() const
+  { return il2cpp::ToUtf8(Class::Call<"ValueToKey", Il2CppString*(int32_t)>(value)); }
+};
+
 struct Bundle : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "Bundle">;
 
   int64_t BundleId()
   { return Get<"BundleId", int64_t>(); }
+  // The faction whose store sells the offer; its saved bulk selection is kept under this id.
+  int64_t FactionsID()
+  { return Get<"FactionsID", int64_t>(); }
+  BundleState CurrentState()
+  { return Get<"CurrentState", BundleState>(); }
+  // Whether the offer is neither expired nor held back by an unmet requirement, such as a territory service.
+  bool IsReady()
+  { return CurrentState().value == BundleState::Ready().value; }
+  // Whether the player can select the offer in the bulk header.
+  bool IsEligibleForBulkSelection()
+  { return Get<"IsEligibleForBulkSelection", bool>(); }
+  bool HasActiveCooldown()
+  { return Get<"HasActiveCooldown", bool>(); }
+  // Purchases left before the limit, or -1 without one.
+  int32_t PurchasesRemaining()
+  { return Get<"PurchasesRemaining", int32_t>(); }
   // Digit.Prime.Shop.BundleType, a struct wrapping the type's number, which picks the name's locale text. Only passed
   // back to the game.
   struct Type {
@@ -333,8 +374,356 @@ struct AllianceGamesStoreScrollerViewController : ShopListScrollerViewController
   { return Get<"AllianceGamesContext", AllianceGamesSectionContext*>(); }
 };
 
-// Shows the shop's reveal sequences and offer popups. Only hooked.
-using ShopSceneManager = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "ShopSceneManager">;
+// Digit.Prime.Shop.ShopCategory, a struct around one int32 like EventCategories; ids of 0 or less are no category.
+struct ShopCategoryId {
+  int32_t value;
+};
+
+// ShopCategory's static members: ids are registered at runtime under lowercase keys such as "refining_materials",
+// and some are static fields too.
+struct ShopCategoryRegistry {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.Prime.Shop", "ShopCategory">;
+
+  // The id registered under `key`, or 0 or less when there is none.
+  static int32_t KeyToEnum(std::string_view key)
+  { return Class::Call<"KeyToEnum", int32_t(Il2CppString*)>(il2cpp::NewString(key)); }
+  static int32_t Length()
+  { return Class::Get<"Length", int32_t>(); }
+  static std::string IndexToKey(int32_t index)
+  { return il2cpp::ToUtf8(Class::Call<"IndexToKey", Il2CppString*(int32_t)>(index)); }
+  // The id in the static field `N`, or 0 when there is none.
+  template <il2cpp::Name N> static int32_t Static()
+  { return Class::Field<N, ShopCategoryId>().value; }
+};
+
+// Digit.Prime.Shop.ShopCategoryMask, a struct around one int64 with a bit for each category.
+struct ShopCategoryMask {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.Prime.Shop", "ShopCategoryMask">;
+
+  int64_t value;
+
+  void Add(int32_t category)
+  {
+    *this =
+        Class::Call<"op_Addition", ShopCategoryMask(ShopCategoryMask, ShopCategoryId)>(*this, ShopCategoryId{category});
+  }
+  bool Overlaps(ShopCategoryMask other) const
+  { return (value & other.value) != 0; }
+};
+
+// Digit.PrimePlatform.Content.CurrencyType, a struct around one int32.
+struct CurrencyTypeId {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "CurrencyType">;
+
+  int32_t value;
+
+  // Offers bought with in-game resources, as refineries and stores sell.
+  static CurrencyTypeId Virtual()
+  { return Class::Field<"Virtual", CurrencyTypeId>(); }
+};
+
+// The saved bulk selections, bundle id to quantity, one set per key: the faction id in the Faction Store, and the
+// ShopCategory id everywhere else.
+struct BulkSelectionContainer : il2cpp::Object {
+  using Class     = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "BulkSelectionContainer">;
+  using Selection = il2cpp::Dictionary<int64_t, uint32_t>;
+
+  // The set that was saved, without edits still being made; null when there is none.
+  Selection* SavedSelection(int64_t key)
+  {
+    return Call<"HasSelectionForKey", bool(int64_t)>(key)
+               ? Call<"GetOrAddBulkSelectionBundlesForKey", Selection*(int64_t)>(key)
+               : nullptr;
+  }
+};
+
+// The context behind the section the shop is showing. One is kept from startup on, so the selections are there before
+// a shop screen opens.
+struct ShopSectionContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "ShopSectionContext">;
+
+  // Whether the player is choosing offers in the bulk header.
+  bool IsInBulkSelectionMode()
+  { return Get<"IsInBulkSelectionMode", bool>(); }
+  ::BulkSelectionContainer* BulkSelectionContainer()
+  { return Get<"BulkSelectionContainer", ::BulkSelectionContainer*>(); }
+};
+
+// Digit.PrimePlatform.Content.ShopClaimKey, a struct around the number each claim request gets.
+struct ShopClaimKey {
+  int64_t value;
+};
+
+// One purchase or claim request, single or bulk, from sending it until its rewards were shown.
+struct ShopClaimData : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "ShopClaimData">;
+
+  enum class State : int32_t {
+    Unknown    = 0,
+    Purchasing = 1,
+    Succeeded  = 2,
+    Failed     = 3,
+    Cancelled  = 4,
+    Deferred   = 5,
+    TimedOut   = 6,
+    Abandoned  = 7,
+  };
+
+  int64_t Key()
+  { return Get<"Key", ShopClaimKey>().value; }
+  State RequestState()
+  { return Get<"RequestState", State>(); }
+  // Whether the server's answer was handed to the claim's callbacks.
+  bool ResultPublished()
+  { return Get<"ResultPublished", bool>(); }
+};
+
+struct ShopClaimsDataContainer : il2cpp::Object {
+  using Class =
+      il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "ShopClaimsDataContainer">;
+
+  int32_t ActiveCount()
+  {
+    auto* claims = Field<"_activeClaims", il2cpp::Dictionary<ShopClaimKey, ShopClaimData*>*>();
+    return claims ? claims->Count() : 0;
+  }
+  // The running claim with this key, that buys this bundle, or that placed this order; null when there is none.
+  ShopClaimData* Active(int64_t key)
+  {
+    ShopClaimData* claim = nullptr;
+    Call<"TryGetActiveClaim", bool(ShopClaimKey, ShopClaimData*&)>(ShopClaimKey{key}, claim);
+    return claim;
+  }
+  ShopClaimData* ActiveForBundle(int64_t bundle_id)
+  {
+    ShopClaimData* claim = nullptr;
+    Call<"TryGetActiveClaimByBundleId", bool(int64_t, ShopClaimData*&)>(bundle_id, claim);
+    return claim;
+  }
+  ShopClaimData* ActiveForOrder(Il2CppString* order_id)
+  {
+    ShopClaimData* claim = nullptr;
+    Call<"TryGetClaimByOrderId", bool(Il2CppString*, ShopClaimData*&)>(order_id, claim);
+    return claim;
+  }
+};
+
+struct ShopClaimsService : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "ShopClaimsService">;
+
+  ShopClaimsDataContainer* dataContainer()
+  { return Field<"_dataContainer", ShopClaimsDataContainer*>(); }
+};
+
+// Holds the game's only List<uint> outside its UI code, whose class a bulk purchase's quantities need.
+struct AllianceGamesDataContainer : il2cpp::Object {
+  using Class =
+      il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "AllianceGamesDataContainer">;
+
+  static il2cpp::List<uint32_t>* NewUintList()
+  {
+    return static_cast<il2cpp::List<uint32_t>*>(
+        il2cpp::NewForField<AllianceGamesDataContainer, "_visitedCategories">());
+  }
+};
+
+// The server's settings for the client.
+struct FeaturesConfig : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Models", "FeaturesConfig">;
+
+  int32_t RefineSelectionMaxBundlesPerBatch()
+  { return Field<"RefineSelectionMaxBundlesPerBatch", int32_t>(); }
+};
+
+struct PlatformConfig : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Models", "PlatformConfig">;
+
+  ::FeaturesConfig* FeaturesConfig()
+  { return Field<"FeaturesConfig", ::FeaturesConfig*>(); }
+};
+
+struct GameSettingsManager : MonoSingleton<GameSettingsManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "GameSettingsManager">;
+
+  // The most offers one bulk claim request may hold; 0 for no limit.
+  int32_t MaxBundlesPerBulkClaim()
+  {
+    auto* platform = Get<"PlatformConfig", PlatformConfig*>();
+    auto* features = platform ? platform->FeaturesConfig() : nullptr;
+    return features ? features->RefineSelectionMaxBundlesPerBatch() : 0;
+  }
+};
+
+// CallbackContainer<T>, a request's callbacks, read on its runtime class.
+struct CallbackContainer : il2cpp::Object {
+  // CallbackErrorHandling.HandleError: the caller deals with a failure, so the client shows no error of its own.
+  void HandleErrors()
+  { SetField<"_callbackErrorHandling">(int32_t{2}); }
+};
+
+// Shows the shop's reveal sequences, offer popups and chest summaries, and holds the bulk selections.
+struct ShopSceneManager : MonoSingleton<ShopSceneManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "ShopSceneManager">;
+
+  bool GameSessionStarted()
+  { return Field<"_isGameSessionStarted", bool>(); }
+  bool IsServiceOutdated()
+  { return Get<"IsServiceOutdated", bool>(); }
+  // Those whose cached offers a purchase made stale. Only fetching them clears them here, while any fetch at all
+  // resets IsServiceOutdated.
+  ShopCategoryMask OutdatedCategories()
+  { return Get<"OutdatedCategories", ShopCategoryMask>(); }
+  // The section context currently driving the shop UI.
+  ShopSectionContext* mainContext()
+  { return Field<"_mainContext", ShopSectionContext*>(); }
+
+  // The server's switch for bulk claims in the stores; refineries ignore it.
+  bool IsBulkClaimFeatureDisabled()
+  { return Call<"IsBulkClaimFeatureDisabled", bool>(); }
+  // Whether the category offers bulk claims now.
+  bool IsBulkHeaderEnabled(int32_t category)
+  { return Call<"IsBulkHeaderEnabled", bool(ShopCategoryId)>(ShopCategoryId{category}); }
+
+  // The client keeps one bulk-selection snapshot per shop area, and its public loader restores at most one of them
+  // per save epoch. The two private helpers load and resolve one area's snapshot; both are safe to repeat.
+  void TryLoadPlayerBulkSelectionList(int32_t section)
+  { Call<"TryLoadPlayerBulkSelectionList", void(int32_t)>(section); }
+  bool HasPersistedBulkSelectionLoader()
+  { return HasMethod<void(int32_t)>("LoadBulkSelectionFromPersistentPrefs"); }
+  void LoadPersistedBulkSelection(int32_t section)
+  { Call<"LoadBulkSelectionFromPersistentPrefs", void(int32_t)>(section); }
+  void ResolvePendingBulkSelection()
+  { Call<"TryResolvePendingBulkSelection">(); }
+  // The preference that stores the snapshot, a list of "bundle id:quantity".
+  Il2CppString* BulkSelectionPrefsKey(int32_t section)
+  { return Call<"GetPersistentPrefsKey", Il2CppString*(int32_t)>(section); }
+  bool IsRefineryCategory(int32_t category)
+  { return Call<"IsRefineryCategory", bool(ShopCategoryId)>(ShopCategoryId{category}); }
+  // The offer if the client has it loaded, or null.
+  Bundle* LoadedBundle(int64_t id)
+  {
+    Bundle* bundle = nullptr;
+    return Call<"TryGetBundle", bool(int64_t, Bundle*&)>(id, bundle) ? bundle : nullptr;
+  }
+
+  // The category's offers, or null when they were never fetched.
+  il2cpp::List<Bundle*>* CachedBundles(int32_t category)
+  { return Call<"GetBundlesFromCache", il2cpp::List<Bundle*>*(ShopCategoryId)>(ShopCategoryId{category}); }
+  ShopCategoryMask FetchesInProgress()
+  { return Call<"GetFetchCategoriesInProgress", ShopCategoryMask()>(); }
+  // Asks the server for the offers of `categories`. A request overlapping one in progress is refused, so wait for
+  // that first. The callbacks object only carries the class the client expects: FetchesInProgress tells the end.
+  void FetchBundles(ShopCategoryMask categories)
+  {
+    static const auto method    = Class::Method("FetchBundles", 4);
+    auto*             callbacks = static_cast<CallbackContainer*>(il2cpp::NewForParameter(method, 2));
+    if (!callbacks)
+      return;
+    callbacks->HandleErrors();
+    Call<"FetchBundles", void(CurrencyTypeId, ShopCategoryMask, CallbackContainer*, int32_t)>(CurrencyTypeId::Virtual(),
+                                                                                              categories, callbacks, 0);
+  }
+
+  // PlatformError.ReponseCodes: none of the offers in a request can be bought ("No valid orders").
+  static constexpr int32_t kNoValidOrders = 14;
+  // TransactionResult of a purchase that failed.
+  static constexpr int32_t kPaymentTaken    = 2;
+  static constexpr int32_t kPaymentNotTaken = 4;
+
+  // The resources left while a batch is put together. CanPurchaseBundle fills it and takes each accepted offer's
+  // cost off, so offers sharing a resource are not all counted as affordable.
+  static il2cpp::Object* NewResourceBudget()
+  {
+    static const auto method = Class::Method("CanPurchaseBundle", 4);
+    if (!method || !method.Info()->parameters)
+      return nullptr;
+    return il2cpp::NewInstance(il2cpp_class_from_type(method.Info()->parameters[2]));
+  }
+  bool CanPurchaseBundle(Bundle* bundle, uint32_t quantity, il2cpp::Object* budget)
+  {
+    int32_t reason = 0; // UnpurchaseableBundleReason
+    return Call<"CanPurchaseBundle", bool(Bundle*, uint32_t, il2cpp::Object*, int32_t&)>(bundle, quantity, budget,
+                                                                                         reason);
+  }
+  static il2cpp::List<Bundle*>* NewBundleList()
+  { return static_cast<il2cpp::List<Bundle*>*>(il2cpp::NewForField<ShopSceneManager, "_categoryBundles">()); }
+  // Buys every listed offer in one request, as the bulk header does. False when nothing was sent.
+  bool TryPurchaseMultipleBundles(il2cpp::List<Bundle*>* bundles, il2cpp::List<uint32_t>* quantities)
+  { return Call<"TryPurchaseMultipleBundles", bool>(bundles, quantities); }
+
+  // The claim requests in progress, or null.
+  ShopClaimsDataContainer* Claims()
+  {
+    auto* service = CallOnField<"_shopClaimsServiceCache", CachedClaimsService, "get_Service", ShopClaimsService*>();
+    return service ? service->dataContainer() : nullptr;
+  }
+
+private:
+  // CachedService<ShopClaimsService>: a struct around the service, empty until something asks for it.
+  struct CachedClaimsService {
+    ShopClaimsService* cached_service;
+  };
+};
+
+// The Independent Archive.
+struct MuseumManager : MonoSingleton<MuseumManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Museum", "MuseumManager">;
+
+  il2cpp::List<Bundle*>* ClaimableBundles()
+  { return Call<"GetClaimableBundles", il2cpp::List<Bundle*>*>(); }
+  void ClaimAllBundles()
+  { Call<"ClaimAllBundles">(); }
+};
+
+// The offers of the Syndicate, which the client calls loyalty.
+struct LoyaltyBundles : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Loyalty", "LoyaltyBundles">;
+
+  // The free daily reward, also while it is on cooldown; null when the server sent none.
+  Bundle* DailyPointsBundle()
+  { return Get<"DailyPointsBundle", Bundle*>(); }
+};
+
+struct LoyaltyManager : MonoSingleton<LoyaltyManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Loyalty", "LoyaltyManager">;
+
+  // Requests the offers when they have not been fetched yet.
+  LoyaltyBundles* GetLoyaltyBundles()
+  { return Call<"GetLoyaltyBundles", LoyaltyBundles*>(); }
+  void RequestLatestLoyaltyBundles()
+  { Call<"RequestLatestLoyaltyBundles">(); }
+  bool isRequestInProgress()
+  { return Field<"_isRequestInProgress", bool>(); }
+  // False until the offers were requested, and again once a request failed.
+  bool hasValidPreviousRequest()
+  { return Field<"_hasValidPreviousRequest", bool>(); }
+  // The Operations level that unlocks the Syndicate.
+  int32_t MinPlayerLevel()
+  { return Get<"MinPlayerLevel", int32_t>(); }
+};
+
+// The deep link the Gifts shortcut follows, read on its runtime class: it names the shop category Gifts opens.
+struct ShopDeepLink : il2cpp::Object {
+  // The Gifts shortcut's link, or null.
+  static ShopDeepLink* Gifts()
+  {
+    auto* shortcuts = ShortcutsManager::Instance();
+    return shortcuts ? shortcuts->Field<"_giftsDeepLink", ShopDeepLink*>() : nullptr;
+  }
+  il2cpp::Object* bundleGroupConfig()
+  { return Field<"_bundleGroupConfig", il2cpp::Object*>(); }
+  int32_t bundleGroupConfigIndex()
+  { return Field<"_bundleGroupConfigIndex", int32_t>(); }
+  // The category of the link's selected bundle group, or 0 when it cannot be read. The groups are a struct array
+  // whose first field is the category.
+  int32_t SelectedCategory()
+  {
+    auto*   list     = bundleGroupConfig();
+    auto*   groups   = list ? list->Field<"_bundleGroupConfigs", il2cpp::Array<std::byte>*>() : nullptr;
+    int32_t category = 0;
+    return il2cpp::ReadStructElement(groups, bundleGroupConfigIndex(), category) ? category : 0;
+  }
+};
 
 // The forbidden tech inventory tiles and the large selected-item panel.
 struct ForbiddenTechInventoryItemWidget : Widget<InventoryItem> {

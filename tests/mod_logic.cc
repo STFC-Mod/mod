@@ -1,5 +1,6 @@
 // Settings parsing and shortcut matching, run against production code with Unity input replaced by a fake.
 #include "config.h"
+#include "features/bulk_claim_catalog.h"
 #include "features/chat_startup.h"
 #include "features/instant_warp_choice.h"
 #include "features/mouse_navigation.h"
@@ -29,6 +30,7 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <set>
 #include <source_location>
 #include <utility>
@@ -1106,6 +1108,25 @@ void StreamerText()
   Check(ReplaceAll("text", "", "x") == "text", "an empty name changes nothing");
 }
 
+// Each Auto Bulk Claims switch covers its own sections, and nothing is claimed by default.
+void BulkClaimCatalog()
+{
+  const auto claims_only = [](std::string_view settings, std::optional<bulk_claims::Group> group) {
+    toml::table effective;
+    const auto  config = Config::Parse(toml::parse(settings), effective, false);
+    return std::ranges::all_of(bulk_claims::kCatalog, [&](const bulk_claims::CategorySpec& spec) {
+      return bulk_claims::Enabled(config->ui, spec) == (spec.group == group);
+    });
+  };
+  Check(claims_only("[ui]\nauto_claim_all_factions = true", bulk_claims::Group::kFactionStore),
+        "the factions switch covers the Faction Store only");
+  Check(claims_only("[ui]\nauto_claim_all_refinery = true", bulk_claims::Group::kRefinery),
+        "the refinery switch covers the refineries only");
+  Check(claims_only("[ui]\nauto_claim_all_stores = true", bulk_claims::Group::kStores),
+        "the stores switch covers the other stores only");
+  Check(claims_only("", std::nullopt), "nothing is claimed by default");
+}
+
 void Translations()
 {
   using namespace mod_settings;
@@ -1187,6 +1208,7 @@ int main()
   StreamerText();
   ShortcutEditing();
   ModSettingsCatalog();
+  BulkClaimCatalog();
   Translations();
   if (failures)
     return EXIT_FAILURE;

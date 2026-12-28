@@ -1,7 +1,8 @@
 // [ui] orbit_menu_left and orbit_menu_right: fold the buttons in a bottom corner of the HUD into one. Pressing it
 // opens a ring of buttons on a dark circle: shortcuts on the left, views on the right. Pressing anywhere else closes
 // it. orbit_galaxy_button picks what the Galaxy button on the right does. The opening tutorial points at the game's own
-// buttons, so they stay until it is finished.
+// buttons, so they stay until it is finished. auto_bulk_claim_button adds Claim All to the left menu; bulk_claims.cc
+// does the claiming.
 
 #include "config.h"
 #include "features/features.h"
@@ -31,7 +32,6 @@
 #include <array>
 #include <charconv>
 #include <optional>
-#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,6 +47,7 @@ enum class OrbitIcon : int32_t {
   AwayTeams   = 2,
   Commanders  = 3,
   InstantWarp = 4,
+  ClaimAll    = 5,
   Coordinates = 6,
   Settings    = 7,
   System      = 8,
@@ -86,9 +87,11 @@ struct OrbitItem {
 constexpr int32_t kOrbitHavenOpsLevel = 51;
 
 // The game names its corner buttons by the section they open. The other texts are the titles of the screens.
+// The first four share the inner ring. Claim All is left out when it is not wanted, and the attack queue moves up.
 constexpr OrbitItem kOrbitShortcuts[] = {
     {{"section_-935189311", "thumb_buttons", "ALLIANCE"}, OrbitIcon::Disc, Action::kShowAlliance, "LargeButton"},
     {{"section_-461074414", "thumb_buttons", "INBOX"}, OrbitIcon::Disc, Action::kShowBattlelogs, "SmallButton"},
+    {{"claim_all_button", "missions", "CLAIM ALL"}, OrbitIcon::ClaimAll, Action::kAutoBulkClaim},
     {{"game_settings_quality_auto", "game_settings", "AUTO"},
      OrbitIcon::InstantWarp,
      Action::kToggleAutoConfirmInstantWarp},
@@ -155,6 +158,7 @@ constexpr unity::Color kOrbitGreen{0.10f, 0.62f, 0.27f, 1.0f};
 constexpr unity::Color kOrbitMaroon{0.68f, 0.09f, 0.21f, 1.0f};
 constexpr unity::Color kOrbitDark{0.08f, 0.10f, 0.22f, 1.0f};
 constexpr unity::Color kOrbitFaded{1.0f, 1.0f, 1.0f, 0.35f};
+constexpr unity::Color kOrbitGrey{0.40f, 0.42f, 0.46f, 1.0f};
 
 // In the HUD canvas's units.
 constexpr float kOrbitRootSize = 130.0f;
@@ -184,9 +188,11 @@ struct OrbitBadge {
 };
 
 struct OrbitMenu {
-  int32_t                    id = 0;
-  std::span<const OrbitItem> items;
-  bool                       right = false;
+  int32_t id    = 0;
+  bool    right = false;
+  // Chosen when it is built.
+  std::vector<OrbitItem> items;
+  bool                   claims = false; // Claim All is one of them
   // The corner could not be built over, and is left alone.
   bool failed = false;
   // The game's language when it was built.
@@ -207,6 +213,7 @@ struct OrbitMenu {
   float                                  progress = 0.0f;
   SectionID                              opened_in{};
   std::optional<InstantWarpConfirmation> warp_shown;
+  std::optional<bool>                    claims_shown;
   std::optional<bool>                    queue_shown;
 };
 
@@ -478,13 +485,19 @@ OrbitMenu FindOrbitCorner(ThumbMenuViewController* corner)
     menu.right = large->anchorMin().x > 0.5f;
   else
     spdlog::warn("[OrbitMenus] a corner of the HUD has no large button to replace; leaving it alone");
-  menu.items = menu.right ? std::span<const OrbitItem>(kOrbitViews) : std::span<const OrbitItem>(kOrbitShortcuts);
   return menu;
 }
 
 // Puts our button and its menu in the corner. False when they could not be made; the game's buttons then stay.
-bool BuildOrbitMenu(OrbitMenu& menu)
+bool BuildOrbitMenu(OrbitMenu& menu, bool claims)
 {
+  menu.claims = claims;
+  if (menu.right)
+    menu.items.assign(std::begin(kOrbitViews), std::end(kOrbitViews));
+  else
+    menu.items.assign(std::begin(kOrbitShortcuts), std::end(kOrbitShortcuts));
+  if (!claims)
+    std::erase_if(menu.items, [](const OrbitItem& item) { return item.action == Action::kAutoBulkClaim; });
   menu.language   = GameLanguage();
   auto* found     = OrbitGameButton(menu, "LargeButton");
   auto* large     = found ? found->As<unity::RectTransform>() : nullptr;
@@ -530,6 +543,7 @@ void RemoveOrbitMenu(OrbitMenu& menu)
   menu.host.Reset();
   menu.open = false;
   menu.warp_shown.reset();
+  menu.claims_shown.reset();
   menu.queue_shown.reset();
   menu.buttons.clear();
   menu.badges.clear();
@@ -557,6 +571,22 @@ void ShowOrbitWarp(OrbitMenu& menu)
   tint->SetColor(jump ? kOrbitPink : kOrbitNavy);
   button.icon.Get<unity::Image>()->SetColor(jump ? kOrbitDark : kOrbitWhite);
   button.label.Get<unity::TMP_Text>()->SetText(OrbitWarpWords(answer));
+}
+
+// Colours the Claim All button by whether there is something to claim, and takes presses only then.
+void ShowOrbitClaims(OrbitMenu& menu, bool ready)
+{
+  if (!menu.claims || menu.claims_shown == ready)
+    return;
+  menu.claims_shown  = ready;
+  const auto  item   = std::ranges::find(menu.items, Action::kAutoBulkClaim, &OrbitItem::action);
+  const auto& button = menu.buttons[static_cast<size_t>(item - menu.items.begin())];
+  auto*       tint   = button.tint.Get<unity::Image>();
+  tint->gameObject()->SetActive(true);
+  tint->SetColor(ready ? kOrbitGreen : kOrbitGrey);
+  button.button.Get<unity::Button>()->SetInteractable(ready);
+  button.icon.Get<unity::Image>()->SetColor(ready ? kOrbitWhite : kOrbitFaded);
+  button.label.Get<unity::TMP_Text>()->SetColor(ready ? kOrbitWhite : kOrbitFaded);
 }
 
 // Colours the attack queue button by whether the queue is on.
@@ -752,6 +782,11 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     ToggleActionQueue();
     return;
   }
+  if (item.action == Action::kAutoBulkClaim) {
+    // Stays open: the button turns grey while the claims run.
+    StartBulkClaims();
+    return;
+  }
   if (item.action == Action::kShowGalaxy) {
     SetOrbitMenuOpen(menu, false);
     OpenOrbitGalaxy(menu);
@@ -766,8 +801,9 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     OpenScreen(*item.action);
 }
 
-void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
+void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed, bool claims_ready)
 {
+  ShowOrbitClaims(menu, claims_ready);
   if (menu.open) {
     auto* sections = Hub::Sections();
     if (!CanvasController::OnScreen(menu.corner.Get<ThumbMenuViewController>()) || !sections
@@ -815,17 +851,23 @@ void OrbitMenusFrame()
       orbit_menus.push_back(FindOrbitCorner(corner));
   const auto language = GameLanguage();
   const bool allowed  = TutorialManager::Completed();
+  const bool claims   = left && BulkClaimButtonWanted();
+  // Checked while the menu is closed too, so that the button is right as soon as it opens.
+  const bool ready =
+      std::ranges::any_of(orbit_menus, [](const auto& menu) { return menu.claims && unity::Alive(menu.host.Get()); })
+      && BulkClaimsReady();
   for (auto& menu : orbit_menus) {
-    const bool on    = allowed && !menu.failed && (menu.right ? right : left);
-    const bool built = unity::Alive(menu.host.Get());
-    // Another language can need another font, so the corner is built again.
-    if (built && (!on || menu.language != language)) {
+    const bool on          = allowed && !menu.failed && (menu.right ? right : left);
+    const bool built       = unity::Alive(menu.host.Get());
+    const bool with_claims = claims && !menu.right;
+    // Another language can need another font, so the corner is built again. So it is for Claim All to come or go.
+    if (built && (!on || menu.language != language || menu.claims != with_claims)) {
       if (menu.open)
         SetOrbitMenuOpen(menu, false);
       RemoveOrbitMenu(menu);
     } else if (built) {
-      UpdateOrbitMenu(menu, press && press->menu == menu.id ? std::optional(press->part) : std::nullopt);
-    } else if (on && !BuildOrbitMenu(menu)) {
+      UpdateOrbitMenu(menu, press && press->menu == menu.id ? std::optional(press->part) : std::nullopt, ready);
+    } else if (on && !BuildOrbitMenu(menu, with_claims)) {
       menu.failed = true;
       menu.buttons.clear();
       spdlog::warn("[OrbitMenus] could not build the {} menu; leaving the game's buttons",

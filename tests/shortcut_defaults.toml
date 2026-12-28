@@ -89,6 +89,7 @@ show_stationinterior = "SHIFT-H"
 show_haven = "ALT-H"
 toggle_queue = "CTRL-Q"
 toggle_instant_warp = "ALT-I"
+auto_bulk_claim = "SHIFT-A"
 
 [extended]
 show_alliance = "ALT-'"

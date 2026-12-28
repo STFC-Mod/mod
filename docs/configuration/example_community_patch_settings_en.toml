@@ -334,6 +334,10 @@ artifactexchangehooks = true
 artifactsearchhooks = true
 audioeventhooks = true
 
+# Enable the Auto Bulk Claims background claim job (shortcut-triggered; see
+# shortcuts.auto_bulk_claim and [ui] auto_claim_* below)
+autobulkclaimhooks = true
+
 # Enable searching the Inbox's battle reports.
 battlelogsearchhooks = true
 
@@ -359,6 +363,11 @@ doubleclickassignshiphooks = true
 
 # Enable searching owned exocomps by name.
 exocompsearchhooks = true
+
+# Enable bulk claim in the Faction, Alliance, Chest, Consumable and Away Team stores,
+# keep every bulk claim from counting offers that cannot be claimed now, and keep
+# selected offers selected while the game swaps them for another one
+factionstorebulkclaimhooks = true
 forbiddentechconfirmhooks = true
 
 # Enable the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
@@ -626,6 +635,10 @@ action_repair = "R|MOUSE3"
 # Subgroup: Screens
 # -----------------
 
+# Trigger one background pass of the Auto Bulk Claims job (claims the saved bulk selections in every enabled
+# subsection; see [ui] auto_claim_*)
+auto_bulk_claim = "SHIFT-A"
+
 # Focus the current screen's search field
 focus_search = "CTRL-F"
 
@@ -849,6 +862,32 @@ reverse_haven_history = true
 
 # Show the selected Haven building's name above its arc of actions
 show_haven_building_name = true
+
+# Subgroup: Auto Bulk Claims
+# --------------------------
+
+# Show a Claim All button in the left orbit menu (orbit_menu_left) that runs
+# one claim pass. It is green when there is something to claim and grey
+# otherwise, and appears once at least one switch below is on. To know that, the
+# mod loads the offers of the enabled sections in the background.
+auto_bulk_claim_button = true
+
+# A claim pass, started by the button or the auto_bulk_claim shortcut, works from
+# any screen. It only claims the items you saved in the game's own bulk
+# selection, so to leave a section out, select nothing there. It waits while you
+# edit a bulk selection or a purchase or claim you started is running, and skips
+# the reward popups of its own claims only.
+
+# Faction Store, every faction
+auto_claim_all_factions = false
+
+# Every refinery section. This spends resources on the refines you saved.
+auto_claim_all_refinery = false
+
+# Every other store: alliance, chests, gifts, consumables and away teams. Also
+# claims the Independent Archive and the daily Syndicate reward, which need no
+# selection.
+auto_claim_all_stores = false
 
 # Subgroup: Auto Confirm
 # ----------------------

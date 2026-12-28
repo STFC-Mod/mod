@@ -188,6 +188,7 @@ public:
     bool artifactexchangehooks      = true;
     bool artifactsearchhooks        = true;
     bool audioeventhooks            = true;
+    bool autobulkclaimhooks         = true;
     bool battlelogsearchhooks       = true;
     bool bufffixhooks               = true;
     bool cargoformathooks           = true;
@@ -196,6 +197,7 @@ public:
     bool chattitledisplayhooks      = true;
     bool cosmeticsorthooks          = true;
     bool dailyfactionbulkclaimhooks = true;
+    bool factionstorebulkclaimhooks = true;
     bool doubleclickassignshiphooks = true;
     bool exocompsearchhooks         = true;
     bool storesearchhooks           = true;
@@ -448,6 +450,15 @@ public:
     MissionHudVisibility hud_field_training   = MissionHudVisibility::kAuto;
     MissionHudVisibility hud_outposts         = MissionHudVisibility::kAuto;
     MissionHudVisibility hud_missions         = MissionHudVisibility::kAuto;
+
+    // A Claim All button under the HUD's Help All / Season / Claim drawer that starts the Auto Bulk Claims pass, green
+    // while there is something to claim. Shown once a switch below is on.
+    bool auto_bulk_claim_button = true;
+    // Auto Bulk Claims: a background pass, started by the auto_bulk_claim shortcut or the button, that claims the bulk
+    // selections saved in the game. features/bulk_claim_catalog.h lists the sections of each switch.
+    bool auto_claim_all_factions = false; // the Faction Store
+    bool auto_claim_all_refinery = false;
+    bool auto_claim_all_stores   = false; // the other stores, the Independent Archive and the daily Syndicate reward
 
     // ToastState values.
     std::vector<int> disabled_banner_types;

@@ -31,6 +31,10 @@ struct Feature {
   void (*reset)() = nullptr;
 };
 
+// Whether the feature went in at startup: its [patches] group was on and every hook of its set installed. For
+// settings that depend on the feature being there.
+bool FeatureInstalled(const Feature& feature);
+
 // Frame work that only needs to run every so often, such as a scan of the UI. Game thread only.
 class Throttle
 {
@@ -73,6 +77,22 @@ extern const Feature kAudio;
 // buffs.cc
 extern const Feature kOutOfDockPower;
 extern const Feature kBuffCrashGuard;
+
+// bulk_claims.cc
+extern const Feature kFactionStoreBulkClaim;
+extern const Feature kBulkClaimAvailability;
+extern const Feature kBulkSelectionKeeper;
+extern const Feature kAutoBulkClaims;
+// Starts one Auto Bulk Claims pass, unless one is already running.
+void StartBulkClaims();
+// Whether the player wants the Claim All button and has something switched on for it to claim.
+bool BulkClaimButtonWanted();
+// Whether a pass would claim something now. Each call moves the check behind it on, so call it once per frame while
+// the button exists.
+bool BulkClaimsReady();
+// True while a pass runs, and for a while after it claims the Independent Archive: reward screens that the pass
+// causes are skipped. The shop hooks that show them check this.
+bool BulkClaimSuppressesPresentation();
 
 // camera.cc
 extern const Feature kZoom;
