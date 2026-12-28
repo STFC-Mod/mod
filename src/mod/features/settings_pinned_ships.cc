@@ -35,8 +35,8 @@ namespace
 constexpr std::string_view kPinEditorClose = "Close", kPinEditorPick = "Pick", kPinEditorUp = "Up",
                            kPinEditorDown = "Down", kPinEditorUnpin = "Unpin";
 
-// The rows each list shows at once, and the slots it draws them with: one more for the rows cut off at its edges, and
-// one for the frame a fast scroll is ahead.
+// The rows each list shows at once, or fewer on a short screen, and the slots it draws them with: one more for the
+// rows cut off at its edges, and one for the frame a fast scroll is ahead.
 constexpr size_t kPinEditorMatches = 5, kPinEditorRows = 6;
 constexpr size_t kPinEditorMatchSlots = kPinEditorMatches + 2, kPinEditorRowSlots = kPinEditorRows + 2;
 constexpr float  kPinEditorMatchHeight = 44.0f, kPinEditorRowHeight = 52.0f, kPinEditorGap = 6.0f;
@@ -90,6 +90,8 @@ struct PinnedShipsEditor {
   bool        focused   = false;
   // Where the pointer last was.
   unity::Vector2 pointer;
+  // The height the lists were last fitted to.
+  float max_height = 0.0f;
   // Why the last change could not be made.
   std::string                                    problem;
   il2cpp::GcHandle                               input, status, heading;
@@ -286,6 +288,18 @@ void FillPinEditorPins()
   }
 }
 
+// Takes rows from the longer list until both fit in `room`, with one left in each.
+void FitPinEditorLists(float room)
+{
+  auto& matches   = pin_editor.match_list;
+  auto& pins      = pin_editor.pin_list;
+  matches.visible = std::min(pin_editor.matches.size(), kPinEditorMatches);
+  pins.visible    = std::min(pin_editor.pins.size(), kPinEditorRows);
+  while (matches.Height(matches.visible) + pins.Height(pins.visible) > room
+         && std::max(matches.visible, pins.visible) > 1)
+    --(matches.visible > pins.visible ? matches : pins).visible;
+}
+
 // Box, status line, matches, heading, then the pinned ships. The box fits what there is.
 void RefreshPinEditor()
 {
@@ -296,13 +310,17 @@ void RefreshPinEditor()
   line->SetColor(warning ? kDialogWarningColor : kDialogTextColor);
   float top = FitDialogText(line, kPinEditorTop + kPinEditorInputHeight + kPinEditorGap * 2.0f, 28.0f) + kPinEditorGap;
 
-  top = PlacePinEditorList(editor.match_list, editor.matches.size(), top) + kPinEditorGap * 2.0f;
-  FillPinEditorMatches();
-
   auto* heading = editor.heading.Get<unity::TMP_Text>();
   heading->SetText(editor.pins.empty()
                        ? std::string(Translate("No pinned ships."))
                        : Translate("{{count}} pinned, in dock order", {{"count", std::to_string(editor.pins.size())}}));
+  // Only its height: it is placed once the matches are.
+  const float heading_height = FitDialogText(heading, 0.0f, 28.0f);
+
+  editor.max_height = ModDialogMaxHeight();
+  FitPinEditorLists(editor.max_height - top - heading_height - kPinEditorGap * 6.0f);
+  top = PlacePinEditorList(editor.match_list, editor.matches.size(), top) + kPinEditorGap * 2.0f;
+  FillPinEditorMatches();
   top = FitDialogText(heading, top, 28.0f) + kPinEditorGap;
 
   top = PlacePinEditorList(editor.pin_list, editor.pins.size(), top);
@@ -678,6 +696,9 @@ void PinnedShipsEditorFrame()
     ReloadPinEditor();
     RefreshPinEditor();
   }
+  // The window was resized, or the interface scale changed.
+  if (std::abs(ModDialogMaxHeight() - editor.max_height) > 0.5f)
+    RefreshPinEditor();
   FollowPinEditorScrolling();
   FollowPinEditorPointer();
   const auto shown = editor.matches.size();

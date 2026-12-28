@@ -279,20 +279,26 @@ void PlaceModDialogPart(const ModDialogPart& part, float extra, float taller)
       {part.position.x, part.position.y + extra * (1.0f - rect->anchorMax().y) - taller * (1.0f - rect->pivot().y)});
 }
 
+// How much taller than the game made it the box can be, with a margin above and below it.
+float ModDialogRoom(MessageBoxViewController* view)
+{
+  constexpr float kScreenMargin = 70.0f;
+  return std::max(RectOf(view)->rect().height - shown_mod_dialog.panel.size.y - kScreenMargin, 0.0f);
+}
+
 // Makes the box as tall as its content or text needs, up to the height of the screen; a longer text still scrolls.
 void SizeModDialog(MessageBoxViewController* view)
 {
-  // Above and below the text in the area it scrolls in, and above and below the box.
-  constexpr float kTextMargin = 60.0f, kScreenMargin = 70.0f;
+  // Above and below the text in the area it scrolls in.
+  constexpr float kTextMargin = 60.0f;
   auto*           panel = shown_mod_dialog.panel.rect.Get<unity::RectTransform>();
   if (!unity::Alive(panel) || !unity::Alive(shown_mod_dialog.viewport.rect.Get())
       || !unity::Alive(shown_mod_dialog.title.rect.Get()) || !unity::Alive(view->text()))
     return;
-  const float room   = RectOf(view)->rect().height - shown_mod_dialog.panel.size.y - kScreenMargin;
   const bool  own    = static_cast<bool>(shown_mod_dialog.dialog->build);
   const float height = own ? shown_mod_dialog.dialog->height : RectOf(view->text())->rect().height + kTextMargin;
   const float needed = height - shown_mod_dialog.viewport.size.y;
-  const float extra  = std::min(own ? needed : std::max(needed, 0.0f), std::max(room, 0.0f));
+  const float extra  = std::min(own ? needed : std::max(needed, 0.0f), ModDialogRoom(view));
   if (std::abs(extra - shown_mod_dialog.extra) < 0.5f)
     return;
   shown_mod_dialog.extra = extra;
@@ -513,6 +519,12 @@ void SetModDialogHeight(float height)
 {
   if (shown_mod_dialog.dialog)
     shown_mod_dialog.dialog->height = height;
+}
+
+float ModDialogMaxHeight()
+{
+  auto* view = shown_mod_dialog.view.Get<MessageBoxViewController>();
+  return shown_mod_dialog.viewport.size.y + (unity::Alive(view) ? ModDialogRoom(view) : 0.0f);
 }
 
 bool PrepareModDialogs()

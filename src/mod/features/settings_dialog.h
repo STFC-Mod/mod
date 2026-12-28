@@ -53,6 +53,8 @@ void CloseModDialog();
 bool ModDialogReady();
 // Makes the box fit content `height` high.
 void SetModDialogHeight(float height);
+// The most height the screen has room for, once the content is being built.
+float ModDialogMaxHeight();
 
 // Looks up what the buttons need from the game. False when a callback cannot be made.
 bool PrepareModDialogs();

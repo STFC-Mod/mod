@@ -93,39 +93,67 @@ inline std::vector<ShipChoice> FilterShips(std::vector<ShipChoice> ships, const 
 
 constexpr uint64_t kFileVersion = 1;
 
-// The ship IDs in `file`, in pin order; empty for a missing file. `problem` says why a file cannot be used. One that a
-// newer version wrote is `newer`, and must be left as it is.
-inline std::vector<int64_t> Load(const std::filesystem::path& file, std::string& problem, bool& newer)
+// Why a file's pins cannot be used. An unreadable file and one that a newer version wrote must be left as they are.
+enum class FileProblem : uint8_t { None, Unreadable, Newer, Malformed };
+
+inline std::string_view ProblemText(FileProblem problem)
 {
-  problem.clear();
-  newer = false;
+  switch (problem) {
+    case FileProblem::None:
+      return "";
+    case FileProblem::Unreadable:
+      return "the file cannot be read";
+    case FileProblem::Newer:
+      return "the file was written by a newer version and is left as it is";
+    case FileProblem::Malformed:
+      return "the file is not in the expected format";
+  }
+  return "";
+}
+
+struct PinFile {
+  std::vector<int64_t> ids;
+  FileProblem          problem = FileProblem::None;
+};
+
+// The ship IDs in `file`, in pin order; empty for a missing file.
+inline PinFile Load(const std::filesystem::path& file)
+{
   std::error_code error;
-  if (!std::filesystem::exists(file, error))
+  const bool      exists = std::filesystem::exists(file, error);
+  if (error)
+    return {.problem = FileProblem::Unreadable};
+  if (!exists)
     return {};
-  std::ifstream in(file, std::ios::binary);
-  if (!in) {
-    problem = "the file cannot be read";
-    return {};
-  }
+  const auto        size = std::filesystem::file_size(file, error);
+  std::ifstream     in(file, std::ios::binary);
   const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-  const auto        document = nlohmann::json::parse(text, nullptr, false);
-  const auto        version  = document.is_object() ? document.find("version") : document.end();
-  if (document.is_object() && version != document.end() && version->is_number_unsigned()
-      && version->get<uint64_t>() > kFileVersion) {
-    problem = "the file was written by a newer version and is left as it is";
-    newer   = true;
-    return {};
-  }
-  if (!document.is_object() || version == document.end() || *version != kFileVersion || !document.contains("ship_ids")
-      || !document["ship_ids"].is_array()) {
-    problem = "the file is not in the expected format";
-    return {};
-  }
-  std::vector<int64_t> pins;
+  // The stream does not say that reading failed half way, but the text is then too short.
+  if (error || !in.is_open() || text.size() != size)
+    return {.problem = FileProblem::Unreadable};
+  const auto document = nlohmann::json::parse(text, nullptr, false);
+  const auto version  = document.is_object() ? document.find("version") : document.end();
+  if (!document.is_object() || version == document.end())
+    return {.problem = FileProblem::Malformed};
+  if (version->is_number_unsigned() && version->get<uint64_t>() > kFileVersion)
+    return {.problem = FileProblem::Newer};
+  if (*version != kFileVersion || !document.contains("ship_ids") || !document["ship_ids"].is_array())
+    return {.problem = FileProblem::Malformed};
+  PinFile pins;
   for (const auto& id : document["ship_ids"])
-    if (id.is_number_integer() && id.get<int64_t>() > 0 && !Contains(pins, id.get<int64_t>()))
-      pins.push_back(id.get<int64_t>());
+    if (id.is_number_integer() && id.get<int64_t>() > 0 && !Contains(pins.ids, id.get<int64_t>()))
+      pins.ids.push_back(id.get<int64_t>());
   return pins;
+}
+
+// Moves a damaged `file` aside, to the same name with .bak added, so that saving does not lose what is in it.
+inline bool BackUp(const std::filesystem::path& file)
+{
+  auto backup = file;
+  backup += ".bak";
+  std::error_code error;
+  std::filesystem::rename(file, backup, error);
+  return !error;
 }
 
 // Replaces `file` as a whole, so that a failed write leaves the old pins.

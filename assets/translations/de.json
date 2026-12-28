@@ -1127,6 +1127,7 @@
     "not_loaded": "Deine Schiffe sind noch nicht geladen. Öffne einmal das Schiffsdock und danach dieses Fenster erneut.",
     "all_pinned": "Alle Schiffe sind angeheftet.",
     "no_match": "Kein nicht angeheftetes Schiff passt.",
+    "reset": "Angeheftete Schiffe werden sofort gespeichert, auch wenn „Änderungen in TOML speichern“ aus ist. Der Standard löst alle dauerhaft.",
     "not_saved": "Die angehefteten Schiffe konnten nicht gespeichert werden. Prüfe, ob die Dateien der Mod beschreibbar sind, und versuche es erneut."
   },
   "about": {

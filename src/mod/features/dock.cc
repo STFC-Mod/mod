@@ -60,14 +60,17 @@ std::string ShipNameText(const std::vector<std::string>& words)
 
 using pinned_ship_order::Contains;
 
-// The pins by ship ID, as their file has them.
+// The pins by ship ID, as their file has them, and the ships that [ui] pinned_ships claimed in the last sort.
 struct PinnedIds {
-  bool                 loaded = false;
-  std::vector<int64_t> ids;
-  // A newer version of the mod wrote the file, which is left as it is.
-  bool newer = false;
-  // The ships that [ui] pinned_ships claimed in the last sort.
-  std::vector<int64_t> named;
+  struct Claim {
+    std::vector<std::string> name;
+    int64_t                  ship = 0;
+  };
+
+  bool                           loaded = false;
+  std::vector<int64_t>           ids;
+  pinned_ship_order::FileProblem problem = pinned_ship_order::FileProblem::None;
+  std::vector<Claim>             claims;
 };
 PinnedIds pinned_ids;
 
@@ -76,13 +79,32 @@ std::set<std::string> warned_patterns;
 
 const std::vector<int64_t>& PinnedShipIds()
 {
-  if (!std::exchange(pinned_ids.loaded, true)) {
-    std::string problem;
-    pinned_ids.ids = pinned_ship_order::Load(File::Path(File::PinnedShips()), problem, pinned_ids.newer);
-    if (!problem.empty())
-      spdlog::warn("[PinnedShips] {} is not used: {}", File::PinnedShips(), problem);
+  using pinned_ship_order::FileProblem;
+  // A file that could not be read, such as one another program has open, is tried again.
+  if (!std::exchange(pinned_ids.loaded, true) || pinned_ids.problem == FileProblem::Unreadable) {
+    const auto last = pinned_ids.problem;
+    auto       file = pinned_ship_order::Load(File::Path(File::PinnedShips()));
+    pinned_ids.ids  = std::move(file.ids);
+    if (file.problem != last && file.problem != FileProblem::None)
+      spdlog::warn("[PinnedShips] {} is not used: {}", File::PinnedShips(),
+                   pinned_ship_order::ProblemText(file.problem));
+    pinned_ids.problem = file.problem;
   }
   return pinned_ids.ids;
+}
+
+// For each [ui] pinned_ships entry, the ship it claimed in the last sort, or 0. Entries can have changed since.
+std::vector<int64_t> NamedShipIds()
+{
+  auto                 claims = pinned_ids.claims;
+  std::vector<int64_t> ships;
+  for (const auto& name : Config::Get().ui.pinned_ships) {
+    const auto claim = std::ranges::find(claims, name, &PinnedIds::Claim::name);
+    ships.push_back(claim != claims.end() ? claim->ship : 0);
+    if (claim != claims.end())
+      claims.erase(claim);
+  }
+  return ships;
 }
 
 struct PinShip {
@@ -150,9 +172,9 @@ std::vector<int32_t> MatchPinnedNames(std::vector<PinShip>& ships)
 
 void PinShips(il2cpp::List<FleetPlayerData*>* list)
 {
-  const auto& ids = PinnedShipIds();
-  pinned_ids.named.clear();
-  if ((ids.empty() && Config::Get().ui.pinned_ships.empty()) || !list || list->Count() <= 1)
+  const auto& ids   = PinnedShipIds();
+  const auto& names = Config::Get().ui.pinned_ships;
+  if ((ids.empty() && names.empty()) || !list)
     return;
 
   auto                                 ships = ReadPinShips(list);
@@ -160,10 +182,11 @@ void PinShips(il2cpp::List<FleetPlayerData*>* list)
   for (const auto& ship : ships)
     slots.push_back({.ship = ship.id});
   const auto matched = MatchPinnedNames(ships);
+  pinned_ids.claims.clear();
   for (size_t name = 0; name < matched.size(); ++name)
     if (const auto index = matched[name]; index >= 0) {
       slots[index].name = static_cast<int32_t>(name);
-      pinned_ids.named.push_back(*ships[index].id);
+      pinned_ids.claims.push_back({names[name], *ships[index].id});
     }
 
   // Only changed slots cross the managed boundary; the list keeps its count and needs no partition buffer or second
@@ -225,9 +248,9 @@ std::string WithPinnedShipsLine(const std::string& settings, const std::string& 
 
 // Saves the pins to [ui] pinned_ships so they survive a restart. The line edit is used when the result parses back
 // to the same value; otherwise the whole file is rewritten from its parsed table, which keeps every setting but
-// loses comments. A file that does not parse at all is left alone.
+// loses comments. A file that does not parse at all is left alone. The pins in use change only once they are saved.
 // TODO(tashcan): route this through a settings writer once there is a second setting the mod saves.
-void SavePinnedShips(const std::vector<std::vector<std::string>>& names)
+bool SavePinnedShips(std::vector<std::vector<std::string>> names)
 {
   std::string joined;
   for (const auto& words : names)
@@ -260,14 +283,19 @@ void SavePinnedShips(const std::vector<std::vector<std::string>>& names)
       updated = text_of(table);
     } catch (const toml::parse_error& error) {
       spdlog::warn("[PinnedShips] not saving pinned ships: {} does not parse: {}", File::Config(), error.description());
-      return;
+      return false;
     }
   }
 
   std::ofstream out(path, std::ios::binary | std::ios::trunc);
   out << updated;
-  if (!out)
+  out.close();
+  if (!out) {
     spdlog::warn("[PinnedShips] could not save pinned ships to {}", File::Config());
+    return false;
+  }
+  Config::Get().ui.pinned_ships = std::move(names);
+  return true;
 }
 
 // Sorts every ship management screen the game keeps again, and redraws the lists that show one.
@@ -286,44 +314,48 @@ void RefreshPinnedShips()
 
 bool SavePinnedIds(std::vector<int64_t> ids)
 {
-  if (pinned_ids.newer || !pinned_ship_order::Save(File::Path(File::PinnedShips(), true), ids)) {
+  using pinned_ship_order::FileProblem;
+  const auto file = File::Path(File::PinnedShips(), true);
+  // The pins in a file that cannot be read, or that a newer version of the mod wrote, are not known, so it is left as
+  // it is. A damaged one is kept as a backup.
+  const bool known  = pinned_ids.problem != FileProblem::Unreadable && pinned_ids.problem != FileProblem::Newer;
+  const bool backup = known && pinned_ids.problem == FileProblem::Malformed;
+  if (!known || (backup && !pinned_ship_order::BackUp(file)) || !pinned_ship_order::Save(file, ids)) {
     spdlog::warn("[PinnedShips] could not save the pins to {}", File::PinnedShips());
     return false;
   }
-  pinned_ids.ids = std::move(ids);
+  if (backup)
+    spdlog::info("[PinnedShips] kept the damaged {} as a .bak file", File::PinnedShips());
+  pinned_ids.problem = FileProblem::None;
+  pinned_ids.ids     = std::move(ids);
   RefreshPinnedShips();
   return true;
 }
 
-// Unpins ship `id`, one of `ships`. Entries of [ui] pinned_ships that claim it or match its name go too, since they
-// would pin it, or another ship of its name, again on the next sort. A different ship that such an entry had claimed
-// stays pinned, by its ID.
-bool UnpinShip(std::vector<PinShip> ships, int64_t id)
+// Unpins ship `id`, whose name has these words. Entries of [ui] pinned_ships that claimed it or match its name go too,
+// since they would pin it, or another ship of its name, again on the next sort. A different ship that such an entry
+// had claimed in the dock stays pinned, by its ID.
+bool UnpinShip(int64_t id, const std::vector<std::string>& words)
 {
-  // First, so that a name which fits another ship just as well goes with this one instead of pinning that.
-  const auto unpinned = std::ranges::find(ships, std::optional{id}, &PinShip::id);
-  if (unpinned != ships.end())
-    std::rotate(ships.begin(), unpinned, unpinned + 1);
-
   auto ids = PinnedShipIds();
   std::erase(ids, id);
-  auto&                                 names   = Config::Get().ui.pinned_ships;
-  const auto                            matched = MatchPinnedNames(ships);
+  const auto&                           names  = Config::Get().ui.pinned_ships;
+  const auto                            claims = NamedShipIds();
   std::vector<std::vector<std::string>> kept;
   for (size_t name = 0; name < names.size(); ++name) {
-    const auto claimed = matched[name] >= 0 ? ships[matched[name]].id : std::nullopt;
-    if (claimed != id && (unpinned == ships.end() || !ShipNameMatches(ships.front().words, names[name])))
+    if (claims[name] != id && !ShipNameMatches(words, names[name]))
       kept.push_back(names[name]);
-    else if (claimed && claimed != id && !Contains(ids, *claimed))
-      ids.push_back(*claimed);
+    else if (claims[name] > 0 && claims[name] != id && !Contains(ids, claims[name]))
+      ids.push_back(claims[name]);
   }
+  const bool names_changed = kept.size() != names.size();
   if (!SavePinnedIds(std::move(ids)))
     return false;
-  if (kept.size() != names.size()) {
-    names = std::move(kept);
-    SavePinnedShips(names);
-    RefreshPinnedShips();
-  }
+  if (!names_changed)
+    return true;
+  if (!SavePinnedShips(std::move(kept)))
+    return false;
+  RefreshPinnedShips();
   return true;
 }
 
@@ -342,14 +374,11 @@ void TogglePinOnShiftClick(FleetPlayerData* ship)
   if (!id)
     return;
 
-  auto       ships  = ReadPinShips(context->SortedIdleShips());
   auto       ids    = PinnedShipIds();
-  const bool pinned = Contains(ids, *id) || std::ranges::any_of(MatchPinnedNames(ships), [&](int32_t index) {
-                        return index >= 0 && ships[index].id == id;
-                      });
+  const bool pinned = Contains(ids, *id) || Contains(NamedShipIds(), *id);
   if (!pinned)
     ids.push_back(*id);
-  if (pinned ? UnpinShip(std::move(ships), *id) : SavePinnedIds(std::move(ids)))
+  if (pinned ? UnpinShip(*id, ShipNameWords(ship->DisplayName())) : SavePinnedIds(std::move(ids)))
     spdlog::info("[PinnedShipClick] {} ship {}", pinned ? "unpinned" : "pinned", *id);
 }
 
@@ -542,7 +571,7 @@ std::vector<PinnedShipEntry> PinnedShipEntries(const std::vector<pinned_ship_ord
 std::vector<int64_t> ShipsTakenByPins()
 {
   auto taken = PinnedShipIds();
-  taken.append_range(pinned_ids.named);
+  taken.append_range(NamedShipIds());
   return taken;
 }
 
@@ -557,17 +586,13 @@ bool PinShipById(int64_t id)
 
 bool UnpinShipEntry(const PinnedShipEntry& entry)
 {
-  if (entry.id > 0) {
-    // Against every ship the player owns, since the ship management screen may not have been opened.
-    std::vector<PinShip> ships;
-    for (const auto& ship : OwnedShipsForPinning())
-      ships.push_back({.id = ship.id, .words = ShipNameWords(ship.name), .level = ship.level});
-    return UnpinShip(std::move(ships), entry.id);
-  }
-  auto& names = Config::Get().ui.pinned_ships;
+  if (entry.id > 0)
+    return UnpinShip(entry.id, ShipNameWords(entry.name));
+  auto names = Config::Get().ui.pinned_ships;
   if (const auto name = std::ranges::find(names, entry.name, ShipNameText); name != names.end()) {
     names.erase(name);
-    SavePinnedShips(names);
+    if (!SavePinnedShips(std::move(names)))
+      return false;
     RefreshPinnedShips();
   }
   return true;
@@ -579,11 +604,18 @@ bool MovePinnedShip(int64_t id, int delta)
   return !pinned_ship_order::Move(ids, id, delta) || SavePinnedIds(std::move(ids));
 }
 
-bool HasPinnedShipIds()
-{ return !PinnedShipIds().empty(); }
+bool HasPinnedShips()
+{ return !PinnedShipIds().empty() || !Config::Get().ui.pinned_ships.empty(); }
 
-bool ClearPinnedShipIds()
-{ return !HasPinnedShipIds() || SavePinnedIds({}); }
+bool ClearPinnedShips()
+{
+  if (!Config::Get().ui.pinned_ships.empty() && !SavePinnedShips({}))
+    return false;
+  if (!PinnedShipIds().empty())
+    return SavePinnedIds({});
+  RefreshPinnedShips();
+  return true;
+}
 
 bool SelectManagedDock(int32_t index)
 {

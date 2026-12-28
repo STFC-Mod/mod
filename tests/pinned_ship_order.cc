@@ -74,22 +74,29 @@ void TestFile()
   const auto file  = dir / "pins.json";
   const auto write = [&](std::string_view text) { std::ofstream(file, std::ios::binary) << text; };
 
-  std::string problem;
-  bool        newer = true;
-  assert(Load(file, problem, newer).empty() && problem.empty() && !newer);
+  const auto problem = [&] { return Load(file).problem; };
+  assert(Load(file).ids.empty() && problem() == FileProblem::None);
   const std::vector<int64_t> pins{1234567890123456789, 7, 42};
-  assert(Save(file, pins) && Load(file, problem, newer) == pins && problem.empty());
+  assert(Save(file, pins) && Load(file).ids == pins && problem() == FileProblem::None);
   assert(!std::filesystem::exists(dir / "pins.json.tmp"));
-  assert(Save(file, {}) && Load(file, problem, newer).empty() && problem.empty());
+  assert(Save(file, {}) && Load(file).ids.empty() && problem() == FileProblem::None);
 
   write(R"({"version": 1, "ship_ids": [5, "6", 5, 0, -1, 7]})");
-  assert((Load(file, problem, newer) == std::vector<int64_t>{5, 7} && problem.empty()));
+  assert((Load(file).ids == std::vector<int64_t>{5, 7} && problem() == FileProblem::None));
   for (const auto text : {"", "[", "[]", "{}", R"({"version": "1", "ship_ids": [5]})", R"({"version": 1})"}) {
     write(text);
-    assert(Load(file, problem, newer).empty() && !problem.empty() && !newer);
+    assert(Load(file).ids.empty() && problem() == FileProblem::Malformed);
   }
   write(R"({"version": 2, "ship_ids": [5]})");
-  assert(Load(file, problem, newer).empty() && !problem.empty() && newer);
+  assert(Load(file).ids.empty() && problem() == FileProblem::Newer);
+
+  // A damaged file is still there after new pins are saved.
+  write(R"({"version": 1, "ship_ids": [5,]})");
+  assert(problem() == FileProblem::Malformed && BackUp(file) && !std::filesystem::exists(file) && Save(file, pins));
+  assert(Load(file).ids == pins && Load(dir / "pins.json.bak").problem == FileProblem::Malformed);
+  assert(!BackUp(dir / "missing.json"));
+  // A folder of that name exists but cannot be read as a file.
+  assert(Load(dir).ids.empty() && Load(dir).problem == FileProblem::Unreadable);
   assert(!Save(dir / "missing" / "pins.json", pins));
   std::filesystem::remove_all(dir);
 }

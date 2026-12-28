@@ -126,9 +126,9 @@ bool PinShipById(int64_t id);
 bool UnpinShipEntry(const PinnedShipEntry& entry);
 // Moves a ship pinned by ID `delta` places.
 bool MovePinnedShip(int64_t id, int delta);
-// Ships are pinned by ID, which Reset of the pinned_ships setting also clears.
-bool HasPinnedShipIds();
-bool ClearPinnedShipIds();
+// Whether any ship is pinned, by ID or by name, and unpinning them all, for the default of the pinned_ships setting.
+bool HasPinnedShips();
+bool ClearPinnedShips();
 
 // fleet_actions.cc
 extern const Feature kQueueSwitch;

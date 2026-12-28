@@ -1127,6 +1127,7 @@
     "not_loaded": "Tus naves aún no se han cargado. Abre una vez el muelle de naves y vuelve a abrir esto.",
     "all_pinned": "Todas las naves están fijadas.",
     "no_match": "Ninguna nave sin fijar coincide.",
+    "reset": "Las naves fijadas se guardan al momento, aunque «Guardar los cambios en TOML» esté desactivado. El valor predeterminado las quita todas de forma definitiva.",
     "not_saved": "No se pudieron guardar las naves fijadas. Comprueba que se pueda escribir en los archivos del mod e inténtalo de nuevo."
   },
   "about": {

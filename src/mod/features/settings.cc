@@ -266,14 +266,18 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
-  // The pinned ships setting also covers the ships pinned by ID, which its default clears.
+  // The pinned ships are kept by dock.cc, which always saves them, whatever [control] save_settings says.
   const auto* text       = std::get_if<mod_settings::Text>(&row->control);
   const bool  ship_pins  = text && text->ship_pins;
-  const bool  is_default = mod_settings::IsDefault(*row) && !(ship_pins && HasPinnedShipIds());
+  const bool  is_default = ship_pins ? !HasPinnedShips() : mod_settings::IsDefault(*row);
   ModDialog   dialog{.title          = row->DisplayLabel(),
                      .text           = mod_settings::RowDetails(*row),
                      .action_label   = std::string(Translate(is_default ? "ALREADY DEFAULT" : "USE DEFAULT")),
                      .action_enabled = !is_default};
+  if (ship_pins)
+    dialog.text += "\n\n"
+                   + std::string(Translate("Pinned ships are saved at once, even when Save changes to TOML is off. "
+                                           "The default unpins all of them for good."));
   dialog.action = [row, ship_pins,
                    widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {
@@ -281,10 +285,10 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     const auto prior = mod_row_helps.find(shown);
     if (!unity::Alive(shown) || prior == mod_row_helps.end() || prior->second.row != row)
       return std::string(Translate("This setting changed. Open its details and try again."));
-    if (!mod_settings::ResetRow(*row))
+    if (!ship_pins && !mod_settings::ResetRow(*row))
       return std::string(
           Translate("The settings file could not be changed. Check that it can be written, then try again."));
-    if (ship_pins && !ClearPinnedShipIds())
+    if (ship_pins && !ClearPinnedShips())
       return std::string(
           Translate("The pins could not be saved. Check that the mod's files can be written, then try again."));
     const auto help = mod_row_helps.find(shown);
