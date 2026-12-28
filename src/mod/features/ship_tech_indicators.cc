@@ -25,33 +25,6 @@ namespace
 constexpr std::array<std::string_view, 2> kShipTechNames{"CommunityMod_SwapShipFT", "CommunityMod_SwapShipCT"};
 il2cpp::GcHandle                          ship_selection;
 
-// --- Equipment ---
-
-std::array<int64_t, 2> ShipTechArt(FleetPlayerData* fleet)
-{
-  std::array<int64_t, 2> art{};
-  // Two ships of the same hull can have different items. Slots belong to the ship instance.
-  auto* ship    = fleet->Ship();
-  auto  id      = ship ? ship->Id() : 0;
-  auto* manager = id > 0 ? ForbiddenTechManager::Instance() : nullptr;
-  if (!manager)
-    return art;
-  const auto& kinds = EntitySlot::kShipTechSlots;
-  for (auto* slot : il2cpp::Items(manager->ActiveShipTechSlots(id))) {
-    if (!slot)
-      continue;
-    auto kind = std::ranges::find(kinds, slot->SlotSpecId());
-    if (kind == kinds.end())
-      continue;
-    auto* tech = manager->EquippedTech(slot);
-    auto* spec = tech ? tech->ForbiddenTechSpec() : nullptr;
-    auto* refs = spec ? spec->IdRefs() : nullptr;
-    if (refs)
-      art[static_cast<size_t>(kind - kinds.begin())] = refs->ArtId();
-  }
-  return art;
-}
-
 // --- Tile artwork ---
 
 // Prefer the tech slot's image selector. Swap Ship can also open without a management screen.
@@ -135,7 +108,8 @@ void UpdateShipTech(ShipTileWidget* tile)
   auto* fleet = tile->Context();
   if (!fleet)
     return;
-  const auto art = ShipTechArt(fleet);
+  auto*      ship = fleet->Ship();
+  const auto art  = ShipTechArt(ship ? ship->Id() : 0);
   if (art[0] <= 0 && art[1] <= 0)
     return;
 
@@ -207,6 +181,29 @@ bool InstallShipTechIndicators()
   return hooks.Commit();
 }
 } // namespace
+
+std::array<int64_t, 2> ShipTechArt(int64_t ship_id)
+{
+  std::array<int64_t, 2> art{};
+  // Two ships of the same hull can have different items. Slots belong to the ship instance.
+  auto* manager = ship_id > 0 ? ForbiddenTechManager::Instance() : nullptr;
+  if (!manager)
+    return art;
+  const auto& kinds = EntitySlot::kShipTechSlots;
+  for (auto* slot : il2cpp::Items(manager->ActiveShipTechSlots(ship_id))) {
+    if (!slot)
+      continue;
+    auto kind = std::ranges::find(kinds, slot->SlotSpecId());
+    if (kind == kinds.end())
+      continue;
+    auto* tech = manager->EquippedTech(slot);
+    auto* spec = tech ? tech->ForbiddenTechSpec() : nullptr;
+    auto* refs = spec ? spec->IdRefs() : nullptr;
+    if (refs)
+      art[static_cast<size_t>(kind - kinds.begin())] = refs->ArtId();
+  }
+  return art;
+}
 
 const Feature kShipTechIndicators{"ShipTechIndicators", &Config::Patches::shiptechindicatorhooks,
                                   InstallShipTechIndicators, ShipTechFrame, [] { ship_selection.Reset(); }};

@@ -64,6 +64,9 @@ struct Text {
   std::string_view blank;
   // The text is the path of an image, which the text box can also pick with the system's file dialog.
   bool image = false;
+  // The pinned ships, changed in the Pinned ships editor instead of the text box. The text is still how the settings
+  // file has the ships pinned by name.
+  bool ship_pins = false;
 };
 
 // One name of a setting that lists some of a fixed set of names, shown as its own on/off row.

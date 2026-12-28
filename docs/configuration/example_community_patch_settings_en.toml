@@ -412,7 +412,7 @@ officersorthooks = true
 officerunavailablehooks = true
 panhooks = true
 
-# SHIFT+click a fleet dock ship tile to pin or unpin it; updates pinned ships.
+# SHIFT+click a fleet dock ship tile to pin or unpin exactly that ship.
 pinnedshipclicktoggle = true
 
 # Pin configured ships to the front of the fleet management dock
@@ -957,7 +957,8 @@ dock_syncmanagement = true
 # Double-click a ship in the fleet management dock to assign it instead of selecting it and then clicking Assign
 double_click_to_assign_ship = false
 
-# Comma-separated ship names to always show first in the fleet management dock; pinned ships retain the active sort order
+# Comma-separated ship names to always show first in the fleet management dock, in this order, after any ships pinned
+# in Mod Settings > Officers & Ships > Pinned ships, which pins exact ships and sets their order
 pinned_ships = ""
 
 # Show the dock letter after the level on each drydock platform in the station's exterior view, such as "69 A"

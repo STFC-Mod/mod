@@ -47,6 +47,15 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "zoom-entry-tests", module);
     }
 
+    // The order of the pinned ships and the file they are kept in.
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        deps.nlohmannJson(ctx).linkInto(module);
+        module.addCSourceFile(.{ .file = b.path("tests/pinned_ship_order.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "pinned-ship-order-tests", module);
+    }
+
     {
         const module = ctx.createModule(true);
         module.addIncludePath(b.path("src/mod"));

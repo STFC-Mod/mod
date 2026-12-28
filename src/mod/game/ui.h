@@ -92,6 +92,10 @@ struct ImageSelector : unity::Component {
     auto* target = Get<"Target", il2cpp::Object*>();
     return target ? target->As<unity::Image>() : nullptr;
   }
+  // Makes SetArt look for the artwork `pattern` names, with {0} for the id. For a selector the mod adds itself; the
+  // game's own have theirs from their prefab.
+  void SetArtPattern(std::string_view pattern)
+  { SetField<"m_identifier">(il2cpp::NewString(pattern)); }
   bool SetArt(int64_t id)
   {
     // GraphicLocalizer also accepts Object[]. Pass one boxed art id to the scalar overload.
@@ -262,6 +266,7 @@ struct GenericButtonContext : il2cpp::Object {
   enum class Appearance : int32_t {
     Primary   = 0,
     Secondary = 1,
+    Red       = 5,
   };
   void SetAppearance(Appearance value)
   { Set<"AppearanceType">(value); }
@@ -366,13 +371,8 @@ struct SelectableList : BaseListContainer {
   il2cpp::Object* DataItem(int32_t index)
   { return il2cpp::At(Get<"Data", il2cpp::List<il2cpp::Object*>*>(), index); }
 
-  // Regenerates the list's tiles from its current Data, through the game's SelectableListBase
-  // .ClearAndGenerateContents; `provider` is the IDataContextProvider the tiles bind to.
-  void Rebuild(il2cpp::Object* provider)
-  {
-    if (auto* data = Get<"Data", il2cpp::Object*>())
-      Rebuild(provider, data);
-  }
+  // Regenerates the list's tiles from `data`, through the game's SelectableListBase.ClearAndGenerateContents;
+  // `provider` is the IDataContextProvider the tiles bind to.
   void Rebuild(il2cpp::Object* provider, il2cpp::Object* data)
   { ClearAndGenerateContents(provider, data); }
 };
@@ -544,6 +544,8 @@ struct MessageBoxViewController : unity::Behaviour {
   { return Field<"_greenButtonPrefab", unity::GameObject*>(); }
   unity::GameObject* secondaryButtonPrefab()
   { return Field<"_blueButtonPrefab", unity::GameObject*>(); }
+  unity::GameObject* redButtonPrefab()
+  { return Field<"_redButtonPrefab", unity::GameObject*>(); }
   GenericButtonWidget* exitButton()
   { return Field<"_exitButton", GenericButtonWidget*>(); }
   GenericButtonWidget* leftButton()

@@ -81,10 +81,26 @@ void TextEntryClick(std::string_view pressed)
 
 // --- Content ---
 
-unity::TMP_InputField* AddTextEntryInput(unity::Transform* parent, il2cpp::Object* font)
+bool BuildTextEntry(unity::Transform* body, il2cpp::Object* font)
+{
+  auto* input  = AddTextEntryInput(body, font, -42.0f);
+  auto* status = AddDialogText(body, "Status", font, 22.0f, {kModDialogWidth, 60.0f}, {0.0f, -124.0f},
+                               unity::TMP_Text::Alignment::Top);
+  if (!input || !status)
+    return false;
+  input->SetText(text_entry.entry->value);
+  text_entry.input  = il2cpp::GcHandle::Weak(input);
+  text_entry.status = il2cpp::GcHandle::Weak(status);
+  CheckTextEntry();
+  return true;
+}
+} // namespace
+
+unity::TMP_InputField* AddTextEntryInput(unity::Transform* parent, il2cpp::Object* font, float y,
+                                         std::string_view placeholder)
 {
   constexpr unity::Vector2 kText{kModDialogWidth - 30.0f, 48.0f};
-  auto*                    object = AddDialogPart(parent, "Input", {kModDialogWidth, 64.0f}, {0.0f, -42.0f});
+  auto*                    object = AddDialogPart(parent, "Input", {kModDialogWidth, 64.0f}, {0.0f, y});
   if (!object)
     return nullptr;
   // The box looks for its parts when it is enabled.
@@ -102,6 +118,16 @@ unity::TMP_InputField* AddTextEntryInput(unity::Transform* parent, il2cpp::Objec
   input->SetTargetGraphic(image);
   input->SetTextViewport(area->GetComponent<unity::RectTransform>());
   input->SetTextComponent(text);
+  if (!placeholder.empty()) {
+    auto* hint = AddDialogText(area->transform(), "Placeholder", font, 25.0f, kText, {0.0f, 0.0f},
+                               unity::TMP_Text::Alignment::Left);
+    if (!hint)
+      return nullptr;
+    hint->SetText(placeholder);
+    hint->SetColor({0.45f, 0.53f, 0.58f, 1.0f});
+    hint->SetEnableWordWrapping(false);
+    input->SetPlaceholder(hint);
+  }
   input->SetFontAsset(font);
   input->SetPointSize(25.0f);
   input->SetRichText(false);
@@ -109,21 +135,6 @@ unity::TMP_InputField* AddTextEntryInput(unity::Transform* parent, il2cpp::Objec
   object->SetActive(true);
   return input;
 }
-
-bool BuildTextEntry(unity::Transform* body, il2cpp::Object* font)
-{
-  auto* input  = AddTextEntryInput(body, font);
-  auto* status = AddDialogText(body, "Status", font, 22.0f, {kModDialogWidth, 60.0f}, {0.0f, -124.0f},
-                               unity::TMP_Text::Alignment::Top);
-  if (!input || !status)
-    return false;
-  input->SetText(text_entry.entry->value);
-  text_entry.input  = il2cpp::GcHandle::Weak(input);
-  text_entry.status = il2cpp::GcHandle::Weak(status);
-  CheckTextEntry();
-  return true;
-}
-} // namespace
 
 bool OpenTextEntry(unity::Component* row, TextEntry entry)
 {

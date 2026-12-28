@@ -189,6 +189,14 @@ struct DynamicSpriteDatabase : il2cpp::Object {
   { return il2cpp::ToUtf8(Get<"name", Il2CppString*>()); }
   void Load(bool clear)
   { Call<"Load">(clear); }
+
+  // Loads the Forbidden and Chaos Tech tokens, which the game otherwise loads with the ship management screen.
+  static void LoadTechTokens()
+  {
+    for (auto* database : All())
+      if (database->Name().contains("ForbiddenTechToken"))
+        database->Load(false);
+  }
 };
 
 // One side of the scan screen, and of a battle report's summary, which is the same screen.

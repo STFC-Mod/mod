@@ -143,6 +143,9 @@ struct Button : Behaviour {
   // Declared on Selectable: the graphic tinted on hover and press.
   void SetTargetGraphic(Image* value)
   { Set<"targetGraphic">(value); }
+  // Selectable.Transition: 0 None.
+  void SetTransition(int32_t value)
+  { Set<"transition">(value); }
   // Calls `action` on each click; the button keeps it alive.
   bool AddListener(UnityAction* action)
   {
@@ -181,6 +184,52 @@ struct EventSystem : Behaviour {
 
 struct PointerEventData : il2cpp::Object {
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.EventSystems", "PointerEventData">;
+};
+
+// UnityEngine.UI.Scrollbar; the handle slides in its parent.
+struct Scrollbar : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "Scrollbar">;
+
+  enum class Direction : int32_t {
+    LeftToRight = 0,
+    RightToLeft = 1,
+    BottomToTop = 2,
+    TopToBottom = 3,
+  };
+
+  void SetHandleRect(RectTransform* value)
+  { Set<"handleRect">(value); }
+  void SetDirection(Direction value)
+  { Set<"direction">(value); }
+  // Declared on Selectable: the graphic tinted on hover and press.
+  void SetTargetGraphic(Image* value)
+  { Set<"targetGraphic">(value); }
+};
+
+// Scrolls its content inside its viewport.
+struct ScrollRect : Behaviour {
+  using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.UI", "ScrollRect">;
+
+  void SetViewport(RectTransform* value)
+  { Set<"viewport">(value); }
+  void SetContent(RectTransform* value)
+  { Set<"content">(value); }
+  void SetHorizontal(bool value)
+  { Set<"horizontal">(value); }
+  void SetVertical(bool value)
+  { Set<"vertical">(value); }
+  // ScrollRect.MovementType: 2 Clamped.
+  void SetMovementType(int32_t value)
+  { Set<"movementType">(value); }
+  void SetScrollSensitivity(float value)
+  { Set<"scrollSensitivity">(value); }
+  void SetVerticalScrollbar(Scrollbar* value)
+  { Set<"verticalScrollbar">(value); }
+  // ScrollRect.ScrollbarVisibility: 1 AutoHide, which hides the bar while everything fits.
+  void SetVerticalScrollbarVisibility(int32_t value)
+  { Set<"verticalScrollbarVisibility">(value); }
+  void StopMovement()
+  { Call<"StopMovement">(); }
 };
 
 struct Toggle : Behaviour {
@@ -333,6 +382,8 @@ struct RectMask2D : Behaviour {
 struct RectTransformUtility {
   using Class = il2cpp::Class<"UnityEngine.UIModule", "UnityEngine", "RectTransformUtility">;
 
+  static bool RectangleContainsScreenPoint(RectTransform* rect, Vector2 point, Camera* camera)
+  { return Class::Call<"RectangleContainsScreenPoint", bool>(rect, point, camera); }
   // `camera` is the one drawing the canvas, null for a screen-space overlay canvas.
   static Vector2 WorldToScreenPoint(Camera* camera, Vector3 point)
   { return Class::Call<"WorldToScreenPoint", Vector2(Camera*, Vector3)>(camera, point); }

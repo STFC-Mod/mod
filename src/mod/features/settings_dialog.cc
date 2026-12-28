@@ -437,6 +437,18 @@ void OpenNextModDialog()
   if (unity::Alive(settings) && CanvasController::Shows(settings))
     OpenModDialog(settings, std::move(*dialog));
 }
+
+// Calls the dialog's click with `id` when `button` is pressed.
+bool AddModDialogClick(unity::Button* button, std::string_view id)
+{
+  auto       name   = il2cpp::GcHandle::Strong(LocaleTextContext::New(id));
+  const auto action = il2cpp::GcHandle::Strong(
+      unity::UnityAction::New(name.Get<il2cpp::Object>(), il2cpp::Method(mod_dialog_click.method())));
+  if (!action || !button->AddListener(action.Get<unity::UnityAction>()))
+    return false;
+  shown_mod_dialog.click_targets.push_back(std::move(name));
+  return true;
+}
 } // namespace
 
 bool OpenModDialog(unity::Component* row, ModDialog dialog)
@@ -629,16 +641,15 @@ GenericButtonWidget* AddDialogButton(unity::Transform* parent, const ModDialogBu
   // The height the game's buttons are drawn for. Others are scaled, with their frame and text.
   constexpr float kHeight = 60.0f;
   auto*           view    = shown_mod_dialog.view.Get<MessageBoxViewController>();
-  auto*           prefab  = button.primary ? view->primaryButtonPrefab() : view->secondaryButtonPrefab();
+  auto*           red     = button.destructive ? view->redButtonPrefab() : nullptr;
+  const bool      is_red  = unity::Alive(red);
+  auto*           prefab  = is_red ? red : button.primary ? view->primaryButtonPrefab() : view->secondaryButtonPrefab();
   auto*           object  = unity::Alive(prefab) ? unity::Instantiate(prefab, parent) : nullptr;
   auto*           widget  = object ? object->GetComponent<GenericButtonWidget>() : nullptr;
   // The widget itself finds its button only once it is shown.
-  auto*      pressed = widget ? object->GetComponent<unity::Button>() : nullptr;
-  auto*      rect    = object ? object->GetComponent<unity::RectTransform>() : nullptr;
-  auto       name    = il2cpp::GcHandle::Strong(LocaleTextContext::New(button.id));
-  const auto action  = il2cpp::GcHandle::Strong(
-      unity::UnityAction::New(name.Get<il2cpp::Object>(), il2cpp::Method(mod_dialog_click.method())));
-  if (!pressed || !rect || !action) {
+  auto* pressed = widget ? object->GetComponent<unity::Button>() : nullptr;
+  auto* rect    = object ? object->GetComponent<unity::RectTransform>() : nullptr;
+  if (!pressed || !rect) {
     if (object)
       unity::Destroy(object);
     return nullptr;
@@ -648,16 +659,25 @@ GenericButtonWidget* AddDialogButton(unity::Transform* parent, const ModDialogBu
   rect->SetLocalScale({scale, scale, 1.0f});
   object->SetActive(true);
   widget->OverrideTextContext(LocaleTextContext::New(button.label));
-  widget->OverrideAppearance(button.primary ? GenericButtonContext::Appearance::Primary
-                                            : GenericButtonContext::Appearance::Secondary);
+  widget->OverrideAppearance(is_red           ? GenericButtonContext::Appearance::Red
+                             : button.primary ? GenericButtonContext::Appearance::Primary
+                                              : GenericButtonContext::Appearance::Secondary);
   SetDialogButtonText(widget, button.label);
-  if (!pressed->AddListener(action.Get<unity::UnityAction>())) {
+  if (!AddModDialogClick(pressed, button.id)) {
     object->SetActive(false);
     unity::Destroy(object);
     return nullptr;
   }
-  shown_mod_dialog.click_targets.push_back(std::move(name));
   return widget;
+}
+
+bool MakeDialogPartButton(unity::GameObject* part, std::string_view id)
+{
+  auto* button = part->AddComponent<unity::Button>();
+  if (!button)
+    return false;
+  button->SetTransition(0);
+  return AddModDialogClick(button, id);
 }
 
 GenericButtonWidget* ModDialogButtonOf(std::string_view id)

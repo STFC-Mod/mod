@@ -276,7 +276,7 @@
       },
       "pinned_ships": {
         "label": "Naves fijadas",
-        "help": "Nombres de naves, separados por comas, que siempre van primero en el muelle de gestión de flota."
+        "help": "Naves que siempre van primero en el muelle de gestión de flota, en el orden que elijas."
       },
       "show_dock_letters": {
         "label": "Letras de los muelles en la estación",
@@ -1112,6 +1112,22 @@
     "unused_patches": "Los atajos del mod no se usan: hotkeyhooks está desactivado en [patches] en el archivo de ajustes.",
     "unused_game": "Los atajos del mod no se usan: se usan los del juego, según la página Controles.",
     "unused_off": "Los atajos del mod están apagados ahora mismo."
+  },
+  "pinned_ships": {
+    "search": "Busca en tus naves",
+    "hint": "Haz clic en una nave, o pulsa Intro, para fijarla.",
+    "level_tier": "Nivel {{level}}, rango {{tier}}",
+    "by_name": "Fijada por nombre",
+    "unknown": "Nave {{id}}",
+    "loading": "Cargando",
+    "not_owned": "No la tienes",
+    "none": "No hay naves fijadas.",
+    "count": "{{count}} fijadas, en el orden del muelle",
+    "summary": "Fijadas: {{count}}",
+    "not_loaded": "Tus naves aún no se han cargado. Abre una vez el muelle de naves y vuelve a abrir esto.",
+    "all_pinned": "Todas las naves están fijadas.",
+    "no_match": "Ninguna nave sin fijar coincide.",
+    "not_saved": "No se pudieron guardar las naves fijadas. Comprueba que se pueda escribir en los archivos del mod e inténtalo de nuevo."
   },
   "about": {
     "version": "Versión {{version}}",

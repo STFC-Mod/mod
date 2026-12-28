@@ -276,7 +276,7 @@
       },
       "pinned_ships": {
         "label": "Angeheftete Schiffe",
-        "help": "Schiffsnamen, durch Kommas getrennt, die im Dock der Flottenverwaltung immer zuerst stehen."
+        "help": "Schiffe, die im Dock der Flottenverwaltung immer zuerst stehen, in der von dir gewählten Reihenfolge."
       },
       "show_dock_letters": {
         "label": "Dockbuchstaben an der Station",
@@ -1112,6 +1112,22 @@
     "unused_patches": "Die Mod-Kürzel sind nicht in Gebrauch: hotkeyhooks ist unter [patches] in der Einstellungsdatei aus.",
     "unused_game": "Die Mod-Kürzel sind nicht in Gebrauch: Laut Seite Steuerung gelten die Kürzel des Spiels.",
     "unused_off": "Die Mod-Kürzel sind zurzeit ausgeschaltet."
+  },
+  "pinned_ships": {
+    "search": "Schiffe durchsuchen",
+    "hint": "Klicke auf ein Schiff oder drücke die Eingabetaste, um es anzuheften.",
+    "level_tier": "Level {{level}}, Stufe {{tier}}",
+    "by_name": "Nach Name angeheftet",
+    "unknown": "Schiff {{id}}",
+    "loading": "Wird geladen",
+    "not_owned": "Nicht im Besitz",
+    "none": "Keine angehefteten Schiffe.",
+    "count": "{{count}} angeheftet, in Dock-Reihenfolge",
+    "summary": "{{count}} angeheftet",
+    "not_loaded": "Deine Schiffe sind noch nicht geladen. Öffne einmal das Schiffsdock und danach dieses Fenster erneut.",
+    "all_pinned": "Alle Schiffe sind angeheftet.",
+    "no_match": "Kein nicht angeheftetes Schiff passt.",
+    "not_saved": "Die angehefteten Schiffe konnten nicht gespeichert werden. Prüfe, ob die Dateien der Mod beschreibbar sind, und versuche es erneut."
   },
   "about": {
     "version": "Version {{version}}",

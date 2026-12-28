@@ -276,7 +276,7 @@
       },
       "pinned_ships": {
         "label": "Navi in evidenza",
-        "help": "Nomi di navi, separati da virgole, elencate sempre per prime nel molo di gestione della flotta."
+        "help": "Navi elencate sempre per prime nel molo di gestione della flotta, nell'ordine che preferisci."
       },
       "show_dock_letters": {
         "label": "Lettere dei moli sulla stazione",
@@ -1112,6 +1112,22 @@
     "unused_patches": "Le scorciatoie della mod non sono in uso: hotkeyhooks è disattivato sotto [patches] nel file delle impostazioni.",
     "unused_game": "Le scorciatoie della mod non sono in uso: lo sono quelle del gioco, come scelto nella pagina Comandi.",
     "unused_off": "Le scorciatoie della mod al momento sono spente."
+  },
+  "pinned_ships": {
+    "search": "Cerca tra le tue navi",
+    "hint": "Fai clic su una nave, o premi Invio, per metterla in evidenza.",
+    "level_tier": "Livello {{level}}, grado {{tier}}",
+    "by_name": "In evidenza per nome",
+    "unknown": "Nave {{id}}",
+    "loading": "Caricamento",
+    "not_owned": "Non posseduta",
+    "none": "Nessuna nave in evidenza.",
+    "count": "{{count}} in evidenza, nell'ordine del molo",
+    "summary": "{{count}} in evidenza",
+    "not_loaded": "Le tue navi non sono ancora caricate. Apri una volta il molo delle navi, poi riapri questa finestra.",
+    "all_pinned": "Tutte le navi sono in evidenza.",
+    "no_match": "Nessun'altra nave corrisponde.",
+    "not_saved": "Impossibile salvare le navi in evidenza. Controlla che i file della mod siano scrivibili, poi riprova."
   },
   "about": {
     "version": "Versione {{version}}",
