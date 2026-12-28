@@ -9,6 +9,7 @@
 #include "mod.h"
 #include "translations.h"
 
+#include "game/fleet.h"
 #include "game/server.h"
 #include "game/ui.h"
 
