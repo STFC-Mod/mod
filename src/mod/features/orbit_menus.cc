@@ -1,6 +1,7 @@
 // [ui] orbit_menu_left and orbit_menu_right: fold the buttons in a bottom corner of the HUD into one. Pressing it
 // opens a ring of buttons on a dark circle: shortcuts on the left, views on the right. Pressing anywhere else closes
-// it. orbit_galaxy_button picks what the Galaxy button on the right does.
+// it. orbit_galaxy_button picks what the Galaxy button on the right does. The opening tutorial points at the game's own
+// buttons, so they stay until it is finished.
 
 #include "config.h"
 #include "features/features.h"
@@ -813,8 +814,9 @@ void OrbitMenusFrame()
         && std::ranges::none_of(orbit_menus, [&](const auto& menu) { return menu.corner.Get() == corner; }))
       orbit_menus.push_back(FindOrbitCorner(corner));
   const auto language = GameLanguage();
+  const bool allowed  = TutorialManager::Completed();
   for (auto& menu : orbit_menus) {
-    const bool on    = !menu.failed && (menu.right ? right : left);
+    const bool on    = allowed && !menu.failed && (menu.right ? right : left);
     const bool built = unity::Alive(menu.host.Get());
     // Another language can need another font, so the corner is built again.
     if (built && (!on || menu.language != language)) {
