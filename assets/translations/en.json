@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (restart)",
+    "experimental": "This setting is experimental and has no effect yet. Set enable_experimental = true under [control] in the settings file to use it.",
     "default": "Default: {{value}}",
     "at_once": "Takes effect at once.",
     "when_reopened": "Takes effect when the screen it changes is next opened.",

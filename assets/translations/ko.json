@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (다시 시작 필요)",
+    "experimental": "이 설정은 실험용이며 아직 적용되지 않습니다. 사용하려면 설정 파일의 [control] 아래에 enable_experimental = true를 적으세요.",
     "default": "기본값: {{value}}",
     "at_once": "바로 적용됩니다.",
     "when_reopened": "해당 화면을 다음에 열 때 적용됩니다.",

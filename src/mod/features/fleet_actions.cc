@@ -795,7 +795,8 @@ void OccupiedInspectionFrame()
                              && fleet->FleetType() == DeployedFleetType::Player;
     if (occupied_auto_open.Observe(eligible ? *address : occupied_node::Address{}, eligible ? selected.poi : 0,
                                    eligible ? fleet->Id() : 0,
-                                   ui.mining_preview_auto_open && ui.show_cargo_default && ui.show_player_cargo,
+                                   Config::Get().control.enable_experimental && ui.mining_preview_auto_open
+                                       && ui.show_cargo_default && ui.show_player_cargo,
                                    occupied_node::Cycle::Clock::now())) {
       static int32_t trace_remaining = 12;
       if (trace_remaining > 0) {

@@ -475,22 +475,22 @@ select_ship7 = "7"
 # select_timer를 참조하세요
 select_ship8 = "8"
 
-# Subgroup: 실험 기능
-# ---------------
+# Subgroup: 이동 및 검색
+# -----------------
 
-# ⚠️ 실험 기능: 화면을 아래로 이동합니다.
+# 화면을 아래로 이동합니다.
 move_down = "S|DOWN"
 
-# ⚠️ 실험 기능: 화면을 왼쪽으로 이동합니다.
+# 화면을 왼쪽으로 이동합니다.
 move_left = "A|LEFT"
 
-# ⚠️ 실험 기능: 화면을 오른쪽으로 이동합니다.
+# 화면을 오른쪽으로 이동합니다.
 move_right = "D|RIGHT"
 
-# ⚠️ 실험 기능: 화면을 위로 이동합니다.
+# 화면을 위로 이동합니다.
 move_up = "W|UP"
 
-# ⚠️ 실험 기능: 북마크 조회 화면을 표시합니다.
+# 북마크 조회 화면을 표시합니다.
 show_lookup = "L"
 
 # Subgroup: 단축키 전체 제어 및 로그
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # 종료 확인 창을 여는 Escape 두 번 누르기의 최대 간격입니다 (ms). 0은 두 번 누르기 종료를 끕니다.
 disable_escape_exit_timer = 0
 
-# ⚠️ 실험 기능: 기본 이동 키를 비활성화합니다.
+# 기본 이동 키를 비활성화합니다.
 disable_move_keys = false
 
-# ⚠️ 실험 기능: 기본 토스트 배너를 비활성화합니다.
+# 기본 토스트 배너를 비활성화합니다.
 disable_toast_banners = false
 
 # 첫 번째 광고 팝업만 표시하고 이후 광고 팝업은 차단합니다.

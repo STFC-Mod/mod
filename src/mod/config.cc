@@ -863,7 +863,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   for (const auto& [key, member] : kPatches)
     r.Read("patches", key, patches.*member);
 
-  // [control] comes next: enable_experimental and hotkeys_extended decide which other settings are read.
+  // [control] comes next: enable_experimental and hotkeys_extended decide which shortcuts are read.
   r.Read("control", "kirshara_fixes", control.kirshara_fixes);
   // Once kirshara_fixes is set, leftover queue keys are not worth a warning.
   if (!r.Node("control", "kirshara_fixes"))

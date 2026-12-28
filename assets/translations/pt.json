@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (reinício)",
+    "experimental": "Esta configuração é experimental e ainda não tem efeito. Defina enable_experimental = true em [control] no arquivo de configurações para usá-la.",
     "default": "Padrão: {{value}}",
     "at_once": "Vale na hora.",
     "when_reopened": "Vale na próxima vez que a tela afetada for aberta.",

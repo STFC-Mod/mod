@@ -65,6 +65,13 @@ namespace
     return row;
   }
 
+  // The row of a setting that needs [control] enable_experimental.
+  Row Experimental(Row row)
+  {
+    row.experimental = true;
+    return row;
+  }
+
   // The row with its typed values kept between `minimum` and `maximum`.
   Row Limited(Row row, double minimum, double maximum = kAnyNumber)
   {
@@ -352,8 +359,8 @@ namespace
         Limited(NUMBER(kCamera, graphics, system_pan_momentum_falloff, "Pan glide", kLive, "", 0.0f, 0.99f, 0.01f,
                        "How much panning speed is kept after letting go. Higher values glide longer."),
                 0.0, 0.99),
-        TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
-               "Keep the system camera free when selecting a target."),
+        Experimental(TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
+                            "Keep the system camera free when selecting a target.")),
         NUMBER(kCamera, graphics, haven_zoom, "Haven zoom-out distance", kLive, "", 0.0f, 6000.0f, 250.0f,
                "The farthest Haven zoom. Zero keeps the game's."),
         Limited(NUMBER(kCamera, graphics, interior_zoom_scale, "Station interior zoom-out", kLive, "x", 1.0f, 4.0f,
@@ -432,10 +439,10 @@ namespace
         TOGGLE(kPreviews, ui, show_station_cargo, "Station cargo", kLive, "Show cargo for stations."),
         TOGGLE(kPreviews, ui, show_hostile_cargo, "Hostile cargo", kLive, "Show cargo for hostiles."),
         TOGGLE(kPreviews, ui, show_armada_cargo, "Armada cargo", kLive, "Show cargo for Armada targets."),
-        TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,
-               "Start inspecting another player's occupied mining node when player cargo opens."),
-        TOGGLE(kPreviews, ui, mining_preview_cargo_first, "Mining preview starts with cargo", kLive,
-               "Start with cargo, then ship strength, then the mining card. Off swaps the first two."),
+        Experimental(TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,
+                            "Start inspecting another player's occupied mining node when player cargo opens.")),
+        Experimental(TOGGLE(kPreviews, ui, mining_preview_cargo_first, "Mining preview starts with cargo", kLive,
+                            "Start with cargo, then ship strength, then the mining card. Off swaps the first two.")),
         TOGGLE(kPreviews, ui, highlight_opc_fleets, "Highlight over-capacity fleets", kLive,
                "Highlight your deployed ships when their cargo exceeds the protected capacity."),
         TOGGLE(kPreviews, ui, fleet_hud_opc_eta, "Protected cargo time", kLive,
@@ -749,7 +756,7 @@ std::string_view KeysOff(const Row& row)
   const auto& control = Config::Get().control;
   const auto* keys    = std::get_if<Keys>(&row.control);
   const auto  tier    = keys ? Shortcut::SettingOf(keys->action).tier : Shortcut::Tier::kAlways;
-  if (tier != Shortcut::Tier::kAlways && !control.hotkeys_extended)
+  if (tier == Shortcut::Tier::kExtended && !control.hotkeys_extended)
     return Translate("This shortcut is off. Turn on Extended shortcut actions on the Controls page to use it.");
   if (tier == Shortcut::Tier::kExperimental && !control.enable_experimental)
     return Translate("This shortcut is experimental and off. Set enable_experimental = true under [control] in the "
@@ -919,9 +926,14 @@ std::string RowDetails(const Row& row)
     timing = "Takes effect when the screen it changes is next opened.";
   else if (row.timing == Timing::kRestart)
     timing = "Takes effect after a restart of the game.";
+  std::string help(Translate(row.help));
+  if (row.experimental && !Config::Get().control.enable_experimental)
+    help += std::format("\n\n{}", Translate("This setting is experimental and has no effect yet. Set "
+                                            "enable_experimental = true under [control] in the settings file to use "
+                                            "it."));
   return std::format(
-      "{}\n\n{}\n{}\n{} {}", Translate(row.help), Translate("Default: {{value}}", {{"value", DefaultLabel(row)}}),
-      Translate(timing), Translate("On the {{page}} page.", {{"page", Translate(row.page)}}),
+      "{}\n\n{}\n{}\n{} {}", help, Translate("Default: {{value}}", {{"value", DefaultLabel(row)}}), Translate(timing),
+      Translate("On the {{page}} page.", {{"page", Translate(row.page)}}),
       Translate("In the settings file: {{setting}}", {{"setting", std::format("[{}] {}", row.section, row.key)}}));
 }
 
