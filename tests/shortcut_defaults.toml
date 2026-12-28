@@ -26,7 +26,6 @@ action_secondary = "TAB | MOUSE4"
 action_queue = "SPACE | MOUSE1"
 action_queue_clear = "CTRL-C"
 action_view = "V | MOUSE2"
-cycle_mining_preview = "V | MOUSE2"
 action_recall = "R | MOUSE3"
 action_recall_cancel = "SPACE | MOUSE1"
 action_repair = "R | MOUSE3"
@@ -107,8 +106,9 @@ toggle_cargo_player = "ALT-2"
 toggle_cargo_station = "ALT-3"
 toggle_cargo_hostile = "ALT-4"
 toggle_cargo_armada = "ALT-5"
-
-[experimental]
 show_alliance_help = "SHIFT-'"
 show_alliance_armada = "CTRL-'"
 show_lookup = "L"
+
+[experimental]
+cycle_mining_preview = "V | MOUSE2"

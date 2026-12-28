@@ -7,7 +7,7 @@
 #define VERSION_MAJOR               2
 #define VERSION_MINOR               0
 #define VERSION_REVISION            1
-#define VERSION_PATCH               1
+#define VERSION_PATCH               2
 #ifndef VERSION_COMMIT_HASH
 #define VERSION_COMMIT_HASH         ""
 #endif

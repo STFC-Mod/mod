@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (reinicio)",
+    "experimental": "Este ajuste es experimental y aún no tiene efecto. Pon enable_experimental = true en [control] en el archivo de ajustes para usarlo.",
     "default": "Predeterminado: {{value}}",
     "at_once": "Se aplica al momento.",
     "when_reopened": "Se aplica la próxima vez que se abra la pantalla que cambia.",

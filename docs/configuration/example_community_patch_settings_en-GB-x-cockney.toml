@@ -475,22 +475,22 @@ select_ship7 = "7"
 # See select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Movement & Lookup
+# ---------------------------
 
-# ⚠️ EXPERIMENTAL: Moves down the screen
+# Moves down the screen
 move_down = "S|DOWN"
 
-# ⚠️ EXPERIMENTAL: Moves left the screen
+# Moves left the screen
 move_left = "A|LEFT"
 
-# ⚠️ EXPERIMENTAL: Moves right the screen
+# Moves right the screen
 move_right = "D|RIGHT"
 
-# ⚠️ EXPERIMENTAL: Moves up the screen
+# Moves up the screen
 move_up = "W|UP"
 
-# ⚠️ EXPERIMENTAL: Shows the bookmark->lookup screen
+# Shows the bookmark->lookup screen
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPERIMENTAL: Prevent the standard move keys from working
+# Prevent the standard move keys from working
 disable_move_keys = false
 
-# ⚠️ EXPERIMENTAL: Prevent the standard toast banners from working
+# Prevent the standard toast banners from working
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

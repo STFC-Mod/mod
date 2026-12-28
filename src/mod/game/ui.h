@@ -28,6 +28,16 @@ template <typename T> struct Widget : il2cpp::Object {
   { return Call<"IsActive", bool>(); }
 };
 
+// Digit.Client.UI.Widget, the base of every Widget`1, for finding widgets of any kind under an object.
+struct AnyWidget : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "Widget">;
+
+  // Whether binding a context subscribes the widget to its changes. Only OnDestroy unsubscribes it, which Unity
+  // leaves out for an object that was never active.
+  void SetIsReactive(bool reactive)
+  { Set<"IsReactive">(reactive); }
+};
+
 enum class VisibilityState : int32_t {
   Unknown = 0,
   Show    = 1,

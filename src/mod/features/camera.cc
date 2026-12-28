@@ -439,8 +439,9 @@ void NavigationPan_MoveCamera_Hook(auto original, NavigationPan* _this, unity::V
 bool NavigationPan_LateUpdate_Hook(auto original, NavigationPan* _this)
 {
   unity::Key::Poll();
-  const auto& config                     = Config::Get();
-  const bool  disable_target_camera_lock = config.graphics.disable_target_camera_lock;
+  const auto& config = Config::Get();
+  const bool  disable_target_camera_lock =
+      config.control.enable_experimental && config.graphics.disable_target_camera_lock;
   // Dropping the tracked target before either pan path runs lets the player pan away from it.
   if (disable_target_camera_lock && _this->trackingPOI())
     _this->SetTrackingPOI(nullptr);
