@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (redémarrage)",
+    "experimental": "Ce réglage est expérimental et n'a pas encore d'effet. Mettez enable_experimental = true sous [control] dans le fichier de réglages pour l'utiliser.",
     "default": "Par défaut : {{value}}",
     "at_once": "Prend effet aussitôt.",
     "when_reopened": "Prend effet à la prochaine ouverture de l'écran concerné.",

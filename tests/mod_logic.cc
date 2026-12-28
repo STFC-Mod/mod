@@ -205,7 +205,7 @@ void DefaultBindings()
   for (const auto [extended, experimental] : {std::pair{false, false}, {false, true}, {true, false}, {true, true}}) {
     const auto parsed = Load("", extended, experimental);
     for (const auto& [tier, entries] : fixture) {
-      const bool enabled = tier == "always" || (extended && (tier == "extended" || experimental));
+      const bool enabled = tier == "always" || (tier == "extended" ? extended : experimental);
       for (const auto& [key, expected] : *entries.as_table()) {
         if (enabled) {
           Check(Value(parsed, "shortcuts", key.str()) == expected.value_or(std::string{}),
@@ -251,7 +251,7 @@ void Loading()
   Check(!Shortcut::Describe(Action::kShowBookmarks).empty(), "extended shortcuts load when extended");
   parsed = Load("");
   Check(Shortcut::Describe(Action::kQuit) == "F10", "loading again replaces earlier bindings");
-  Check(Shortcut::Describe(Action::kShowLookup).empty(), "experimental shortcuts need experimental");
+  Check(Shortcut::Describe(Action::kShowLookup) == "L", "Lookup is an extended shortcut");
   parsed = Load("", false);
   Check(Shortcut::Describe(Action::kShowBookmarks).empty(), "extended shortcuts are skipped otherwise");
   Check(Value(parsed, "shortcuts", "show_bookmarks") == "<missing>", "skipped shortcuts are not recorded");
@@ -259,16 +259,19 @@ void Loading()
 
 void MiningPreviewSettings()
 {
-  auto parsed = Load("[shortcuts]\naction_view = 'CTRL-F8|MOUSE4'\n");
+  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = 'F8'\n");
+  Check(Shortcut::Describe(Action::kCycleMiningPreview).empty() && Shortcut::Describe(Action::kActionView) == "V",
+        "the mining shortcut needs experimental and leaves View bound");
+  auto parsed = Load("[shortcuts]\naction_view = 'CTRL-F8|MOUSE4'\n", true, true);
   Check(Shortcut::Describe(Action::kCycleMiningPreview) == "CTRL-F8 | MOUSE4", "mining inherits the custom View keys");
   Check(Value(parsed, "shortcuts_source", "cycle_mining_preview") == "inherited:action_view",
         "the effective mining shortcut records inheritance");
-  Load("[shortcuts]\naction_view = 'NONE'\n");
+  Load("[shortcuts]\naction_view = 'NONE'\n", true, true);
   Check(Shortcut::Describe(Action::kCycleMiningPreview).empty(), "mining inherits an unbound View shortcut");
-  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = ''\n");
+  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = ''\n", true, true);
   Check(Shortcut::Describe(Action::kCycleMiningPreview).empty() && Shortcut::Describe(Action::kActionView) == "V",
         "an explicit empty mining shortcut leaves View bound");
-  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = 'F8'\n");
+  Load("[shortcuts]\naction_view = 'V'\ncycle_mining_preview = 'F8'\n", true, true);
   Check(Shortcut::Describe(Action::kCycleMiningPreview) == "F8" && Shortcut::Describe(Action::kActionView) == "V",
         "mining can use a dedicated shortcut");
 
@@ -1011,6 +1014,7 @@ void ModSettingsCatalog()
     const auto details = RowDetails(row);
     Check(details.starts_with(row.help) && (row.section.empty() || details.contains("Default: ")),
           "help says what a setting does and its default");
+    Check(details.contains("is experimental") == row.experimental, "help says when a setting is experimental");
   }
   for (const auto& page : Pages())
     Check(page.title == kRootTitle

@@ -58,7 +58,7 @@ namespace Shortcut
 {
 using Bindings = std::array<std::vector<KeyChord>, std::to_underlying(Action::kCount)>;
 
-// Which [control] switches a shortcut needs: hotkeys_extended, or that and enable_experimental.
+// Which [control] switches a shortcut needs: none, hotkeys_extended or enable_experimental.
 enum class Tier : uint8_t { kAlways, kExtended, kExperimental };
 
 // One action's [shortcuts] setting.

@@ -475,22 +475,22 @@ select_ship7 = "7"
 # Zie select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Beweging en opzoeken
+# ------------------------------
 
-# ⚠️ EXPERIMENTEEL: Beweeg omlaag op het scherm
+# Beweeg omlaag op het scherm
 move_down = "S|DOWN"
 
-# ⚠️ EXPERIMENTEEL: Beweeg links op het scherm
+# Beweeg links op het scherm
 move_left = "A|LEFT"
 
-# ⚠️ EXPERIMENTEEL: Beweeg rechts op het scherm
+# Beweeg rechts op het scherm
 move_right = "D|RIGHT"
 
-# ⚠️ EXPERIMENTEEL: Beweeg omhoog op het scherm
+# Beweeg omhoog op het scherm
 move_up = "W|UP"
 
-# ⚠️ EXPERIMENTEEL: Toont bladwijzer->zoekscherm
+# Toont bladwijzer->zoekscherm
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPERIMENTEEL: Zorgt ervoor dat de standaard toetsenbord toetsen voor het bewegen niet werken
+# Zorgt ervoor dat de standaard toetsenbord toetsen voor het bewegen niet werken
 disable_move_keys = false
 
-# ⚠️ EXPERIMENTEEL: Zorgt ervoor dat de standaard notificaties in het spel zelf niet werken
+# Zorgt ervoor dat de standaard notificaties in het spel zelf niet werken
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

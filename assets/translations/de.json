@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (Neustart)",
+    "experimental": "Diese Einstellung ist experimentell und hat noch keine Wirkung. Setze enable_experimental = true unter [control] in der Einstellungsdatei, um sie zu nutzen.",
     "default": "Standard: {{value}}",
     "at_once": "Wirkt sofort.",
     "when_reopened": "Wirkt, wenn der betroffene Bildschirm das nächste Mal geöffnet wird.",

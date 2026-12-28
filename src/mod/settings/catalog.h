@@ -99,6 +99,8 @@ struct Row {
   std::string_view                                                 label, help;
   Timing                                                           timing = Timing::kLive;
   std::variant<Toggle, Number, Choice, Text, ListItem, Keys, Info> control;
+  // The setting only takes effect with [control] enable_experimental on.
+  bool experimental = false;
 
   // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
   // "mod.info.<label>" for Info rows.

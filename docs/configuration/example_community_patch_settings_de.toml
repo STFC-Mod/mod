@@ -475,22 +475,22 @@ select_ship7 = "7"
 # Siehe select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimentell
-# -----------------------
+# Subgroup: Bewegung und Suche
+# ----------------------------
 
-# ⚠️ EXPERIMENTELL: Bewegt den Bildschirm nach unten
+# Bewegt den Bildschirm nach unten
 move_down = "S|DOWN"
 
-# ⚠️ EXPERIMENTELL: Bewegt den Bildschirm nach links
+# Bewegt den Bildschirm nach links
 move_left = "A|LEFT"
 
-# ⚠️ EXPERIMENTELL: Bewegt den Bildschirm nach rechts
+# Bewegt den Bildschirm nach rechts
 move_right = "D|RIGHT"
 
-# ⚠️ EXPERIMENTELL: Bewegt den Bildschirm nach oben
+# Bewegt den Bildschirm nach oben
 move_up = "W|UP"
 
-# ⚠️ EXPERIMENTELL: Zeigt den Lesezeichen-Suchbildschirm an
+# Zeigt den Lesezeichen-Suchbildschirm an
 show_lookup = "L"
 
 # Subgroup: Tastenkürzel-Hauptschalter und Protokolle
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPERIMENTELL: Verhindert die Funktion der standardmäßigen Bewegungstasten
+# Verhindert die Funktion der standardmäßigen Bewegungstasten
 disable_move_keys = false
 
-# ⚠️ EXPERIMENTELL: Verhindert die Funktion der standardmäßigen Toast-Banner
+# Verhindert die Funktion der standardmäßigen Toast-Banner
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

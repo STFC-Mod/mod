@@ -1058,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (riavvio)",
+    "experimental": "Questa impostazione è sperimentale e non ha ancora effetto. Imposta enable_experimental = true sotto [control] nel file delle impostazioni per usarla.",
     "default": "Predefinito: {{value}}",
     "at_once": "Ha effetto subito.",
     "when_reopened": "Ha effetto alla prossima apertura della schermata interessata.",
