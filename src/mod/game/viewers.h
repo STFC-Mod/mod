@@ -53,6 +53,24 @@ struct ScanEngageButtonsWidget : Widget<BattleTargetData> {
   { Call<"OnScanButtonClicked">(); }
 };
 
+// Digit.Client.UI.ResourceWidget: an icon and amount in a grid of resources.
+struct ResourceWidget : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "ResourceWidget">;
+
+  ImageSelector* iconImageLocalizer()
+  { return Field<"_iconImageLocalizer", ImageSelector*>(); }
+};
+
+// The rewards panel a pre-scan card opens: the target's cargo, and the chest it may give. Battle reports use it too.
+struct PreScanRewardsViewController : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Combat", "PreScanRewardsViewController">;
+
+  BattleTargetData* Target()
+  { return Get<"localContext", BattleTargetData*>(); }
+  bool isBattleReport()
+  { return Field<"_isBattleReport", bool>(); }
+};
+
 struct PreScanTargetWidget : ObjectViewerBaseWidget {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Combat", "PreScanTargetWidget">;
 

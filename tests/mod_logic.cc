@@ -5,6 +5,7 @@
 #include "features/mouse_navigation.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
+#include "features/raid_preview.h"
 #include "features/repair_stage.h"
 #include "features/ship_shortcut_hint.h"
 #include "features/station_attack.h"
@@ -1152,6 +1153,70 @@ void Translations()
   translations::Use(0);
 }
 
+void RaidPreview()
+{
+  const auto near = [](const RaidAmounts& loot, const RaidAmounts& expected) {
+    return std::ranges::equal(loot, expected, [](double a, double b) { return std::abs(a - b) < 0.01; });
+  };
+  // A level 45 Amalgam's 0.1%, with +150% from tech and +50% from research.
+  const RaidShip amalgam{.ability = 0.001, .bonus = 2.0, .hold = 1000};
+  Check(near(RaidLoot(amalgam, {13e6, 13e6, 13e6}, kAmalgamRatio), {65553.89, 39332.33, 13110.78}),
+        "a raid fills the hold, then takes its share of the rest, split by ratio");
+  Check(near(RaidLoot(amalgam, {500, 300, 100}, kReaverRatio), {500, 300, 100}),
+        "a raid empties a station that fits in the hold");
+  Check(near(RaidLoot(amalgam, {}, kReaverRatio), {}), "an empty station gives nothing");
+  Check(near({RaidHaul({.ability = 0.001, .bonus = 3.8, .hold = 20e6}, 50e6), 0, 0}, {20144000, 0, 0}),
+        "on a small station the hold makes up nearly the whole haul");
+
+  const RaidShip hold_only{.hold = 650};
+  Check(near(RaidLoot(hold_only, {100, 1000, 1000}, kReaverRatio), {100, 352.89, 197.11}),
+        "what a scarce resource cannot fill goes to the others");
+  Check(near(RaidLoot({.hold = 130}, {0, 1000, 1000}, kReaverRatio), {0, 86.67, 43.33}),
+        "a missing resource leaves its part to the others");
+
+  // Toryn at rank 4 adds 12000 tritanium weight, Harper at rank 2 adds 3500 dilithium weight.
+  const RaidAmounts both{10000, 14000, 4500};
+  Check(near(RaidLoot({.hold = 285}, {1e6, 1e6, 1e6}, both), {100, 140, 45}), "officers shift the split");
+  Check(near(RaidLoot({.ability = 0.9, .bonus = 1}, {10, 20, 30}, both), {10, 20, 30}),
+        "a raid never takes more than the station holds");
+
+  // A real raid by a tier 9 Reaver with a Translocator and Harper at rank 2: 90.1K, 0 and 7609.
+  const RaidShip    reaver{.ability = 0.00061, .bonus = 0.5, .hold = 8000};
+  const RaidAmounts sigma{82.6e6, 327, 15.5e6};
+  const RaidAmounts harper{10000, 2000, 4500};
+  const auto        hit = ReaverLoot(reaver, sigma, harper);
+  Check(RaidAmountText(hit[0]) == "90.1K" && RaidAmountText(hit[1]) == "0" && std::abs(hit[2] - 7609) < 10,
+        "a Reaver's split goes by what the station holds");
+  // The next one, on 78.3M, 327 and 15.1M: 86K, 0 and 7476. The rounded 15.1M alone is 25 of that.
+  const auto next = ReaverLoot(reaver, {78.3e6, 327, 15.1e6}, harper);
+  Check(std::abs(next[0] - 86000) < 500 && next[1] < 1 && std::abs(next[2] - 7476) < 25, "and matches a second raid");
+
+  // A station that gave about 200K sigma tritanium a hit, until its dilithium ran low and a hit gave a few thousand.
+  const RaidAmounts rich{404.81e6, 5.91e6, 539.68e3};
+  const RaidAmounts toryn{10000, 14000, 1000};
+  Check(RaidAmountText(ReaverLoot(reaver, rich, toryn)[1]) == "215K"
+            && RaidAmountText(ReaverLoot(reaver, rich, both)[1]) == "189K",
+        "a Reaver splits by the ratio alone while the station covers every part");
+  const RaidAmounts drained{404.81e6, 5.91e6, 15e3};
+  const auto        low = ReaverLoot(reaver, drained, toryn);
+  Check(low[1] < 8000 && low[0] > 370e3, "a resource that runs low leaves the raid to the largest pile");
+  Check(near(ReaverLoot(reaver, {5000, 10, 0}, toryn), {5000, 10, 0}), "a Reaver empties a station that fits its hold");
+
+  // A real raid by a tier 9 Amalgam with every bonus and B'Etor at rank 5: 12.4T, 761.4B and 107.5B.
+  const RaidShip raider{.ability = 0.001, .bonus = 3.8, .hold = 1.5e6};
+  const auto     take = RaidLoot(raider, {2.42e15, 247e12, 105e12}, kAmalgamRatio);
+  Check(RaidAmountText(take[0]) == "12.4T" && std::abs(take[1] / 761.4e9 - 1) < 0.005
+            && std::abs(take[2] / 107.5e9 - 1) < 0.005 && std::abs(RaidSum(take) / 13.28e12 - 1) < 0.005,
+        "an Amalgam's split goes by what the station holds");
+  Check(near(ReaverLoot(reaver, {}, harper), {}), "a Reaver takes nothing from an empty station");
+
+  Check(RaidAmountText(0) == "0" && RaidAmountText(0.9) == "0" && RaidAmountText(999) == "999"
+            && RaidAmountText(1000) == "1.00K" && RaidAmountText(12345678) == "12.3M"
+            && RaidAmountText(999700) == "1.00M" && RaidAmountText(3.21e15) == "3.21Q"
+            && RaidAmountText(99960) == "100K",
+        "raid amounts are three digits and a unit");
+}
+
 int main()
 {
   ShipHints();
@@ -1175,6 +1240,7 @@ int main()
   ParseDoesNotActivateSettings();
   Matching();
   StationAttacks();
+  RaidPreview();
   ChatStartupGate();
   ReloadGate();
   MouseNavigationGestures();

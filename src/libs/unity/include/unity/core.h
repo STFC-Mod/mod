@@ -262,6 +262,10 @@ struct Transform : il2cpp::Object {
   { Call<"SetParent">(parent, worldPositionStays); }
   void SetAsFirstSibling()
   { Call<"SetAsFirstSibling">(); }
+  void SetAsLastSibling()
+  { Call<"SetAsLastSibling">(); }
+  bool IsChildOf(Transform* parent)
+  { return Call<"IsChildOf", bool>(parent); }
   int32_t GetSiblingIndex()
   { return Call<"GetSiblingIndex", int32_t>(); }
   void SetSiblingIndex(int32_t index)

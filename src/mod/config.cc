@@ -849,6 +849,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"pinnedshiphooks", &Patches::pinnedshiphooks},
       {"protoschemahooks", &Patches::protoschemahooks},
       {"queueaddressguardhooks", &Patches::queueaddressguardhooks},
+      {"raidpreviewhooks", &Patches::raidpreviewhooks},
       {"revealconfirmhooks", &Patches::revealconfirmhooks},
       {"shiptechindicatorhooks", &Patches::shiptechindicatorhooks},
       {"syncpatches", &Patches::syncpatches},
@@ -1053,6 +1054,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "highlight_opc_fleets", u.highlight_opc_fleets);
   r.Read("ui", "fleet_hud_opc_eta", u.fleet_hud_opc_eta);
   r.Read("ui", "show_station_cargo", u.show_station_cargo);
+  r.Read("ui", "show_raid_preview", u.show_raid_preview);
   r.Read("ui", "show_hostile_cargo", u.show_hostile_cargo);
   r.Read("ui", "show_armada_cargo", u.show_armada_cargo);
   r.Read("ui", "instant_cargo_counter", u.instant_cargo_counter);

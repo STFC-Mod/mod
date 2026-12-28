@@ -430,6 +430,8 @@ namespace
                "Show the cargo of a selected target when its preview opens."),
         TOGGLE(kPreviews, ui, show_player_cargo, "Player cargo", kLive, "Show cargo for player fleets."),
         TOGGLE(kPreviews, ui, show_station_cargo, "Station cargo", kLive, "Show cargo for stations."),
+        TOGGLE(kPreviews, ui, show_raid_preview, "Raid preview", kLive,
+               "On a station's rewards panel, show what one raid with your Amalgam or Reaver would take."),
         TOGGLE(kPreviews, ui, show_hostile_cargo, "Hostile cargo", kLive, "Show cargo for hostiles."),
         TOGGLE(kPreviews, ui, show_armada_cargo, "Armada cargo", kLive, "Show cargo for Armada targets."),
         TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,

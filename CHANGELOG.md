@@ -22,6 +22,7 @@ Changes on `dev` since the `v1.1.10.0` tag. Pending working-tree changes are not
 - Fixed initial system zoom and added guards during restart and macOS runtime shutdown.
 - Made sync delivery track acknowledgements independently for each target, retry failed uploads,
   and reject work from previous login sessions. Sync workers retain settings safely across reloads.
+- Added a preview of Amalgam and Reaver raids to the rewards panel of enemy stations.
 - Improved pooled inventory-widget tracking, mission HUD refreshes, ship pinning, shortcut sequencing,
   and notification text substitution. Store-popup suppression now keeps the first popup per session.
 

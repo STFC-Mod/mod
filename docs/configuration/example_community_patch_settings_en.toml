@@ -424,6 +424,9 @@ protoschemahooks = true
 # Enable queue protection after address changes.
 queueaddressguardhooks = true
 
+# Show what a raid with your Amalgam or Reaver would take on a station's pre-scan panel.
+raidpreviewhooks = true
+
 # Enable automatic confirmation of the Excelsior Decloaking Deflector when configured.
 revealconfirmhooks = true
 
@@ -1105,6 +1108,12 @@ fleet_hud_opc_eta = true
 
 # Set to true to always show the rewards for selected ships/stations
 show_station_cargo = true
+
+# On a station's rewards panel, show what one raid with your Amalgam or Reaver would take instead of the chest.
+# The station's cargo becomes a narrow list to make room. The Amalgam also has a line with B'Etor, and the Reaver has one
+# each with Harper, with Toryn and with both, at your officers' ranks.
+# Only ships you have built are shown; without either, the panel stays as the game made it.
+show_raid_preview = true
 
 #  <[========================================================================================]>
 #

@@ -10,17 +10,6 @@
 
 #include <cstdint>
 
-struct ResourceData : il2cpp::Object {
-  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "ResourceData">;
-
-  int64_t ID()
-  { return Get<"ID", int64_t>(); }
-  int64_t Amount()
-  { return Get<"Amount", int64_t>(); }
-  ResourceSpec* Spec()
-  { return Get<"Spec", ResourceSpec*>(); }
-};
-
 // The server's view of one slot: a DockPoint with a mining rate.
 struct MiningSlot : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "MiningSlot">;

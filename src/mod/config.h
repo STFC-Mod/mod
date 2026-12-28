@@ -232,6 +232,7 @@ public:
     bool pinnedshiphooks            = true;
     bool protoschemahooks           = true;
     bool queueaddressguardhooks     = true;
+    bool raidpreviewhooks           = true;
     bool revealconfirmhooks         = true;
     bool shiptechindicatorhooks     = true;
     bool syncpatches                = true;
@@ -429,6 +430,7 @@ public:
     bool show_cargo_default         = true;
     bool show_player_cargo          = true;
     bool show_station_cargo         = true;
+    bool show_raid_preview          = true;
     bool show_hostile_cargo         = true;
     bool show_armada_cargo          = true;
     bool mining_preview_auto_open   = true;

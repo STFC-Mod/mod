@@ -188,6 +188,10 @@
         "label": "Station cargo",
         "help": "Show cargo for stations."
       },
+      "show_raid_preview": {
+        "label": "Raid preview",
+        "help": "On a station's rewards panel, show what one raid with your Amalgam or Reaver would take."
+      },
       "show_hostile_cargo": {
         "label": "Hostile cargo",
         "help": "Show cargo for hostiles."
@@ -1255,5 +1259,15 @@
       "armada": "{{player}} started an Armada!",
       "no_details": "(no details available)"
     }
+  },
+  "raid_preview": {
+    "next_hit": "Next Hit",
+    "amalgam": "Amalgam",
+    "with_betor": "+ B'Etor",
+    "reaver": "Reaver",
+    "with_harper": "+ Harper",
+    "with_toryn": "+ Toryn",
+    "with_both": "+ Both",
+    "total": "Total"
   }
 }

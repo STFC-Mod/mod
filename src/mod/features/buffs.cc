@@ -32,14 +32,14 @@ il2cpp::List<il2cpp::Object*>* BuffService_ExtractBuffsOfType_Hook(auto original
 bool InstallOutOfDockPower()
 {
   il2cpp::HookSet hooks("OutOfDockPower");
-  IL2CPP_STAGE(hooks, BuffService::Method("IsBuffConditionMet"), BuffService_IsBuffConditionMet_Hook);
+  IL2CPP_STAGE(hooks, BuffService::Class::Method("IsBuffConditionMet"), BuffService_IsBuffConditionMet_Hook);
   return hooks.Commit();
 }
 
 bool InstallBuffCrashGuard()
 {
   il2cpp::HookSet hooks("BuffCrashGuard");
-  IL2CPP_STAGE(hooks, BuffService::Method("ExtractBuffsOfType"), BuffService_ExtractBuffsOfType_Hook);
+  IL2CPP_STAGE(hooks, BuffService::Class::Method("ExtractBuffsOfType"), BuffService_ExtractBuffsOfType_Hook);
   return hooks.Commit();
 }
 } // namespace

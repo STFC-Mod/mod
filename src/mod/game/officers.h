@@ -170,6 +170,13 @@ struct OfficersLocaleSettings : il2cpp::Object {
   { return Get<"SynergyGroup", LocaleTextContext*>(); }
 };
 
+struct OfficerService : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Services", "OfficerService">;
+
+  Officer* GetOfficerById(int64_t officer_id)
+  { return Call<"GetOfficerById", Officer*>(officer_id); }
+};
+
 struct OfficerManager : MonoSingleton<OfficerManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Officers", "OfficerManager">;
 
@@ -178,6 +185,16 @@ struct OfficerManager : MonoSingleton<OfficerManager> {
   { return Get<"PresetSlots", il2cpp::List<EntitySlot*>*>(); }
   OfficersLocaleSettings* LocaleSettings()
   { return Get<"LocaleSettings", OfficersLocaleSettings*>(); }
+
+  // CachedService<OfficerService>, as in ForbiddenTechManager.
+  struct CachedService {
+    ::OfficerService* cached_service;
+  };
+  ::OfficerService* OfficerService()
+  {
+    auto* service = Field<"_officerServiceCache", CachedService>().cached_service;
+    return service ? service : CallOnField<"_officerServiceCache", CachedService, "get_Service", ::OfficerService*>();
+  }
 };
 
 // --- Officer Presets ---
