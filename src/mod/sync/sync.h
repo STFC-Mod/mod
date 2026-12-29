@@ -515,7 +515,8 @@ constexpr int32_t TranslationKeyHash(std::string_view key)
   h ^= h >> 16;
   return static_cast<int32_t>(h);
 }
-// The own alliance's league and level from an AllianceDetails response; needs the own profile to have been read.
+// The own alliance's name, tag, league and level from an AllianceDetails response; needs the own profile to have
+// been read.
 void ProcessAllianceLeague(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.
 void ProcessOwnProfile(const Input& input);
