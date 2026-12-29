@@ -10,6 +10,8 @@ Digit.PrimeServer.Models.ActiveMissionsResponse
 Digit.PrimeServer.Models.AllTerritoryTakeoversResponse
 Digit.PrimeServer.Models.AllianceGamePropertiesResponse
 Digit.PrimeServer.Models.AllianceGetBankResourcesResponse
+Digit.PrimeServer.Models.AllianceMembersResponse
+Digit.PrimeServer.Models.AllianceRankChangeResponse
 Digit.PrimeServer.Models.AllianceResourcesDeltaResponse
 Digit.PrimeServer.Models.AllianceTerritorySlotsResponse
 Digit.PrimeServer.Models.AwayAssignmentInstance
@@ -42,6 +44,7 @@ Digit.PrimeServer.Models.ResearchTreesState
 Digit.PrimeServer.Models.ResourcesDeltaResponse
 Digit.PrimeServer.Models.ResourcesResponse
 Digit.PrimeServer.Models.ServiceResponse
+Digit.PrimeServer.Models.StaticSyncAllianceRankSpecsResponse
 Digit.PrimeServer.Models.StarbaseModulesResponse
 Digit.PrimeServer.Models.TerritoriesStaticDataResponse
 Digit.PrimeServer.Models.TerritoryTakeoverResponse

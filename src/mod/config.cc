@@ -364,7 +364,7 @@ void ReadSyncTargets(Reader& reader, std::map<std::string, SyncTargetConfig>& sy
 
     toml::table effective{
         {"url", target.url}, {"token", target.token}, {"proxy", target.proxy}, {"verify_ssl", target.verify_ssl}};
-    for (const auto& [key, member, old_name] : SyncOptions) {
+    for (const auto& [key, member, old_name, target_only] : SyncOptions) {
       const auto read_as = values->contains(key) || old_name.empty() ? key : old_name;
       target.*member     = (*values)[read_as].value<bool>().value_or(target.*member);
       effective.insert(key, target.*member);
@@ -1074,8 +1074,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   SyncConfig sync_defaults;
   r.Read("sync", "proxy", sync_defaults.proxy);
   r.Read("sync", "verify_ssl", sync_defaults.verify_ssl);
-  for (const auto& [key, member, old_name] : SyncOptions)
-    if (old_name.empty())
+  for (const auto& [key, member, old_name, target_only] : SyncOptions)
+    if (target_only)
+      r.Retired(fmt::format("sync.{}", key), "it only works in a [sync.targets.<name>] section");
+    else if (old_name.empty())
       r.Read("sync", key, sync_defaults.*member);
     else
       r.ReadRenamed("sync", key, old_name, sync_defaults.*member);
@@ -1085,7 +1087,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
 
   // The global options carry [sync]'s proxy and verify_ssl, and for each category whether any target wants it.
   sync->options = {.proxy = sync_defaults.proxy, .verify_ssl = sync_defaults.verify_ssl};
-  for (const auto& [key, member, old_name] : SyncOptions)
+  for (const auto& [key, member, old_name, target_only] : SyncOptions)
     sync->options.*member =
         std::ranges::any_of(sync->targets | std::views::values, [&](const auto& target) { return target.*member; });
 

@@ -199,6 +199,9 @@ private:
 // streams because the wire protocol keeps them apart.
 enum class Stream {
   kAlliance,
+  // The own alliance's members with their ranks, one record, and what the game says about each rank.
+  kAllianceRoster,
+  kAllianceRanks,
   kAway,
   kBattles,
   kBuffs,

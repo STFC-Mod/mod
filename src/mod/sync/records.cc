@@ -724,6 +724,11 @@ namespace
   void ProcessAllTerritoryTakeovers(const Input& input);
   void ProcessTerritoryTakeover(const Input& input);
 
+  // The alliance member processors, defined below for the same reason.
+  void ProcessAllianceMembers(const Input& input);
+  void ProcessAllianceRankChange(const Input& input);
+  void ProcessAllianceRanks(const Input& input);
+
   // The processor for each response kind.
   struct Route {
     EntityGroup::Kind type;
@@ -738,6 +743,9 @@ namespace
       {EntityGroup::Kind::UserProfiles, CachePlayerNames, true},
       {EntityGroup::Kind::AllianceProfiles, CacheAllianceNames, true},
       {EntityGroup::Kind::AllianceDetails, ProcessAllianceLeague},
+      {EntityGroup::Kind::AllianceMembers, ProcessAllianceMembers},
+      {EntityGroup::Kind::AllianceRankChange, ProcessAllianceRankChange},
+      {EntityGroup::Kind::AllianceRankSpecs, ProcessAllianceRanks},
       {EntityGroup::Kind::GlobalActiveBuffs, ProcessBuffs},
       {EntityGroup::Kind::TerritoryStaticData, ProcessTerritoryStaticData},
       {EntityGroup::Kind::TerritoryAllianceSlots, ProcessTerritoryAllianceSlots},
@@ -846,6 +854,79 @@ namespace
     uint64_t generation = 0;
     int64_t  id         = 0;
   } own_alliance;
+
+  // The own alliance's members in this session: player id -> rank id. Empty until the game sent the list.
+  struct AllianceRoster {
+    uint64_t                       generation = 0;
+    std::map<std::string, int64_t> ranks;
+  } roster;
+
+  // What the profiles of this session call the players. The member list has no names, and the game loads the profiles
+  // for its own member screen before or after it. Only the names of the own alliance's members are ever sent.
+  struct ProfileNames {
+    uint64_t                           generation = 0;
+    std::map<std::string, std::string> names;
+  } profile_names;
+
+  // Sent as one record, so that a target can tell who left. Waits until the own alliance is known.
+  void PublishRoster(uint64_t generation)
+  {
+    if (roster.generation != generation || roster.ranks.empty() || own_alliance.generation != generation
+        || own_alliance.id <= 0)
+      return;
+    auto members = json::array();
+    for (const auto& [player, rank] : roster.ranks) {
+      const auto name = profile_names.names.find(player);
+      const bool known = profile_names.generation == generation && name != profile_names.names.end();
+      members.push_back({{"uid", player}, {"rank", rank}, {"name", known ? json(name->second) : json(nullptr)}});
+    }
+    RecordSet records;
+    records["alliance_roster"] = {{"alliance_id", own_alliance.id}, {"members", std::move(members)}};
+    Publish(Stream::kAllianceRoster, std::move(records), generation);
+  }
+
+  // The response names no alliance and the game also loads the members of alliances the player looks at. Only the own
+  // alliance's list contains the player.
+  void ProcessAllianceMembers(const Input& input)
+  {
+    const auto parsed = Parse<pb::AllianceMembersResponse>(input, "alliance members");
+    if (!parsed || input.user_id.empty() || !parsed->members().contains(input.user_id))
+      return;
+    roster = {.generation = input.generation};
+    for (const auto& [player, member] : parsed->members())
+      roster.ranks[player] = member.rank();
+    PublishRoster(input.generation);
+  }
+
+  // One member's promotion or demotion. Without the list there is nothing to correct: it comes with the new rank.
+  void ProcessAllianceRankChange(const Input& input)
+  {
+    const auto parsed = Parse<pb::AllianceRankChangeResponse>(input, "alliance rank change");
+    if (!parsed || roster.generation != input.generation || own_alliance.generation != input.generation
+        || parsed->allianceid() != own_alliance.id || parsed->newrankid() == 0)
+      return;
+    const auto member = roster.ranks.find(parsed->memberuserid());
+    if (member == roster.ranks.end())
+      return;
+    member->second = parsed->newrankid();
+    PublishRoster(input.generation);
+  }
+
+  // The ranks every alliance has: their order, permission bits and the localization id of their name.
+  void ProcessAllianceRanks(const Input& input)
+  {
+    const auto parsed = Parse<pb::StaticSyncAllianceRankSpecsResponse>(input, "alliance ranks");
+    if (!parsed)
+      return;
+    RecordSet records;
+    for (const auto& [id, rank] : parsed->alliancerankspecs())
+      records[id] = {{"id", id},
+                     {"level", rank.ranklevel()},
+                     {"sort", rank.sortingindex()},
+                     {"permissions", rank.permissions()},
+                     {"loca_id", rank.idrefs().locaid()}};
+    Publish(Stream::kAllianceRanks, std::move(records), input.generation);
+  }
 
   // What this session's territory responses said, kept because the own alliance's territories are assembled from
   // several of them and they arrive in any order. Static data and takeover windows cover every territory; only the
@@ -1984,10 +2065,19 @@ void ProcessOwnProfile(const Input& input)
   if (!response)
     return;
   const auto& profiles = response->userprofiles();
+  if (profile_names.generation != input.generation)
+    profile_names = {.generation = input.generation};
+  for (const auto& profile : profiles)
+    if (!profile.name().empty())
+      profile_names.names[profile.userid()] = profile.name();
+  PublishRoster(input.generation);
   const auto  own      = std::ranges::find_if(
       profiles, [&input](const pb::UserProfile& profile) { return profile.userid() == input.user_id; });
   if (own == profiles.end())
     return;
+  // A member list from before the player changed alliance is not the new alliance's.
+  if (own_alliance.generation == input.generation && own_alliance.id != 0 && own_alliance.id != own->allianceid())
+    roster = {};
   own_alliance = {input.generation, own->allianceid()};
   OwnAllianceListed(input.generation, own->allianceid());
   RecordSet records;
@@ -1999,6 +2089,7 @@ void ProcessOwnProfile(const Input& input)
   Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
   // Territories may have been read before the own alliance was known.
   PublishTerritories(input.generation);
+  PublishRoster(input.generation);
 }
 
 // Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
