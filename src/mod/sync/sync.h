@@ -205,8 +205,10 @@ enum class Stream {
   kBuildings,
   // Chat messages, journals like battles. Each kind has its own option, so a target gets only the kinds it asks for.
   kChatAlliance,
+  kChatAllianceLooks,
   kChatPrivate,
   kChatPublic,
+  kChatPublicLooks,
   kEmerald,
   // The events the platform lists, one record per event config, and the player's own progress in each.
   kEvents,

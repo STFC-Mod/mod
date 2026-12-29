@@ -272,6 +272,41 @@ void Chat()
   process(json::array({message("world", "3", 1'800'000'000)}));
   Check(!target.Next(store, now), "a message loaded again is not uploaded again");
   ProcessChatMessages({store.Generation(), "not JSON"});
+
+  const auto from = [&message](const char* kind, const char* id, const char* sender) {
+    auto one         = message(kind, id, 1'800'000'100);
+    one["sender_id"] = sender;
+    return one;
+  };
+  const auto wears = [](std::initializer_list<const char*> players, int64_t avatar) {
+    game::UserProfilesResponse profiles;
+    for (const auto* player : players) {
+      auto* profile = profiles.add_userprofiles();
+      profile->set_userid(player);
+      (*profile->mutable_cosmetics())[1] = avatar;
+      (*profile->mutable_cosmetics())[2] = 7;
+    }
+    ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
+  };
+  const auto looks = [&target] {
+    std::set<std::string> found;
+    while (auto upload = target.Next(store, now)) {
+      if (upload->Type() == "chat_sender")
+        for (const auto& record : upload->Records())
+          found.insert(record.at("uid").get<std::string>() + record.at("cosmetics").dump());
+      target.Complete(std::move(*upload), true, store.Generation(), now);
+    }
+    return found;
+  };
+  process(json::array({from("alliance", "10", "a"), from("private", "11", "p")}));
+  wears({"a", "p", "w", "stranger"}, 5);
+  Check(looks() == std::set<std::string>{"a[5,7]"}, "only a chat sender's look is sent, never a private one's");
+  process(json::array({from("world", "12", "w")}));
+  Check(looks() == std::set<std::string>{"w[5,7]"}, "a look known before the message is sent with it");
+  wears({"a", "w"}, 5);
+  Check(looks().empty(), "an unchanged look is not sent again");
+  wears({"a"}, 9);
+  Check(looks() == std::set<std::string>{"a[7,9]"}, "a new avatar is sent");
 }
 void MissionRequirements()
 {

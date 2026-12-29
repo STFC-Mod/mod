@@ -44,8 +44,10 @@ namespace
       Spec{Stream::kBuffs, &SyncConfig::buffs, "buff", FullSync::kInitial, "expired_buff", "bid"},
       Spec{Stream::kBuildings, &SyncConfig::buildings, "module"},
       Spec{Stream::kChatAlliance, &SyncConfig::chat_alliance, "chat", FullSync::kNever, nullptr, nullptr, kRecentChat},
+      Spec{Stream::kChatAllianceLooks, &SyncConfig::chat_alliance, "chat_sender"},
       Spec{Stream::kChatPrivate, &SyncConfig::chat_private, "chat", FullSync::kNever, nullptr, nullptr, kRecentChat},
       Spec{Stream::kChatPublic, &SyncConfig::chat_public, "chat", FullSync::kNever, nullptr, nullptr, kRecentChat},
+      Spec{Stream::kChatPublicLooks, &SyncConfig::chat_public, "chat_sender"},
       // The emerald chain is the alliance loyalty tier, which sync sites list with the buffs it grants.
       Spec{Stream::kEmerald, &SyncConfig::buffs, "emerald_chain"},
       Spec{Stream::kEvents, &SyncConfig::events, "event"},

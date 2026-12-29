@@ -1973,6 +1973,53 @@ std::string_view ChatKind(const ChatFlags& flags, const SyncConfig& options)
   return flags.regional ? "veil" : flags.newbie ? "cadet" : flags.global ? "world" : "";
 }
 
+// What the profiles of this session say players wear, and who wrote in alliance or public chat. The game loads a
+// sender's profile before or after the message. Other players, and senders of private messages, never leave here.
+struct ChatLooks {
+  uint64_t                                    generation = 0;
+  std::map<std::string, std::vector<int64_t>> worn;
+  std::map<Stream, std::set<std::string>>     senders;
+} chat_looks;
+
+ChatLooks& ChatLooksOf(uint64_t generation)
+{
+  if (chat_looks.generation != generation)
+    chat_looks = {.generation = generation};
+  return chat_looks;
+}
+
+// Sends what these players wear to the chats they wrote in. A record that did not change is not uploaded again.
+void PublishChatLooks(const std::set<std::string>& players, uint64_t generation)
+{
+  const auto& looks = ChatLooksOf(generation);
+  for (const auto& [stream, senders] : looks.senders) {
+    RecordSet records;
+    for (const auto& player : players)
+      if (const auto worn = looks.worn.find(player); worn != looks.worn.end() && senders.contains(player))
+        records[player] = {{"uid", player}, {"cosmetics", worn->second}};
+    if (!records.empty())
+      Publish(stream, std::move(records), generation);
+  }
+}
+
+// The cosmetic ids of the avatar, frame and title. Their order says nothing, because a map has none.
+void ReadChatLooks(const pb::UserProfilesResponse& response, uint64_t generation)
+{
+  auto&                 looks = ChatLooksOf(generation);
+  std::set<std::string> players;
+  for (const auto& profile : response.userprofiles()) {
+    if (profile.userid().empty() || profile.cosmetics().empty())
+      continue;
+    std::vector<int64_t> worn;
+    for (const auto& [slot, cosmetic] : profile.cosmetics())
+      worn.push_back(cosmetic);
+    std::ranges::sort(worn);
+    looks.worn[profile.userid()] = std::move(worn);
+    players.insert(profile.userid());
+  }
+  PublishChatLooks(players, generation);
+}
+
 // The game goes through a message again whenever it loads a channel's history, so the record's key is the message.
 void ProcessChatMessages(const Input& input)
 {
@@ -1981,13 +2028,20 @@ void ProcessChatMessages(const Input& input)
     logging::Error("process", "chat", "the messages do not parse");
     return;
   }
+  auto&                       looks = ChatLooksOf(input.generation);
+  std::set<std::string>       senders;
   std::map<Stream, RecordSet> streams;
   for (const auto& message : messages) {
     const auto& kind   = message.at("kind").get_ref<const std::string&>();
     const auto  stream = kind == "private"                              ? Stream::kChatPrivate
                          : kind == "alliance" || kind == "announcement" ? Stream::kChatAlliance
                                                                         : Stream::kChatPublic;
-    auto        record = message;
+    if (const auto sender = message.value("sender_id", json()); sender.is_string() && stream != Stream::kChatPrivate) {
+      looks.senders[stream == Stream::kChatAlliance ? Stream::kChatAllianceLooks : Stream::kChatPublicLooks].insert(
+          sender.get<std::string>());
+      senders.insert(sender.get<std::string>());
+    }
+    auto record = message;
     // Seconds or milliseconds, by size: milliseconds pass this bound since 1973, seconds not before the year 5138.
     if (auto& at = record.at("at"); at.get<int64_t>() >= 100'000'000'000)
       at = at.get<int64_t>() / 1000;
@@ -1996,6 +2050,7 @@ void ProcessChatMessages(const Input& input)
   }
   for (auto& [stream, records] : streams)
     Publish(stream, std::move(records), input.generation);
+  PublishChatLooks(senders, input.generation);
 }
 
 // AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
@@ -2014,14 +2069,15 @@ void ProcessAllianceLeague(const Input& input)
   Publish(Stream::kAlliance, std::move(records), input.generation);
 }
 
-// UserProfiles responses also list other players; only the local player's record is read. The level is the in-memory
-// Level captured with the response: it lags one own-record response after a level-up. (The record's own level is a
-// fixed32 field; it read 0 while it was declared as a varint.)
+// UserProfiles responses also list other players; of those, only what chat senders wear is read. The level is the
+// in-memory Level captured with the response: it lags one own-record response after a level-up. (The record's own level
+// is a fixed32 field; it read 0 while it was declared as a varint.)
 void ProcessOwnProfile(const Input& input)
 {
   const auto response = Parse<pb::UserProfilesResponse>(input, "own profile");
   if (!response)
     return;
+  ReadChatLooks(*response, input.generation);
   const auto& profiles = response->userprofiles();
   const auto  own      = std::ranges::find_if(
       profiles, [&input](const pb::UserProfile& profile) { return profile.userid() == input.user_id; });
