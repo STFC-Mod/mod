@@ -807,7 +807,7 @@ void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
     return;
   }
   if (pressed == kOrbitQuickPress) {
-    if (menu.right && Hub::IsInSystemOrGalaxyOrStarbase()) {
+    if (menu.right) {
       const auto target = Hub::CurrentSection() == SectionID::Navigation_System ? Action::kShowGalaxy
                                                                               : Action::kShowSystem;
       OpenOrbitView(menu, target, Config::Get().ui.orbit_right_click_restore_view, true);
