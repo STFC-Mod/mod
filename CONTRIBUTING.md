@@ -64,11 +64,23 @@ On Windows, an x64 Visual Studio developer shell can supply the installed SDK wh
 This fallback uses the local installation rather than the manifest pin.
 For cross-compilation, provision the [SDK archive](#provision-sdks) first.
 
+To package the installer, with the .NET SDK on Windows:
+
+```sh
+zig build install installer-actions -Dtarget=x86_64-windows-msvc -Doptimize=ReleaseFast
+dotnet build src/installer/windows -c Release -o zig-out/installer
+```
+
+It uses [WiX](https://docs.firegiant.com/wix/) 7, and building it accepts the
+[WiX maintenance fee terms](https://docs.firegiant.com/wix/osmf/). `scripts/test-windows-installer.ps1` installs and removes the
+result with a made-up game folder; it runs in CI only, since it would remove an installed mod.
+
 ### Build outputs
 
 | Output | Location |
 | --- | --- |
 | Windows proxy DLL | `zig-out/bin/version.dll` |
+| Windows installer | `zig-out/installer/en-US/stfc-community-mod-installer.msi` |
 | macOS loader | `zig-out/bin/stfc-community-mod-loader` |
 | macOS dylib | `zig-out/lib/libstfc-community-mod.dylib` |
 | Swift launcher app | `zig-out/macOSLauncher.app` |

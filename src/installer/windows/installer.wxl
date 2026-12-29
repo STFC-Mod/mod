@@ -1,0 +1,8 @@
+<!-- The installer's own texts. The InstallDirDlg ones replace WiX's. -->
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+  <String Id="InstallDirDlgTitle" Value="{\WixUI_Font_Title}Game Folder" />
+  <String Id="InstallDirDlgDescription" Value="The mod goes into the game's own folder." />
+  <String Id="InstallDirDlgFolderLabel" Value="Install [ProductName] beside the game's prime.exe in:" />
+  <String Id="NoGame" Value="There is no prime.exe in this folder. Choose the folder that holds the game, not the official launcher's folder. It usually ends in \Star Trek Fleet Command\default\game." />
+  <String Id="Finished" Value="Start the game as usual. If it was running, restart it to load the mod." />
+</WixLocalization>

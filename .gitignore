@@ -27,6 +27,10 @@ assets/LoadingScreens/*.psd
 /.zig-cache/
 /zig-pkg/
 
+# WiX build of the Windows installer
+/src/installer/windows/bin/
+/src/installer/windows/obj/
+
 # older build artifacts
 /mods/
 /.xmake/

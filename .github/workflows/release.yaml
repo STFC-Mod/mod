@@ -78,6 +78,15 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ steps.check_build.outputs.build_run_id }}
 
+      - name: Download Windows installer
+        uses: actions/download-artifact@v8
+        with:
+          name: stfc-community-mod-windows-installer
+          path: stfc-community-mod-windows-installer
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.check_build.outputs.build_run_id }}
+
       - name: Download macOS universal archive
         uses: actions/download-artifact@v8
         with:
@@ -102,6 +111,9 @@ jobs:
           set -euo pipefail
 
           test -f stfc-community-mod/version.dll
+
+          test -f \
+            stfc-community-mod-windows-installer/stfc-community-mod-installer.msi
 
           test -f \
             stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst
@@ -177,6 +189,7 @@ jobs:
           artifacts: |
             stfc-community-mod.zip
             stfc-community-mod-${{ github.ref_name }}.zip
+            stfc-community-mod-windows-installer/stfc-community-mod-installer.msi
             stfc-community-mod-windows-x64/stfc-community-mod-windows-x64.tar.zst
             stfc-community-mod-windows-x64/stfc-community-mod-windows-x64.tar.zst.sha256
             stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst

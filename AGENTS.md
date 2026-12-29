@@ -59,6 +59,7 @@ Outputs use `zig-out`, generated sources use `.zig-cache`, and SDKs use `.cache/
 | `assets/translations/` | Those texts, one JSON file per game language |
 | `src/platform/` | Windows proxy DLL, macOS dylib entry point, and macOS loader |
 | `src/launcher/macos/` | Swift launcher for updates, entitlements, and game launch |
+| `src/installer/windows/` | WiX installer for `version.dll`, and its custom actions |
 | `tests/` | Controlled-runtime, mod, sync, detour, and launcher tests |
 | `zig/`, `third_party/` | Build logic and vendored dependencies |
 | `docs/`, `scripts/` | User guides, example settings, and release or verification tools |

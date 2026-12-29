@@ -1,0 +1,19 @@
+<!--
+  Builds stfc-community-mod-installer.msi from zig-out/bin. Needs the .NET SDK on Windows.
+  AcceptEula accepts WiX's Open Source Maintenance Fee terms: https://docs.firegiant.com/wix/osmf/
+-->
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <AcceptEula>wix7</AcceptEula>
+    <OutputName>stfc-community-mod-installer</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- The reinstall mode and the version rule that these warn about are intended; see package.wxs. -->
+    <SuppressIces>ICE40;ICE61</SuppressIces>
+    <Cultures>en-US</Cultures>
+    <BinDir>$(MSBuildProjectDirectory)\..\..\..\zig-out\bin\</BinDir>
+    <DefineConstants>BinDir=$(BinDir)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="7.0.1" />
+  </ItemGroup>
+</Project>

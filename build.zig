@@ -7,6 +7,7 @@
 //!   zig/protobuf.zig    protobuf-lite, Abseil, and generated game messages
 //!   zig/mod.zig         IL2CPP and Unity libraries, the mod, platform entry points, macos-universal
 //!   zig/launcher.zig    the Swift launcher app
+//!   zig/installer.zig   the Windows installer's custom actions
 //!   zig/tests.zig       native fixtures and the dependency smoke test
 //!   zig/tools/          host programs the build runs
 const std = @import("std");
@@ -17,6 +18,7 @@ const OptimizeMode = @import("zig/ctx.zig").OptimizeMode;
 const Options = @import("zig/ctx.zig").Options;
 const globFiles = @import("zig/ctx.zig").globFiles;
 const deps = @import("zig/deps.zig");
+const installer = @import("zig/installer.zig");
 const launcher = @import("zig/launcher.zig");
 const mod = @import("zig/mod.zig");
 const protobuf = @import("zig/protobuf.zig");
@@ -70,6 +72,7 @@ pub fn build(b: *std.Build) void {
     const unity = mod.unity(ctx, il2cpp, spud);
     mod.add(ctx, &.{ il2cpp, unity, spdlog, spud, proto, proto_runtime, cpr, curl, toml, deps.nlohmannJson(ctx) });
     launcher.add(ctx);
+    installer.add(ctx);
     tests.addDependencySmoke(ctx, &.{ proto, proto_runtime, cpr, curl, zlib });
 
     // Build one dependency in isolation, to check a pin bump or a cross-compile without the mod.

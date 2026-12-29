@@ -1,0 +1,49 @@
+<!-- Installs version.dll beside the game's prime.exe, for the current user and without administrator rights. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="STFC Community Mod" Manufacturer="STFC Community Mod" Version="!(bind.fileVersion.VersionDll)"
+           UpgradeCode="0D6E1E54-6C1B-4B0B-9A55-2F3D5C7A8E11" Scope="perUser" Language="1033">
+    <!-- Betas differ only in the fourth number, which Windows Installer ignores, and players do go back a version. -->
+    <MajorUpgrade AllowDowngrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Always write version.dll: a newer or equal one may be there from an earlier version or a manual install. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/STFC-Mod/mod" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="PREVIOUSFOLDER" Secure="yes">
+      <RegistrySearch Root="HKCU" Key="Software\STFC Community Mod" Name="GameFolder" Type="raw" />
+    </Property>
+
+    <StandardDirectory Id="TARGETDIR">
+      <Directory Id="INSTALLFOLDER" Name="game" />
+    </StandardDirectory>
+
+    <Feature Id="Mod">
+      <Component Directory="INSTALLFOLDER" Guid="6B9C2A6F-0C57-4E0E-8C0F-7C1D7B3E4A21">
+        <File Id="VersionDll" Name="version.dll" Source="$(BinDir)version.dll" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Guid="B1F4E0C8-3E7D-4A0B-9C62-5D8F6A2B7C32">
+        <RegistryValue Root="HKCU" Key="Software\STFC Community Mod" Name="GameFolder" Value="[INSTALLFOLDER]"
+                       KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Binary Id="Actions" SourceFile="$(BinDir)installer-actions.dll" />
+    <CustomAction Id="FindGameFolder" BinaryRef="Actions" DllEntry="FindGameFolder" Execute="firstSequence" />
+    <CustomAction Id="CheckGameFolder" BinaryRef="Actions" DllEntry="CheckGameFolder" />
+    <CustomAction Id="NoGame" Error="!(loc.NoGame)" />
+    <InstallUISequence>
+      <Custom Action="FindGameFolder" After="AppSearch" />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="FindGameFolder" After="AppSearch" />
+      <Custom Action="CheckGameFolder" After="CostFinalize" Condition="NOT Installed" />
+      <Custom Action="NoGame" After="CheckGameFolder" Condition="NOT Installed AND NOT GAMEFOUND" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="InstallerUI" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="!(loc.Finished)" />
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.jpg" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.jpg" />
+  </Package>
+</Wix>

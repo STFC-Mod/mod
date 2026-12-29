@@ -10,6 +10,20 @@ Choose your platform: [Windows](#install-on-windows), [macOS](#install-on-macos)
 
 ## Install on Windows
 
+1. Download and open `stfc-community-mod-installer.msi`.
+2. Check the game folder. The installer finds it through the official launcher; it must contain `prime.exe`.
+3. Start the game. If it was running, restart it.
+4. To change the defaults, follow [Change settings](#change-settings).
+
+The installer needs no administrator rights and replaces a `version.dll` you copied by hand.
+To update, open a newer installer. To remove the mod, uninstall **STFC Community Mod** in Windows Settings.
+Your settings stay in the game folder.
+
+For an unattended install, pass the folder: `msiexec /i stfc-community-mod-installer.msi /qn INSTALLFOLDER="D:\path\to\game"`.
+When it replaces the mod, an unattended install closes the running game.
+
+### Install by hand
+
 Close the game before you replace an existing mod.
 
 1. Download `stfc-community-mod.zip` and extract `version.dll`.

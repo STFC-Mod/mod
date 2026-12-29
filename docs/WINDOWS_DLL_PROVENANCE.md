@@ -25,6 +25,8 @@ The canonical repository is `STFC-Mod/mod` (GitHub repository ID `693298224`), t
 For artifacts attested before the transfer, verify the original repository and signer-workflow identity recorded in
 the attestation. The transfer does not rewrite those historical claims or authorize a broader signer policy.
 
+To check `stfc-community-mod-installer.msi`, name it in place of `version.dll`.
+
 For a reviewed `dev` artifact, use `--source-ref refs/heads/dev`.
 Keep both the source ref and digest checks.
 
@@ -34,7 +36,7 @@ It also does not make the artifact an official release.
 
 ## Attestation policy
 
-The upstream [Build workflow](../.github/workflows/ci.yaml) verifies the embedded marker before attesting `version.dll`.
+The upstream [Build workflow](../.github/workflows/ci.yaml) verifies the embedded marker before attesting `version.dll` and the installer that packs it.
 Its attestation job runs only for pushes to protected `main` or `dev` in `STFC-Mod/mod`.
 Pull requests, forks, tags, unprotected refs, and other repositories do not qualify.
 An authoritative attestation requires a successful eligible run of that workflow.
