@@ -21,24 +21,14 @@ struct ResourceData : il2cpp::Object {
   { return Get<"Spec", ResourceSpec*>(); }
 };
 
-// The server's view of one slot: a DockPoint with a mining rate.
-struct MiningSlot : il2cpp::Object {
-  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "MiningSlot">;
-
-  // Declared on DockPoint.
-  int64_t ParentID()
-  { return Get<"ParentID", int64_t>(); }
-  int64_t PerHourRate()
-  { return Get<"PerHourRate", int64_t>(); }
-};
-
 struct MiningSlotData : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "MiningSlotData">;
 
   int64_t ID()
   { return Get<"ID", int64_t>(); }
-  MiningSlot* SlotData()
-  { return Get<"SlotData", MiningSlot*>(); }
+  // The server's view of the slot.
+  IMiningSlot* SlotData()
+  { return Get<"SlotData", IMiningSlot*>(); }
   // What the slot still holds.
   ResourceData* SlotResourceData()
   { return Get<"SlotResourceData", ResourceData*>(); }
