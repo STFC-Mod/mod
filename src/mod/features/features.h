@@ -124,6 +124,8 @@ bool SelectShipShortcuts();
 void RetireFleetReplay();
 // Discards deferred fleet actions and selection double taps at the reload boundary.
 void ResetFleetShortcuts();
+// Turns the action queue on or off, for this session.
+void ToggleActionQueue();
 // Select current and the queue switch. True when the key was used.
 bool FleetShortcuts();
 // The actions on the selected fleet and the open viewer. True when the key must not reach the game.
@@ -175,7 +177,7 @@ bool HandleShortcuts();
 
 // instant_warp.cc
 extern const Feature kInstantWarp;
-// Steps auto_confirm_instant_warp through none, warp and jump, until the next settings reload.
+// Steps auto_confirm_instant_warp through none, warp and jump, for this session.
 void CycleInstantWarpConfirmation();
 
 // keybind_badges.cc, installed with the hotkeys.
@@ -199,6 +201,9 @@ extern const Feature kLowerDecks;
 extern const Feature kOfficerReset;
 extern const Feature kOfficerUnavailable;
 
+// orbit_menus.cc
+extern const Feature kOrbitMenus;
+
 // proto_schemas.cc
 extern const Feature kProtoSchemas;
 
@@ -208,6 +213,9 @@ bool PressAwaitedButton();
 // The shortcuts that open, step through, or search game screens. True when the key must not reach the game.
 bool ScreenShortcuts();
 void ResetScreenShortcuts();
+// Opens the screen that a show_* shortcut opens, whether or not hotkeys are on.
+enum class Action : uint8_t;
+void OpenScreen(Action shortcut);
 
 // search_boxes.cc
 extern const Feature kArtifactSearch;
@@ -272,8 +280,8 @@ extern const Feature kObjectTracker;
 
 // ui_scale.cc
 extern const Feature kUiScale;
-// Steps the interface, ship or viewer scale by ui_scale_step (the viewer by a quarter of it), until the next
-// settings reload.
+// Steps the interface, ship or viewer scale by ui_scale_step (the viewer by a quarter of it), for this
+// session.
 void AdjustUiScale(bool up);
 void AdjustUiShipScale(bool up);
 void AdjustUiViewerScale(bool up);

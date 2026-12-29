@@ -5,7 +5,7 @@
 
 #include <memory>
 
-std::future<std::string> PickImageFile()
+std::future<std::string> PickImageFile(std::string title)
 {
   auto result = std::make_shared<std::promise<std::string>>();
   auto future = result->get_future();
@@ -13,7 +13,7 @@ std::future<std::string> PickImageFile()
   dispatch_async(dispatch_get_main_queue(), ^{
     @autoreleasepool {
       NSOpenPanel* panel            = [NSOpenPanel openPanel];
-      panel.title                   = @"Choose a loading image";
+      panel.title                   = [NSString stringWithUTF8String:title.c_str()];
       panel.canChooseFiles          = YES;
       panel.canChooseDirectories    = NO;
       panel.allowsMultipleSelection = NO;

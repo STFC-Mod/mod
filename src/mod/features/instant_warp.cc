@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "features/game_language.h"
 #include "features/instant_warp_choice.h"
 #include "mod.h"
 #include "text.h"
@@ -16,6 +17,7 @@
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 #include <unity/tracker.h>
 
 #include <algorithm>
@@ -130,9 +132,9 @@ struct OwnedLabel {
       label->ClearTextOverride();
   }
 
-  void Apply(TextLocalizer* label, const char* desired)
+  void Apply(TextLocalizer* label, std::string_view desired)
   {
-    if (!label || !desired) {
+    if (!label || desired.empty()) {
       Clear();
       return;
     }
@@ -180,9 +182,9 @@ void InstantWarpFrame()
     return;
   }
 
-  auto*       widget  = unity::Newest<StarNodeObjectViewerWidget>();
-  auto*       button  = unity::Alive(widget) && widget->isActiveAndEnabled() ? widget->visitButton() : nullptr;
-  const char* desired = nullptr;
+  auto*       widget = unity::Newest<StarNodeObjectViewerWidget>();
+  auto*       button = unity::Alive(widget) && widget->isActiveAndEnabled() ? widget->visitButton() : nullptr;
+  std::string desired;
   // The ordinary visit path uses the currently selected fleet. The card's cached popup CourseData is only filled on
   // click, so it cannot preview. Toll and wormhole buttons confirm their own way and keep the game's text.
   if (unity::Alive(button) && button->isActiveAndEnabled() && button->Interactable()) {
@@ -195,17 +197,17 @@ void InstantWarpFrame()
       const auto warp_seconds = context ? WarpSeconds(context->TimeToPosition()) : std::nullopt;
       switch (ResolveConfirmation(fleet, warp_seconds, true)) {
         case InstantWarpConfirmation::kWarp:
-          desired = "WARP";
+          desired = Translate("WARP");
           break;
         case InstantWarpConfirmation::kJump:
-          desired = "JUMP";
+          desired = GameText("navigation_viewer_set_course_instant", "navigation", "JUMP");
           break;
         case InstantWarpConfirmation::kNone:
           break;
       }
     }
   }
-  auto* label = desired ? button->mainText() : nullptr;
+  auto* label = desired.empty() ? nullptr : button->mainText();
   action_label.Apply(unity::Alive(label) ? label : nullptr, desired);
 }
 
@@ -233,6 +235,8 @@ void CycleInstantWarpConfirmation()
       break;
   }
   spdlog::info("[InstantWarp] answering prompts with {}", kInstantWarpNames[std::to_underlying(setting)]);
+  Config::KeepForSession("ui", "auto_confirm_instant_warp",
+                         toml::value<std::string>(kInstantWarpNames[std::to_underlying(setting)]));
 }
 
 // Always installed: its only hook answers a prompt the player asked the mod to answer.

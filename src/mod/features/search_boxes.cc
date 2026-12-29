@@ -13,8 +13,8 @@
 //   The rows are regenerated from a filtered copy of the screen's presets; empty slots hide while searching. Names
 //   come from the presets the server sent as well, since the screen fills in a row only once it has drawn it, and
 //   the search runs again while the game fills them in. Each visit starts with an empty search.
-// - [ui] exocomp_search: a search box above the owned exocomps on the Exocomps screen, left of the store button. The
-//   list is regenerated from a filtered copy each time the game fills it.
+// - [ui] exocomp_search: a search box above the owned exocomps on the Exocomps screen, left of the store button, and
+//   of the Clear button while that shows. The list is regenerated from a filtered copy each time the game fills it.
 // - [ui] ship_can_build: a "Can build" checkbox beside the ship construction list's search box that hides the hulls
 //   whose blueprints are not all there. The list's sorted copy holds only the buildable hulls while the game sorts.
 // - [ui] officer_hide_max: a "Hide max" checkbox beside the Officers screen's search box that hides the officers at
@@ -29,6 +29,7 @@
 #include "features/features.h"
 #include "features/search_box.h"
 #include "text.h"
+#include "translations.h"
 
 #include "game/app.h"
 #include "game/artifacts.h"
@@ -289,6 +290,9 @@ unity::Toggle* CreateModCheckbox(unity::RectTransform* parent, std::string_view 
   label->SetAlignment(unity::TMP_Text::Alignment::Left);
   label->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
   label->SetEnableWordWrapping(false);
+  // A translation can be longer than the room, which fits the English texts.
+  label->SetFontSizeRange(0.25f * height, 0.45f * height);
+  label->SetEnableAutoSizing(true);
   label->SetText(label_text);
   label_object.Get<unity::GameObject>()->SetActive(true);
 
@@ -311,7 +315,7 @@ const char* CreateHideMaxCheckbox(ArtifactHallInventoryViewController* gallery)
   if (!font)
     return "the sort dropdown has no label to take the font from";
   const char* failure = nullptr;
-  auto*       toggle  = CreateModCheckbox(sort_rect, "CommunityMod_HideMaxArtifacts", "Hide max", font,
+  auto*       toggle  = CreateModCheckbox(sort_rect, "CommunityMod_HideMaxArtifacts", Translate("Hide max"), font,
                                           sort_rect->rect().height, artifact_hide_max_on, failure);
   if (!toggle)
     return failure;
@@ -501,8 +505,21 @@ void ConsumableItemsViewController_UpdateInventoryItemsForSelectedSlotIndex_Hook
   FilterExocomps(_this);
 }
 
-// Puts the box between the header's title and the store button, at the button's height, measured where they are
-// drawn: the panel's layout settles after the screen opens, and the title changes with the slot.
+// The Clear button's RectTransform while it shows, for a slot whose exocomp can be removed; null while it is hidden.
+unity::RectTransform* ShownExocompClearButton(ConsumableItemsViewController* panel)
+{
+  auto* clear = panel->clearSlotButton();
+  if (!unity::Alive(clear) || !unity::ActiveAndEnabled(clear))
+    return nullptr;
+  auto* rect   = SearchRectOf(clear);
+  auto* holder = rect ? rect->parent() : nullptr;
+  auto* object = holder ? holder->gameObject() : nullptr;
+  auto* fade   = object ? object->GetComponent<unity::CanvasGroup>() : nullptr;
+  return fade && fade->alpha() <= 0.0f ? nullptr : rect;
+}
+
+// Puts the box between the header's title and the buttons, at the store button's height, measured where they are
+// drawn: the panel's layout settles after the screen opens, and the title and the Clear button change with the slot.
 void PlaceExocompSearchBox(ConsumableItemsViewController* panel, unity::TMP_InputField* box)
 {
   auto* store       = panel->storeButton();
@@ -517,7 +534,14 @@ void PlaceExocompSearchBox(ConsumableItemsViewController* panel, unity::TMP_Inpu
   const auto store_left  = parent_rect->InverseTransformPoint(
       store_rect->TransformPoint({store_area.x, store_area.y + store_area.height / 2.0f, 0.0f}));
   const float height = store_area.height;
-  const float right  = store_left.x - kArtifactSearchGap;
+  float       right  = store_left.x;
+  if (auto* clear_rect = ShownExocompClearButton(panel)) {
+    const auto clear_area = clear_rect->rect();
+    const auto clear_left = parent_rect->InverseTransformPoint(
+        clear_rect->TransformPoint({clear_area.x, clear_area.y + clear_area.height / 2.0f, 0.0f}));
+    right = std::min(right, clear_left.x);
+  }
+  right -= kArtifactSearchGap;
   // The title's right edge, from the width its text needs; without one, half the header stays clear.
   float left   = parent_area.x + parent_area.width / 2.0f;
   auto* title  = panel->selectedCategoryText();
@@ -1442,7 +1466,7 @@ unity::Toggle* CreateListCheckbox(InventoryListViewController* list, std::string
 const char* CreateCanBuildToggle(InventoryListViewController* list)
 {
   const char* failure = nullptr;
-  auto*       toggle  = CreateListCheckbox(list, "CommunityMod_CanBuild", "Can build", can_build_on, failure);
+  auto*       toggle = CreateListCheckbox(list, "CommunityMod_CanBuild", Translate("Can build"), can_build_on, failure);
   if (!toggle)
     return failure;
   can_build_toggle = il2cpp::GcHandle::Weak(toggle);
@@ -1570,7 +1594,8 @@ OfficerRosterViewController* OfficerRoster()
 const char* CreateOfficerHideMaxToggle(OfficerRosterViewController* roster)
 {
   const char* failure = nullptr;
-  auto* toggle = CreateListCheckbox(roster, "CommunityMod_HideMaxOfficers", "Hide max", officer_hide_max_on, failure);
+  auto*       toggle =
+      CreateListCheckbox(roster, "CommunityMod_HideMaxOfficers", Translate("Hide max"), officer_hide_max_on, failure);
   if (!toggle)
     return failure;
   officer_hide_max_toggle = il2cpp::GcHandle::Weak(toggle);

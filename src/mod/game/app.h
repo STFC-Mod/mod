@@ -279,9 +279,15 @@ struct TutorialMaskUILoader : unity::Behaviour {
   { return Get<"Controller", unity::Behaviour*>(); }
 };
 
-struct TutorialManager : il2cpp::Object {
+struct TutorialManager : MonoSingleton<TutorialManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Tutorial", "TutorialManager">;
 
+  // Whether the player has finished the opening tutorial. False until the server has said so. The game needs its
+  // manager to answer.
+  static bool Completed()
+  { return Existing() && Class::Call<"IsTutorialCompleted", bool>(); }
+
+  // Whether a tutorial step is showing. It turns off between steps.
   static bool Active()
   { return Class::Field<"_isActive", bool>(); }
 

@@ -3,6 +3,7 @@
 #include "config.h"
 #include "features/features.h"
 #include "features/fleet_opc_sample.h"
+#include "translations.h"
 
 #include "game/fleet_opc.h"
 
@@ -234,7 +235,7 @@ bool OpcPlace(unity::RectTransform* rect, unity::Vector2 anchor, unity::Vector2 
 
 bool OpcRenderEta(unity::Transform* body, bool selected, const fleet_opc::Status& status)
 {
-  const auto display = fleet_opc::Display(status);
+  const auto display = std::string(Translate(fleet_opc::Display(status)));
   if (!body || display.empty()) {
     OpcShow(body, kOpcLabel, false);
     OpcShow(body, kOpcBacking, false);
@@ -425,10 +426,10 @@ void OpcRefresh(FleetLocalViewController* key, OpcMiningSamples* samples = nullp
   const bool show =
       can_highlight
       && (can_observe_mining ? status.cargo.opc : fleet_opc::Read(fleet, slot.value, id.value, native_state).opc);
-  const auto display    = fleet_opc::Display(status);
+  const auto display      = std::string(Translate(fleet_opc::Display(status)));
   auto*      timer        = panel_component ? fleet_opc_binding::TimerAnchor(source) : nullptr;
-  auto       timer_root = il2cpp::GcHandle::Strong(timer);
-  const auto card_display = timer ? fleet_opc::CardDisplay(status) : std::string{};
+  auto       timer_root   = il2cpp::GcHandle::Strong(timer);
+  const auto card_display = timer ? std::string(Translate(fleet_opc::CardDisplay(status))) : std::string{};
   if (!still_owned())
     return;
   if (!show)

@@ -2,6 +2,7 @@
 
 #include "features/settings_about.h"
 
+#include "features/game_language.h"
 #include "features/settings_dialog.h"
 #include "mod.h"
 #include "settings/contributors.h"
@@ -122,10 +123,11 @@ bool AddAboutLogo(unity::Transform* body, float height)
 bool BuildModAbout(unity::Transform* body, il2cpp::Object* font)
 {
   AboutColumn column{body, font};
-  column.Add("Version", std::format("Version {}", ModVersion()), kAboutFont, kAboutVersionColor, 8.0f);
-  column.Add("Story", kAboutStory, kAboutFont, kDialogTextColor, 16.0f);
-  column.AddPeople("DISCORD HELPERS", mod_settings::kDiscordHelpers, 16.0f);
-  column.AddPeople("CONTRIBUTORS", mod_settings::kContributors, kAboutMargin);
+  column.Add("Version", Translate("Version {{version}}", {{"version", ModVersion()}}), kAboutFont, kAboutVersionColor,
+             8.0f);
+  column.Add("Story", Translate(kAboutStory), kAboutFont, kDialogTextColor, 16.0f);
+  column.AddPeople(Translate("DISCORD HELPERS"), mod_settings::kDiscordHelpers, 16.0f);
+  column.AddPeople(Translate("CONTRIBUTORS"), mod_settings::kContributors, kAboutMargin);
   const float height = std::max(column.end, kAboutLogoWidth * kAboutLogoRatio + 2.0f * kAboutMargin);
   SetModDialogHeight(height);
   return column.ok && AddAboutLogo(body, height);
@@ -147,7 +149,7 @@ bool OpenModAbout(unity::Component* row)
   dialog.closed  = [] { mod_about_open = false; };
   dialog.buttons = {{std::string(kAboutDiscord), "DISCORD", true},
                     {std::string(kAboutGitHub), "GITHUB", true},
-                    {std::string(kAboutClose), "CLOSE"}};
+                    {std::string(kAboutClose), GameText("shared_close_caps", "shared_common", "CLOSE")}};
   // Another popup being open leaves this as it is.
   if (!OpenModDialog(row, std::move(dialog)))
     return false;

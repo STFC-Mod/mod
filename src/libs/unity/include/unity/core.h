@@ -183,6 +183,11 @@ struct GameObject : il2cpp::Object {
   { return Get<"transform", Transform*>(); }
   void SetActive(bool active)
   { Call<"SetActive">(active); }
+  // The layer cameras choose what to draw by.
+  int32_t layer()
+  { return Get<"layer", int32_t>(); }
+  void SetLayer(int32_t value)
+  { Set<"layer">(value); }
   bool activeSelf()
   { return Get<"activeSelf", bool>(); }
   // Active, and so are all its parents.
@@ -584,6 +589,19 @@ struct Canvas : Behaviour {
   // The top canvas of a nested hierarchy; itself when it is not nested.
   Canvas* rootCanvas()
   { return Get<"rootCanvas", Canvas*>(); }
+  // Whether a nested canvas sorts by its own order instead of its parent's. Unity ignores this on an inactive canvas.
+  void SetOverrideSorting(bool value)
+  { Set<"overrideSorting">(value); }
+  void SetSortingOrder(int32_t value)
+  { Set<"sortingOrder">(value); }
+  // One of the game's sorting layers, which count before the order.
+  void SetSortingLayerName(std::string_view name)
+  { Set<"sortingLayerName">(il2cpp::NewString(name)); }
+  // AdditionalCanvasShaderChannels, the extra vertex data its graphics get. TextMeshPro needs its parent's.
+  int32_t additionalShaderChannels()
+  { return Get<"additionalShaderChannels", int32_t>(); }
+  void SetAdditionalShaderChannels(int32_t value)
+  { Set<"additionalShaderChannels">(value); }
 };
 
 // Fades its GameObject and everything under it; nested groups multiply.
