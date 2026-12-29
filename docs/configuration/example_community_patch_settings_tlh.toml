@@ -475,22 +475,22 @@ select_ship7 = "7"
 # tlhIngan Hol: See select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Movement & Lookup
+# ---------------------------
 
-# ⚠️ ngong: Moves bIng  HaSta
+# Moves bIng  HaSta
 move_down = "S|DOWN"
 
-# ⚠️ ngong: Moves poS  HaSta
+# Moves poS  HaSta
 move_left = "A|LEFT"
 
-# ⚠️ ngong: Moves nIH  HaSta
+# Moves nIH  HaSta
 move_right = "D|RIGHT"
 
-# ⚠️ ngong: Moves Dung  HaSta
+# Moves Dung  HaSta
 move_up = "W|UP"
 
-# ⚠️ ngong: Shows  bookmark->lookup HaSta
+# Shows  bookmark->lookup HaSta
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ ngong: Prevent  standard move keys vo' working
+# Prevent  standard move keys vo' working
 disable_move_keys = false
 
-# ⚠️ ngong: Prevent  standard toast banners vo' working
+# Prevent  standard toast banners vo' working
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

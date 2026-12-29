@@ -49,6 +49,8 @@
     "always": "항상",
     "never": "안 함",
     "native": "게임 기본",
+    "game": "게임",
+    "mod": "모드",
     "expanded": "자세히",
     "compact": "간단히",
     "threshold": "기준값",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "왼쪽 궤도 메뉴",
         "help": "동맹과 받은 편지함 버튼을 바로가기 고리를 여는 버튼 하나로 바꿉니다."
+      },
+      "orbit_galaxy_button": {
+        "label": "궤도 메뉴의 은하 버튼",
+        "help": "게임은 게임 자체의 은하 버튼처럼, 모드는 은하 단축키(G)처럼 작동합니다."
       },
       "orbit_menu_right": {
         "label": "오른쪽 궤도 메뉴",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (다시 시작 필요)",
+    "experimental": "이 설정은 실험용이며 아직 적용되지 않습니다. 사용하려면 설정 파일의 [control] 아래에 enable_experimental = true를 적으세요.",
     "default": "기본값: {{value}}",
     "at_once": "바로 적용됩니다.",
     "when_reopened": "해당 화면을 다음에 열 때 적용됩니다.",
@@ -1139,12 +1146,15 @@
     "commanders": "사령관",
     "coordinates": "좌표",
     "settings": "설정",
+    "home": "홈",
     "system": "항성계",
     "galaxy": "은하",
     "exterior": "외부",
     "interior": "내부",
     "haven": "헤이븐",
-    "off": "끔"
+    "off": "끔",
+    "on": "켬",
+    "attack_queue": "공격 대기열"
   },
   "tips": {
     "customize": "알고 계셨나요? 커뮤니티 모드 설정 파일에서 줌 프리셋, 단축키, 인터페이스 크기를 내 방식에 맞게 바꿀 수 있습니다.",

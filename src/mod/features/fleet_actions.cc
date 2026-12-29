@@ -21,6 +21,7 @@
 
 #include <il2cpp/hook.h>
 #include <spdlog/spdlog.h>
+#include <toml++/toml.h>
 #include <unity/input.h>
 #include <unity/tracker.h>
 
@@ -800,7 +801,8 @@ void OccupiedInspectionFrame()
                              && fleet->FleetType() == DeployedFleetType::Player;
     if (occupied_auto_open.Observe(eligible ? *address : occupied_node::Address{}, eligible ? selected.poi : 0,
                                    eligible ? fleet->Id() : 0,
-                                   ui.mining_preview_auto_open && ui.show_cargo_default && ui.show_player_cargo,
+                                   Config::Get().control.enable_experimental && ui.mining_preview_auto_open
+                                       && ui.show_cargo_default && ui.show_player_cargo,
                                    occupied_node::Cycle::Clock::now())) {
       static int32_t trace_remaining = 12;
       if (trace_remaining > 0) {
@@ -1091,6 +1093,15 @@ bool SelectShipShortcuts()
   return true;
 }
 
+void ToggleActionQueue()
+{
+  auto& queue_enabled = Config::Get().control.queue_enabled;
+  queue_enabled       = !queue_enabled;
+  spdlog::info("[QueueSwitch] action queue {}", queue_enabled ? "on" : "off");
+  // Kept through a change to another setting.
+  Config::KeepForSession("control", "queue_enabled", toml::value<bool>(queue_enabled));
+}
+
 bool FleetShortcuts()
 {
   if (Shortcut::IsDown(Action::kSelectCurrent)) {
@@ -1101,8 +1112,7 @@ bool FleetShortcuts()
     }
   }
   if (Shortcut::IsDown(Action::kToggleQueue)) {
-    auto& queue_enabled = Config::Get().control.queue_enabled;
-    queue_enabled       = !queue_enabled;
+    ToggleActionQueue();
     return true;
   }
   return false;

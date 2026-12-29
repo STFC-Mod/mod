@@ -49,6 +49,8 @@
     "always": "Toujours",
     "never": "Jamais",
     "native": "D'origine",
+    "game": "Jeu",
+    "mod": "Mod",
     "expanded": "Étendu",
     "compact": "Compact",
     "threshold": "Seuil",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menu orbital gauche",
         "help": "Remplace les boutons Alliance et Boîte de réception par un bouton qui ouvre un anneau de raccourcis."
+      },
+      "orbit_galaxy_button": {
+        "label": "Bouton Galaxie du menu orbital",
+        "help": "Jeu fonctionne comme le bouton Galaxie du jeu. Mod fonctionne comme le raccourci Galaxie (G)."
       },
       "orbit_menu_right": {
         "label": "Menu orbital droit",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (redémarrage)",
+    "experimental": "Ce réglage est expérimental et n'a pas encore d'effet. Mettez enable_experimental = true sous [control] dans le fichier de réglages pour l'utiliser.",
     "default": "Par défaut : {{value}}",
     "at_once": "Prend effet aussitôt.",
     "when_reopened": "Prend effet à la prochaine ouverture de l'écran concerné.",
@@ -1139,12 +1146,15 @@
     "commanders": "COMMANDANTS",
     "coordinates": "COORDONNÉES",
     "settings": "RÉGLAGES",
+    "home": "BASE",
     "system": "SYSTÈME",
     "galaxy": "GALAXIE",
     "exterior": "EXTÉRIEUR",
     "interior": "INTÉRIEUR",
     "haven": "HAVEN",
-    "off": "NON"
+    "off": "NON",
+    "on": "OUI",
+    "attack_queue": "FILE D'ATTAQUE"
   },
   "tips": {
     "customize": "Le saviez-vous ? Vous pouvez personnaliser les préréglages de zoom, les raccourcis et l'échelle de l'interface dans le fichier de réglages du mod communautaire pour l'adapter à votre style de jeu.",

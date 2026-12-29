@@ -475,22 +475,22 @@ select_ship7 = "7"
 # Voir « Sélectionner le délai »
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Déplacement et recherche
+# ----------------------------------
 
-# ⚠️ EXPÉRIMENTAL : Fait défiler l'écran vers le bas
+# Fait défiler l'écran vers le bas
 move_down = "S|DOWN"
 
-# ⚠️ EXPÉRIMENTAL : Fait défiler l'écran vers la gauche
+# Fait défiler l'écran vers la gauche
 move_left = "A|LEFT"
 
-# ⚠️ EXPÉRIMENTAL : Fait défiler l'écran vers la droite
+# Fait défiler l'écran vers la droite
 move_right = "D|RIGHT"
 
-# ⚠️ EXPÉRIMENTAL : Fait défiler l'écran vers le haut
+# Fait défiler l'écran vers le haut
 move_up = "W|UP"
 
-# ⚠️ EXPÉRIMENTAL : Affiche l'écran de recherche des signets
+# Affiche l'écran de recherche des signets
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPÉRIMENTAL : Empêcher les touches de déplacement standard de fonctionner
+# Empêcher les touches de déplacement standard de fonctionner
 disable_move_keys = false
 
-# ⚠️ EXPÉRIMENTAL : Empêcher les bannières toast standard de fonctionner
+# Empêcher les bannières toast standard de fonctionner
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

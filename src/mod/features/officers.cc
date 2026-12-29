@@ -233,11 +233,28 @@ int64_t BelowDeckShipLevel(TargetData* target)
   return target->TargetLevel();
 }
 
-// One below decks seat of a ship: its officer, if any, and the ship level that unlocks it.
+// A copy of one of the game's tiles, whose widgets never subscribe to what they are bound to. A subscribed widget that
+// is destroyed before it was ever active stays subscribed, and then throws in the game's server update every frame,
+// which stops ships, stations and the rest from updating. The mod makes its rows again when what they show changes.
+template <typename T> T* CopyBelowDeckTile(T* original, unity::Transform* parent)
+{
+  auto* copy = unity::Instantiate(original, parent);
+  auto* rect = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
+  if (!rect)
+    return nullptr;
+  for (auto* widget : il2cpp::Items(rect->gameObject()->GetComponentsInChildren<AnyWidget>(true)))
+    widget->SetIsReactive(false);
+  return copy;
+}
+
+// One below decks seat of a ship: its officer, if any, and the ship level that unlocks it. The officer's level and
+// rank are kept so that a seat differs after an upgrade.
 struct BelowDeckSeat {
   Officer* officer      = nullptr;
   bool     locked       = false;
   int32_t  unlock_level = 0;
+  int32_t  level        = 0;
+  int32_t  rank         = 0;
 
   bool operator==(const BelowDeckSeat&) const = default;
 };
@@ -264,7 +281,10 @@ std::vector<BelowDeckSeat> BelowDeckSeats(il2cpp::List<Officer*>* crew, HullSpec
     if (known ? unlock[i] < 0 : !officer)
       continue;
     const bool locked = unlock[i] >= 0 && level > 0 && unlock[i] > level;
-    seats.push_back({locked ? nullptr : officer, locked, unlock[i]});
+    if (locked)
+      officer = nullptr;
+    seats.push_back(
+        {officer, locked, unlock[i], officer ? officer->Level() : 0, officer ? officer->CurrentRank() : 0});
   }
   return seats;
 }
@@ -500,7 +520,7 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
       continue;
     // Its constructors read a ship or fleet the report does not have.
     auto* slot_context = il2cpp::Allocate<ForbiddenTechSlotContext>();
-    auto* copy         = slot_context ? unity::Instantiate(original, parent) : nullptr;
+    auto* copy         = slot_context ? CopyBelowDeckTile(original, parent) : nullptr;
     auto* copy_rect    = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!copy_rect)
       break;
@@ -589,7 +609,7 @@ const char* AddBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
                  row_pos.y - row_size.y - kBelowDeckTileGap});
   holder->gameObject()->SetActive(true);
   for (size_t i = 0; i < officers.size(); ++i) {
-    auto* copy = unity::Instantiate(tile, holder);
+    auto* copy = CopyBelowDeckTile(tile, holder);
     auto* spot = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!spot)
       return "a below decks officer tile could not be created";
@@ -778,6 +798,11 @@ struct FleetBelowDeckRow {
     il2cpp::GcHandle rect;
     unity::Vector2   position;
   };
+  // One of the action bar's buttons, and whether it was shown when the screen was laid out.
+  struct Action {
+    il2cpp::GcHandle object;
+    bool             shown;
+  };
 
   il2cpp::GcHandle              widget;
   il2cpp::GcHandle              holder;
@@ -785,6 +810,7 @@ struct FleetBelowDeckRow {
   // The button over the tiles that takes their clicks.
   il2cpp::GcHandle              cover;
   std::vector<Moved>            moved;
+  std::vector<Action>           actions;
   // The fleet and seats the row shows, held weakly, so a refresh that changes neither keeps it.
   il2cpp::GcHandle              fleet;
   std::vector<BelowDeckSeat>    seats;
@@ -808,10 +834,26 @@ struct FleetBelowDeckRow {
     holder.Reset();
     tiles.clear();
     cover.Reset();
+    actions.clear();
     fleet.Reset();
     seats.clear();
     placed        = false;
     settle_frames = start_frames = 0;
+  }
+  // The action bar shows other buttons than it was laid out for: a docked, a warping and a mining ship each have their
+  // own. With none shown, the bar or the whole screen is hidden, and the layout stays for when it is back.
+  bool ActionsChanged() const
+  {
+    bool any = false, changed = false;
+    for (const auto& action : actions) {
+      auto* object = action.object.Get<unity::GameObject>();
+      if (!unity::Alive(object))
+        continue;
+      const bool shown = object->activeInHierarchy();
+      any |= shown;
+      changed |= shown != action.shown;
+    }
+    return any && changed;
   }
   // Puts back what was moved.
   void Restore()
@@ -953,20 +995,30 @@ const char* AddFleetBelowDeckRow(FleetBelowDeckRow& row, FleetOfficersWidget* wi
   std::vector<unity::RectTransform*>          buttons;
   std::vector<FleetBelowDeckArea::Corners>    button_corners;
   float                                       row_top = -1e9f;
-  for (auto* button : il2cpp::Items(bar ? bar->gameObject()->GetComponentsInChildren<unity::Button>(false) : nullptr)) {
+  float                                       button_height = 0;
+  row.actions.clear();
+  for (auto* button : il2cpp::Items(bar ? bar->gameObject()->GetComponentsInChildren<unity::Button>(true) : nullptr)) {
     auto* rect = unity::Alive(button) ? BelowDeckRectOf(button) : nullptr;
     if (!rect)
+      continue;
+    const bool shown = rect->gameObject()->activeInHierarchy();
+    row.actions.push_back({il2cpp::GcHandle::Weak(rect->gameObject()), shown});
+    if (!shown)
       continue;
     const auto corners = FleetBelowDeckCorners(rect, space);
     if (corners.second.x - corners.first.x > width && corners.second.y <= bridge.bottom) {
       buttons.push_back(rect);
       button_corners.push_back(corners);
-      row_top = std::max(row_top, corners.second.y);
+      if (corners.second.y > row_top) {
+        row_top       = corners.second.y;
+        button_height = corners.second.y - corners.first.y;
+      }
     }
   }
+  // Buttons side by side need not line up exactly: a mining ship's LOCATE sits slightly under its RECALL.
   FleetBelowDeckArea button_row;
   for (const auto& corners : button_corners)
-    if (corners.second.y >= row_top - 1)
+    if (corners.second.y >= row_top - button_height / 2)
       button_row.Add(corners);
   static bool reported_buttons = false;
   if (button_row.Empty() && !std::exchange(reported_buttons, true))
@@ -1030,7 +1082,7 @@ const char* AddFleetBelowDeckRow(FleetBelowDeckRow& row, FleetOfficersWidget* wi
                 {(bridge.left + bridge.right - row_width) / 2, bridge.bottom - row_gap});
   holder->gameObject()->SetActive(true);
   for (size_t i = 0; i < seats.size(); ++i) {
-    auto* copy = unity::Instantiate(source, holder);
+    auto* copy = CopyBelowDeckTile(source, holder);
     auto* spot = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!spot)
       return "a below decks officer tile could not be created";
@@ -1088,6 +1140,13 @@ void FleetBelowDecksFrame(bool enabled)
   std::erase_if(fleet_below_deck_rows, [](const FleetBelowDeckRow& row) { return !unity::Alive(row.Widget()); });
   for (auto& row : fleet_below_deck_rows) {
     auto* widget = row.Widget();
+    if (row.placed && row.ActionsChanged()) {
+      auto* fleet = widget->Context();
+      row.ClearOfficers();
+      row.fleet         = il2cpp::GcHandle::Weak(fleet);
+      row.seats         = FleetBelowDeckSeats(widget);
+      row.settle_frames = kBelowDeckSettleFrames;
+    }
     if (row.settle_frames > 0 && --row.settle_frames == 0) {
       if (const char* failure = AddFleetBelowDeckRow(row, widget)) {
         row.ClearOfficers();

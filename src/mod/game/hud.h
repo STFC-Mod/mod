@@ -62,6 +62,32 @@ struct HudAllianceAndNewsViewController : il2cpp::Object {
   { return Field<"_chestPromotion", unity::Component*>(); }
 };
 
+struct SectionChangeAction : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.SectionChange", "SectionChangeAction">;
+
+  SectionID sectionID()
+  { return Get<"SectionID", SectionID>(); }
+};
+
+// What a corner button is bound to.
+struct ThumbActionContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.HUD", "ThumbActionContext">;
+
+  // Declared as an interface, ISectionChangeAction.
+  SectionChangeAction* action()
+  {
+    auto* action = Field<"_action", il2cpp::Object*>();
+    return action ? action->As<SectionChangeAction>() : nullptr;
+  }
+};
+
+struct SectionChangeActionWidget : Widget<il2cpp::Object> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.SectionChange", "SectionChangeActionWidget">;
+
+  unity::Button* button()
+  { return Field<"_button", unity::Button*>(); }
+};
+
 // The large and small button in a bottom corner of the HUD: Alliance and Inbox on the left, the view buttons on the
 // right. One instance for each corner.
 struct ThumbMenuViewController : unity::Behaviour {

@@ -83,9 +83,9 @@ int main()
     Check(Config::Get().patches.uiscalehooks, "generated settings activate default hooks");
     auto       generated = toml::parse_file((directory / config_name).string());
     const auto vars      = toml::parse_file((directory / vars_name).string());
-    Check(!generated["shortcuts"]["cycle_mining_preview"]
-              && vars["shortcuts"]["cycle_mining_preview"].value_or(std::string{}) == "V | MOUSE2",
-          "first-run settings leave the mining shortcut inherited");
+    Check(!generated["shortcuts"]["cycle_mining_preview"] && !vars["shortcuts"]["cycle_mining_preview"],
+          "first-run settings leave the experimental mining shortcut out");
+    generated["control"].as_table()->insert_or_assign("enable_experimental", true);
     generated["shortcuts"].as_table()->insert_or_assign("action_view", "F9");
     {
       std::ofstream file(directory / config_name);
@@ -193,6 +193,23 @@ int main()
     write_bytes(initial + "mirror_space_timer = false\n");
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
+
+    const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
+    const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
+    write_bytes("[ui]\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "orbit Galaxy defaults to the game's button");
+    Check(galaxy && mod_settings::SetChoice(*galaxy, 1) && galaxy_is(OrbitGalaxyButton::kMod),
+          "orbit Galaxy can switch to the mod's shortcut live");
+    write_bytes("[ui]\norbit_galaxy_button = \"Mod\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "file can select the mod's Galaxy shortcut");
+    write_bytes("[ui]\norbit_galaxy_button = \"other\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "an unknown Galaxy choice uses the default");
+    write_bytes("[ui]\norbit_galaxy_shortcut = false\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the old Galaxy switch still selects the game");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "the old Galaxy switch still selects the mod");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\norbit_galaxy_button = \"game\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the new Galaxy choice overrides the old switch");
 
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");
@@ -358,9 +375,9 @@ int main()
     Check(Config::SetSaveSettings(false) && mod_settings::SetKeys(hotkeys_off, {}) && Config::Reload()
               && mod_settings::KeysText(hotkeys_off) == "None" && ReadConfigText(path).contains("\"F4\""),
           "an unsaved shortcut lasts for the session without touching the file");
-    const auto& lookup = *mod_settings::FindRow("mod.shortcuts.show_lookup");
-    Check(mod_settings::KeysText(lookup) == "Off" && !mod_settings::KeysOff(lookup).empty()
-              && mod_settings::IsDefault(lookup) && !mod_settings::SetKeys(lookup, Shortcut::ParseChords("F4"))
+    const auto& mining = *mod_settings::FindRow("mod.shortcuts.cycle_mining_preview");
+    Check(mod_settings::KeysText(mining) == "Off" && !mod_settings::KeysOff(mining).empty()
+              && mod_settings::IsDefault(mining) && !mod_settings::SetKeys(mining, Shortcut::ParseChords("F4"))
               && Config::SetSaveSettings(true),
           "a shortcut whose group is off cannot be changed");
     write_bytes("[graphics]\nui_scale = \"big\"\n");

@@ -49,6 +49,8 @@
     "always": "Sempre",
     "never": "Nunca",
     "native": "Original",
+    "game": "Jogo",
+    "mod": "Mod",
     "expanded": "Expandido",
     "compact": "Compacto",
     "threshold": "Limite",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menu orbital esquerdo",
         "help": "Troca os botões Aliança e Caixa de entrada por um botão que abre um anel de atalhos."
+      },
+      "orbit_galaxy_button": {
+        "label": "Botão Galáxia do menu orbital",
+        "help": "Jogo funciona como o botão Galáxia do próprio jogo. Mod funciona como o atalho de galáxia (G)."
       },
       "orbit_menu_right": {
         "label": "Menu orbital direito",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (reinício)",
+    "experimental": "Esta configuração é experimental e ainda não tem efeito. Defina enable_experimental = true em [control] no arquivo de configurações para usá-la.",
     "default": "Padrão: {{value}}",
     "at_once": "Vale na hora.",
     "when_reopened": "Vale na próxima vez que a tela afetada for aberta.",
@@ -1139,12 +1146,15 @@
     "commanders": "COMANDANTES",
     "coordinates": "COORDENADAS",
     "settings": "CONFIGURAÇÕES",
+    "home": "BASE",
     "system": "SISTEMA",
     "galaxy": "GALÁXIA",
     "exterior": "EXTERIOR",
     "interior": "INTERIOR",
     "haven": "HAVEN",
-    "off": "NÃO"
+    "off": "NÃO",
+    "on": "SIM",
+    "attack_queue": "FILA DE ATAQUE"
   },
   "tips": {
     "customize": "Você sabia? Dá para personalizar as predefinições de zoom, os atalhos e a escala da interface no arquivo de configurações do mod da comunidade, do seu jeito de jogar.",
