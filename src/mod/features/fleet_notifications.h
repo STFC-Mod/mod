@@ -69,30 +69,35 @@ public:
 
   void Push(uint32_t events, Clock::time_point now)
   {
+    DropAfterStall(now);
     for (const auto& alert : kAlerts)
-      if ((events & alert.event)
-          && std::ranges::none_of(pending_, [&](const Pending& item) { return item.alert == &alert; }))
-        pending_.push_back({&alert, now + std::chrono::seconds(3)});
+      if ((events & alert.event) && !std::ranges::contains(pending_, &alert))
+        pending_.push_back(&alert);
   }
 
   const Alert* Take(uint32_t enabled, Clock::time_point now)
   {
-    std::erase_if(pending_, [&](const Pending& item) { return !(enabled & item.alert->event) || now >= item.expires; });
+    DropAfterStall(now);
+    std::erase_if(pending_, [&](const Alert* alert) { return !(enabled & alert->event); });
     if (pending_.empty() || now < next_)
       return nullptr;
-    const auto* alert = pending_.front().alert;
+    const auto* alert = pending_.front();
     pending_.erase(pending_.begin());
     next_ = now + std::chrono::milliseconds(500);
     return alert;
   }
 
 private:
-  struct Pending {
-    const Alert*      alert;
-    Clock::time_point expires;
-  };
-  std::vector<Pending> pending_;
-  Clock::time_point    next_{};
+  void DropAfterStall(Clock::time_point now)
+  {
+    if (now - last_ >= std::chrono::seconds(3))
+      pending_.clear();
+    last_ = now;
+  }
+
+  std::vector<const Alert*> pending_;
+  Clock::time_point         last_{};
+  Clock::time_point         next_{};
 };
 
 // Only the distinctions needed for alert transitions. Unknown reads reset a slot instead.

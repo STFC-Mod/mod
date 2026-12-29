@@ -409,6 +409,14 @@ void FleetAlertDelivery()
   cues.Push(kDocked, now + 2s);
   Check(!cues.Take(kDocked, now + 5s), "stale sounds expire");
 
+  constexpr uint32_t all = kSystem | kDestination | kMining | kDocked | kRepaired | kOpc;
+  cues.Push(all, now + 6s);
+  uint32_t played = 0;
+  for (auto elapsed = 200ms; elapsed <= 3200ms; elapsed += 200ms)
+    if (const auto* cue = cues.Take(all, now + 6s + elapsed))
+      played |= cue->event;
+  Check(played == all, "a steady five frames per second drains all six cues");
+
   fleet_opc::SampleCache cache;
   const auto             sample = [&](int64_t ms, bool over, Selection enabled) {
     if (miner.NeedsFreshCargo(2, enabled))
