@@ -223,6 +223,10 @@ enum class Stream {
   kCompletedMissions,
   // Static acceptance requirements of the mission specs the client receives, one record per spec.
   kMissionRequirements,
+  // The missions in the player's own archive, one record: the whole list.
+  kArchivedMissions,
+  // How far the player is in each open mission, one record: the whole list.
+  kMissionProgress,
   kOfficers,
   kProfile,
   kResearch,
@@ -515,6 +519,8 @@ constexpr int32_t TranslationKeyHash(std::string_view key)
   h ^= h >> 16;
   return static_cast<int32_t>(h);
 }
+// The player's archived missions as a JSON array of ids, read on the game thread.
+void ProcessArchivedMissions(const Input& input);
 // The own alliance's league and level from an AllianceDetails response; needs the own profile to have been read.
 void ProcessAllianceLeague(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.

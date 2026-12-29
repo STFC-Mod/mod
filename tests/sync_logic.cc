@@ -229,6 +229,42 @@ void AwayAndEmerald()
   Process(EntityGroup::Kind::AllianceGetGameProperties, unclaimed);
   Check(Send(target) == json::parse(R"([{"type":"emerald_chain","level":-1}])"), "no claimed tier is level -1");
 }
+void MissionStatus()
+{
+  auto options           = SyncTargetConfig{};
+  options.url            = "http://example.invalid";
+  options.mission_status = true;
+  Delivery target;
+  target.Configure(options);
+  const auto archive = [](const char* ids) { ProcessArchivedMissions({store.Generation(), ids}); };
+  archive("[30,10]");
+  Check(Send(target) == json::parse(R"([{"type":"archived_mission","mid":10},{"type":"archived_mission","mid":30}])"),
+        "archived missions wire fixture");
+  archive("[10,30]");
+  archive("not JSON");
+  Check(!target.Next(store, now), "an unchanged or malformed archive sends nothing");
+  archive("[]");
+  Check(Send(target) == json::parse(R"([{"type":"archived_mission","mid":null}])"), "an empty archive is reported");
+
+  game::ActiveMissionsResponse response;
+  auto*                        mission = response.add_activemissions();
+  mission->set_id(7);
+  mission->set_state(game::MISSIONSTATE_INPROGRESS);
+  mission->add_objectivehistory(71);
+  mission->mutable_activeobjective()->set_id(72);
+  mission->mutable_activeobjective()->set_state(game::OBJECTIVESTATE_ACTIVE);
+  mission->mutable_activeobjective()->set_currentcountervalue(3);
+  Process(EntityGroup::Kind::ActiveMissions, response);
+  Check(Send(target) == json::parse(R"([{"type":"mission_progress","mid":7,"state":1,"objective":72,"objective_state":1,
+                               "counter":3,"history":[71]}])"),
+        "mission progress wire fixture");
+  Check(!target.Next(store, now), "the list of open missions is another option's");
+  mission->mutable_activeobjective()->set_currentcountervalue(4);
+  Process(EntityGroup::Kind::ActiveMissions, response);
+  Check(!target.Next(store, now), "progress waits for its minute");
+  now += std::chrono::seconds(60);
+  Check(Send(target)[0]["counter"] == 4, "progress is sent after a minute");
+}
 void MissionRequirements()
 {
   auto                       target = Target();
@@ -320,6 +356,7 @@ void EmptyAndRemoved()
   game::ActiveMissionsResponse active;
   Process(EntityGroup::Kind::ActiveMissions, active);
   Check(Send(target) == json::parse(R"([{"type":"active_mission","mid":null}])"), "empty active mission sentinel");
+  Check(Send(target) == json::parse(R"([{"type":"mission_progress","mid":null}])"), "empty mission progress sentinel");
   game::AwayAssignmentUserListResponse away;
   Process(EntityGroup::Kind::AwayAssignmentsList, away);
   auto upload = Take(target);
@@ -3179,6 +3216,7 @@ int main()
   run("presets", Presets);
   run("slot transports", SlotTransports);
   run("away and emerald", AwayAndEmerald);
+  run("mission status", MissionStatus);
   run("mission requirements", MissionRequirements);
   run("snapshots", Snapshots);
   run("removals", EmptyAndRemoved);

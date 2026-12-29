@@ -1159,6 +1159,9 @@ jobs = false
 # Sync mission acceptance requirement data.
 mission_requirements = false
 
+# Sync which open missions you archived in the game and how far you are in each open mission.
+mission_status = false
+
 # Do you want to sync mission data?
 missions = false
 
