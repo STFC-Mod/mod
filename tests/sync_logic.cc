@@ -208,11 +208,24 @@ void AwayAndEmerald()
   (*away.mutable_officerids())[2]                                = 0;
   (*away.mutable_parameters()->mutable_criticaltraitscores())[9] = 5;
   (*away.mutable_parameters()->mutable_criticaltraitscores())[7] = 6;
+  away.mutable_parameters()->set_rewardmultiplier(1.83f);
+  auto* reward = away.mutable_parameters()->add_rewards();
+  reward->set_type(game::INVENTORYITEMTYPE_INVENTORYRESOURCE);
+  reward->mutable_commonparams()->set_refid(50);
+  reward->set_count(6000);
+  auto* critical = away.mutable_parameters()->add_criticalrewards();
+  critical->set_type(game::INVENTORYITEMTYPE_INVENTORYRESOURCE);
+  critical->mutable_commonparams()->set_refid(51);
+  critical->set_count(600);
   Process(EntityGroup::Kind::AwayAssignmentsInstance, away);
   const auto records = Send(target);
   Check(records.size() == 1 && records[0]["aid"] == 4 && records[0]["officer_ids"] == json::parse("[10,30]")
             && records[0]["critical_trait_scores"] == json::parse(R"([{"tid":7,"score":6},{"tid":9,"score":5}])"),
         "away assignment lists go out in key order without empty slots");
+  Check(records[0]["reward_multiplier"] == 1.83
+            && records[0]["rewards"] == json::parse(R"([{"item_type":3,"refid":50,"count":6000}])")
+            && records[0]["critical_rewards"] == json::parse(R"([{"item_type":3,"refid":51,"count":600}])"),
+        "an away assignment carries its rewards and their multiplier");
   game::AllianceGamePropertiesResponse properties;
   auto*                                other = properties.add_properties();
   other->set_propertyname("other");
