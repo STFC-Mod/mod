@@ -53,6 +53,9 @@ struct FleetPress {
   { return primary || secondary || queue || queue_clear || recall || recall_cancel || repair; }
 };
 
+// Orbit has dismissed the map selection. A hidden course widget can still accept a press.
+bool awaiting_orbit_target = false;
+
 // Retry after hull data arrives, only for the fleet and target that received the press.
 struct DeferredFleetPress {
   FleetRetry       retry;
@@ -431,9 +434,12 @@ bool ActOnViewer(const FleetPress& pressed)
     return false;
   }
 
-  if (auto* node = unity::Newest<StarNodeObjectViewerWidget>();
-      node && node->Context()
-      && (!pressed.primary || !Config::Get().control.primary_requires_visible_target || TargetShown(node, pressed))) {
+  // A hidden system card can keep its context object after the selection in it has been cleared.
+  auto* node    = unity::Newest<StarNodeObjectViewerWidget>();
+  auto* context = node ? node->Context() : nullptr;
+  if (context && (TargetShown(node, pressed)
+                  || ((!pressed.primary || !Config::Get().control.primary_requires_visible_target)
+                      && (context->Poi() || context->TreeNode())))) {
     if (pressed.secondary) {
       node->OnViewButtonActivation();
       return true;
@@ -489,6 +495,17 @@ void ActOnSelectedFleet(FleetPress pressed, const DeferredFleetPress* replay = n
   // Only block Primary. The same press can still add a target or cancel warp.
   if (pressed.primary && Config::Get().control.primary_protects_queue && FleetHasQueuedActions(queue, fleet))
     pressed.primary = false;
+  if (awaiting_orbit_target && (pressed.primary || pressed.secondary || pressed.queue)) {
+    auto* sections = Hub::Sections();
+    auto* ui       = unity::Newest<NavigationInteractionUIViewController>();
+    auto* loader   = ui ? ui->objectViewerLoadAndShow() : nullptr;
+    if (sections && !sections->IsSectionChangeInProgress()
+        && ((loader && loader->activeViewer()) || (ui && ui->IsSetCourseVisible()))) {
+      awaiting_orbit_target = false;
+    } else {
+      pressed.primary = pressed.secondary = pressed.queue = false;
+    }
+  }
   if (!pressed.retry && pressed.primary && JoinWaveDefense())
     return;
   if (!fleet || !queue || !pressed.Any())
@@ -1028,6 +1045,30 @@ bool InstallQueueSwitch()
 bool TargetViewerShown()
 { return TargetViewers::AnyShown(); }
 
+void ClearOrbitTarget()
+{
+  awaiting_orbit_target = true;
+  pending_replay.reset();
+  ClearOccupiedInspection();
+  occupied_auto_open = {};
+
+  auto* section = NavigationSectionManager::Instance();
+  if (auto* navigation = unity::Alive(section) ? section->NavigationManager() : nullptr) {
+    navigation->ClearPoiToSelect();
+    navigation->HideInteraction();
+  }
+  // Hiding a card alone can leave a pending viewer or the previous POI available in the next view.
+  if (auto* ui = unity::Newest<NavigationInteractionUIViewController>()) {
+    if (auto* loader = ui->objectViewerLoadAndShow(); loader && (loader->activeViewer() || loader->activePOI()))
+      loader->HideAndReset();
+    ui->ClearPreviousPOI();
+    if (auto* context = ui->CanvasContext()) {
+      context->ClearPOI();
+      context->ClearTreeNode();
+    }
+  }
+}
+
 void RetireFleetReplay()
 {
   if (pending_replay) {
@@ -1039,6 +1080,7 @@ void RetireFleetReplay()
 
 void ResetFleetShortcuts()
 {
+  awaiting_orbit_target = false;
   ClearOccupiedInspection();
   occupied_auto_open = {};
   pending_replay.reset();

@@ -724,19 +724,21 @@ unity::Button* OrbitGameViewButton(const OrbitMenu& menu, SectionID section)
   return nullptr;
 }
 
-void OpenOrbitView(OrbitMenu& menu, Action destination, bool restore)
+void OpenOrbitView(OrbitMenu& menu, Action destination, bool restore, bool right_click = false)
 {
   if (menu.open)
     SetOrbitMenuOpen(menu, false);
+  const bool galaxy  = destination == Action::kShowGalaxy;
+  const auto section = galaxy ? SectionID::Navigation_Galaxy : SectionID::Navigation_System;
+  auto*      button  = restore ? nullptr : OrbitGameViewButton(menu, section);
+  if (button && (!unity::ActiveAndEnabled(button) || !button->IsInteractable()))
+    return;
+  if (right_click)
+    ClearOrbitTarget();
   if (restore) {
     OpenScreen(destination);
-    return;
-  }
-  const bool galaxy = destination == Action::kShowGalaxy;
-  const auto section = galaxy ? SectionID::Navigation_Galaxy : SectionID::Navigation_System;
-  if (auto* button = OrbitGameViewButton(menu, section)) {
-    if (unity::ActiveAndEnabled(button) && button->IsInteractable())
-      button->Press();
+  } else if (button) {
+    button->Press();
   } else if (galaxy) {
     OpenScreen(Action::kNativeShortcutGalaxy);
   } else {
@@ -800,6 +802,7 @@ void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
   if (pressed == kOrbitStationPress) {
     if (menu.open)
       SetOrbitMenuOpen(menu, false);
+    ClearOrbitTarget();
     OpenScreen(OrbitStationView(Hub::CurrentSection(), Config::Get().ui.orbit_station_interior_first));
     return;
   }
@@ -807,7 +810,7 @@ void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed)
     if (menu.right && Hub::IsInSystemOrGalaxyOrStarbase()) {
       const auto target = Hub::CurrentSection() == SectionID::Navigation_System ? Action::kShowGalaxy
                                                                               : Action::kShowSystem;
-      OpenOrbitView(menu, target, Config::Get().ui.orbit_right_click_restore_view);
+      OpenOrbitView(menu, target, Config::Get().ui.orbit_right_click_restore_view, true);
     }
     return;
   }
