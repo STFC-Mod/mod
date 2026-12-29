@@ -868,8 +868,9 @@ show_haven_building_name = true
 
 # Show a Claim All button in the left orbit menu (orbit_menu_left) that runs
 # one claim pass. It is green when there is something to claim and grey
-# otherwise, and appears once at least one switch below is on. To know that, the
-# mod loads the offers of the enabled sections in the background.
+# otherwise, with an hourglass while the pass runs. It appears once at least one
+# switch below is on. To know what there is to claim, the mod loads the offers of
+# the enabled sections in the background.
 auto_bulk_claim_button = true
 
 # A claim pass, started by the button or the auto_bulk_claim shortcut, works from

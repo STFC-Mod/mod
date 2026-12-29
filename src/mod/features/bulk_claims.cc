@@ -1242,6 +1242,9 @@ bool BulkClaimsReady()
   return bulk_status.available && bulk_phase == BulkPhase::kIdle;
 }
 
+bool BulkClaimsRunning()
+{ return bulk_phase != BulkPhase::kIdle; }
+
 bool BulkClaimSuppressesPresentation()
 { return bulk_presenting_own_rewards; }
 

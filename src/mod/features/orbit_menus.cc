@@ -59,6 +59,7 @@ enum class OrbitIcon : int32_t {
   // The inside of the game's round button in greys, light to dark, for a colour to tint.
   Disc        = 14,
   AttackQueue = 15,
+  Hourglass   = 16,
 };
 
 // One of the game's own texts, and the English shown when its locale has no such text.
@@ -187,6 +188,9 @@ struct OrbitBadge {
   size_t           item;
 };
 
+// What the Claim All button shows.
+enum class OrbitClaims { Nothing, Ready, Running };
+
 struct OrbitMenu {
   int32_t id    = 0;
   bool    right = false;
@@ -213,7 +217,7 @@ struct OrbitMenu {
   float                                  progress = 0.0f;
   SectionID                              opened_in{};
   std::optional<InstantWarpConfirmation> warp_shown;
-  std::optional<bool>                    claims_shown;
+  std::optional<OrbitClaims>             claims_shown;
   std::optional<bool>                    queue_shown;
 };
 
@@ -279,11 +283,12 @@ unity::Sprite* OrbitIconSprite(OrbitIcon icon)
   if (!sheet.Load(g_embeddedOrbitIcons, g_embeddedOrbitIcons_SIZE, true))
     return nullptr;
   constexpr int   kColumns = 4;
+  constexpr int   kRows    = 5;
   constexpr float kCell    = 128.0f;
   const int       cell     = std::to_underlying(icon);
   // Unity counts a texture's rows from the bottom.
   const unity::Rect area{.x      = kCell * static_cast<float>(cell % kColumns),
-                         .y      = kCell * static_cast<float>(kColumns - 1 - cell / kColumns),
+                         .y      = kCell * static_cast<float>(kRows - 1 - cell / kColumns),
                          .width  = kCell,
                          .height = kCell};
   return unity::Sprite::Create(sheet.Texture(), area, {0.5f, 0.5f});
@@ -573,20 +578,26 @@ void ShowOrbitWarp(OrbitMenu& menu)
   button.label.Get<unity::TMP_Text>()->SetText(OrbitWarpWords(answer));
 }
 
-// Colours the Claim All button by whether there is something to claim, and takes presses only then.
-void ShowOrbitClaims(OrbitMenu& menu, bool ready)
+// Colours the Claim All button by whether there is something to claim, and takes presses only then. An hourglass
+// replaces its icon while a pass runs.
+void ShowOrbitClaims(OrbitMenu& menu, OrbitClaims state)
 {
-  if (!menu.claims || menu.claims_shown == ready)
+  if (!menu.claims || menu.claims_shown == state)
     return;
-  menu.claims_shown  = ready;
-  const auto  item   = std::ranges::find(menu.items, Action::kAutoBulkClaim, &OrbitItem::action);
-  const auto& button = menu.buttons[static_cast<size_t>(item - menu.items.begin())];
-  auto*       tint   = button.tint.Get<unity::Image>();
+  const bool  ready   = state == OrbitClaims::Ready;
+  const bool  running = state == OrbitClaims::Running;
+  const auto  item    = std::ranges::find(menu.items, Action::kAutoBulkClaim, &OrbitItem::action);
+  const auto& button  = menu.buttons[static_cast<size_t>(item - menu.items.begin())];
+  auto*       tint    = button.tint.Get<unity::Image>();
+  auto*       icon    = button.icon.Get<unity::Image>();
+  if (running || menu.claims_shown == OrbitClaims::Running)
+    icon->SetSprite(OrbitIconSprite(running ? OrbitIcon::Hourglass : item->icon));
   tint->gameObject()->SetActive(true);
   tint->SetColor(ready ? kOrbitGreen : kOrbitGrey);
   button.button.Get<unity::Button>()->SetInteractable(ready);
-  button.icon.Get<unity::Image>()->SetColor(ready ? kOrbitWhite : kOrbitFaded);
-  button.label.Get<unity::TMP_Text>()->SetColor(ready ? kOrbitWhite : kOrbitFaded);
+  icon->SetColor(ready || running ? kOrbitWhite : kOrbitFaded);
+  button.label.Get<unity::TMP_Text>()->SetColor(ready || running ? kOrbitWhite : kOrbitFaded);
+  menu.claims_shown = state;
 }
 
 // Colours the attack queue button by whether the queue is on.
@@ -783,7 +794,7 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     return;
   }
   if (item.action == Action::kAutoBulkClaim) {
-    // Stays open: the button turns grey while the claims run.
+    // Stays open: the button shows an hourglass while the claims run.
     StartBulkClaims();
     return;
   }
@@ -801,9 +812,9 @@ void RunOrbitItem(OrbitMenu& menu, const OrbitItem& item)
     OpenScreen(*item.action);
 }
 
-void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed, bool claims_ready)
+void UpdateOrbitMenu(OrbitMenu& menu, std::optional<int> pressed, OrbitClaims claims)
 {
-  ShowOrbitClaims(menu, claims_ready);
+  ShowOrbitClaims(menu, claims);
   if (menu.open) {
     auto* sections = Hub::Sections();
     if (!CanvasController::OnScreen(menu.corner.Get<ThumbMenuViewController>()) || !sections
@@ -856,6 +867,9 @@ void OrbitMenusFrame()
   const bool ready =
       std::ranges::any_of(orbit_menus, [](const auto& menu) { return menu.claims && unity::Alive(menu.host.Get()); })
       && BulkClaimsReady();
+  const auto claims_state = BulkClaimsRunning() ? OrbitClaims::Running
+                            : ready             ? OrbitClaims::Ready
+                                                : OrbitClaims::Nothing;
   for (auto& menu : orbit_menus) {
     const bool on          = allowed && !menu.failed && (menu.right ? right : left);
     const bool built       = unity::Alive(menu.host.Get());
@@ -866,7 +880,7 @@ void OrbitMenusFrame()
         SetOrbitMenuOpen(menu, false);
       RemoveOrbitMenu(menu);
     } else if (built) {
-      UpdateOrbitMenu(menu, press && press->menu == menu.id ? std::optional(press->part) : std::nullopt, ready);
+      UpdateOrbitMenu(menu, press && press->menu == menu.id ? std::optional(press->part) : std::nullopt, claims_state);
     } else if (on && !BuildOrbitMenu(menu, with_claims)) {
       menu.failed = true;
       menu.buttons.clear();

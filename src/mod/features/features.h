@@ -90,6 +90,8 @@ bool BulkClaimButtonWanted();
 // Whether a pass would claim something now. Each call moves the check behind it on, so call it once per frame while
 // the button exists.
 bool BulkClaimsReady();
+// Whether a pass is running.
+bool BulkClaimsRunning();
 // True while a pass runs, and for a while after it claims the Independent Archive: reward screens that the pass
 // causes are skipped. The shop hooks that show them check this.
 bool BulkClaimSuppressesPresentation();
