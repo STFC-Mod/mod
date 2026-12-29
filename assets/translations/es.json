@@ -49,6 +49,8 @@
     "always": "Siempre",
     "never": "Nunca",
     "native": "Original",
+    "game": "Juego",
+    "mod": "Mod",
     "expanded": "Ampliado",
     "compact": "Compacto",
     "threshold": "Umbral",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menú orbital izquierdo",
         "help": "Sustituye los botones Alianza y Buzón por uno que abre un anillo de accesos."
+      },
+      "orbit_galaxy_button": {
+        "label": "Botón Galaxia del menú orbital",
+        "help": "Juego funciona como el botón Galaxia del propio juego. Mod funciona como el atajo de galaxia (G)."
       },
       "orbit_menu_right": {
         "label": "Menú orbital derecho",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (reinicio)",
+    "experimental": "Este ajuste es experimental y aún no tiene efecto. Pon enable_experimental = true en [control] en el archivo de ajustes para usarlo.",
     "default": "Predeterminado: {{value}}",
     "at_once": "Se aplica al momento.",
     "when_reopened": "Se aplica la próxima vez que se abra la pantalla que cambia.",
@@ -1139,12 +1146,15 @@
     "commanders": "COMANDANTES",
     "coordinates": "COORDENADAS",
     "settings": "AJUSTES",
+    "home": "BASE",
     "system": "SISTEMA",
     "galaxy": "GALAXIA",
     "exterior": "EXTERIOR",
     "interior": "INTERIOR",
     "haven": "HAVEN",
-    "off": "NO"
+    "off": "NO",
+    "on": "SÍ",
+    "attack_queue": "COLA DE ATAQUE"
   },
   "tips": {
     "customize": "¿Lo sabías? Puedes personalizar los preajustes de zoom, los atajos y la escala de la interfaz en el archivo de ajustes del mod de la comunidad para adaptarlo a tu estilo de juego.",

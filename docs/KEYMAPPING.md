@@ -78,6 +78,8 @@ Enable **Protect queue from primary action** in Mod Settings or set
 You can still add targets, clear the queue and cancel warp, even with a shared key like `SPACE`.
 The game handles any queue changes caused by warping or cancelling warp.
 
+The occupied-node mining preview is experimental: it and its shortcut need `[control].enable_experimental = true`.
+
 On a mining node occupied by another player, the mining preview shortcut opens the ship's cargo, then cycles through
 ship strength and back to the node's own mining card. Set `[ui].mining_preview_cargo_first` to `false` to show ship
 strength before cargo. The shortcut follows `action_view` by default, including custom bindings. You can bind it
@@ -129,13 +131,11 @@ These require `[control].hotkeys_extended = true`, which is the default.
 | Action | Default | Setting |
 | --- | --- | --- |
 | Alliance, Bookmarks | `ALT-'`, `B` | `show_alliance`, `show_bookmarks` |
+| Alliance Help, Alliance Armada, Lookup | `SHIFT-'`, `CTRL-'`, `L` | `show_alliance_help`, `show_alliance_armada`, `show_lookup` |
 | Save zoom preset 1 to 5 | `SHIFT-F1` to `SHIFT-F5` | `set_zoom_preset1` to `set_zoom_preset5` |
 | Save current zoom as default | `CTRL-=` | `set_zoom_default` |
 | Toggle locate, recall while previews are open | `CTRL-R`, `CTRL-T` | `toggle_preview_locate`, `toggle_preview_recall` |
 | Toggle default, player, station, hostile, armada cargo | `ALT-1` to `ALT-5` | `toggle_cargo_default`, `toggle_cargo_player`, `toggle_cargo_station`, `toggle_cargo_hostile`, `toggle_cargo_armada` |
-
-Alliance Help, Alliance Armada, and Lookup also require `[control].enable_experimental = true`.
-Their defaults are `SHIFT-'`, `CTRL-'`, and `L`, with settings `show_alliance_help`, `show_alliance_armada`, and `show_lookup`.
 
 ### Session and diagnostics
 

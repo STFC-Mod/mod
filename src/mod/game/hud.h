@@ -69,6 +69,18 @@ struct SectionChangeAction : il2cpp::Object {
   { return Get<"SectionID", SectionID>(); }
 };
 
+// What a corner button is bound to.
+struct ThumbActionContext : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.HUD", "ThumbActionContext">;
+
+  // Declared as an interface, ISectionChangeAction.
+  SectionChangeAction* action()
+  {
+    auto* action = Field<"_action", il2cpp::Object*>();
+    return action ? action->As<SectionChangeAction>() : nullptr;
+  }
+};
+
 struct SectionChangeActionWidget : Widget<il2cpp::Object> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.SectionChange", "SectionChangeActionWidget">;
 

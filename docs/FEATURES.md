@@ -22,7 +22,7 @@ Features depend on the game client. A client update can break a hook until the m
 | Haven | Extend camera range while keeping road surfaces above the ground. `graphics.haven_zoom = 0.0` uses the native range. |
 | Haven winter theme | Cover the Haven in snow, with frozen water, Christmas trees, falling snowflakes and a snowstorm over locked ground. Set `graphics.use_haven_winter_theme = true`; only you see it. The mod paints the snow on buildings and roads itself while the Haven loads, which can keep the loading screen a few seconds longer. |
 | Fleet labels | Choose native, expanded, compact, or zoom-threshold detail separately for player and non-player fleets. Show the shortcut for selecting each of your ships in place of its dock letter in System View. |
-| Orbit menus | Replace the buttons in a bottom corner with one that opens a ring. The mod logo on the left opens shortcuts, including Alliance, Inbox and instant warp auto-confirm. The button on the right opens the System, Galaxy, Exterior, Interior and Haven views. Click anywhere else to close it. On by default; turn off **Left orbit menu** or **Right orbit menu** in **Settings → Mod Settings** to get the game's buttons back. |
+| Orbit menus | Replace the buttons in a bottom corner with one that opens a ring. The mod logo on the left opens shortcuts, including Alliance, Inbox, instant warp auto-confirm and the Kir'Shara attack queue, which is green while on and maroon while off. The button on the right opens the System, Galaxy, Exterior, Interior and Haven views, and Home shows your station in its system. Click anywhere else to close it. The game's buttons stay until you finish the opening tutorial. On by default; turn off **Left orbit menu** or **Right orbit menu** in **Settings → Mod Settings** to get the game's buttons back. |
 | Window and cursor | Resize the game window freely on Windows and control whether the game replaces the system cursor. |
 | Mod version | In **Settings → General**, copy the version with **Copy**. The mod logo beside it opens a popup about the mod, with links to Discord and GitHub, the Discord helpers and the contributors. |
 | Save changes to TOML | In **Settings → Mod Settings**, turn this on to save future edits to the active profile. The switch is off by default and saves its own position. Earlier temporary changes last for the session. Editing the timer key in TOML takes precedence on reload. |
@@ -43,7 +43,8 @@ F11 does not toggle borderless mode in this build.
 - Clear text focus with Escape and control whether Escape opens the exit prompt, including an optional double press.
 
 Extended shortcuts add controls such as cargo toggles and zoom-preset saving.
-Experimental shortcuts require both extended and experimental controls to be enabled.
+Features that are not complete yet need `[control].enable_experimental = true`: keeping the camera free when selecting a
+target, and the occupied-node mining preview with its shortcut.
 The [shortcut reference](KEYMAPPING.md) lists the defaults.
 
 ## Combat, cargo, and fleets
@@ -85,7 +86,7 @@ Other options show the newest Haven help-history entries first, limit ads to the
 
 ## Banners and audio
 
-- Hide selected banner types or use the experimental global banner switch.
+- Hide selected banner types or use the global banner switch.
 - Choose which banners to send to your desktop under **Mod Settings → Notifications → Windows Notifications** or
   **Mac Notifications**. On Mac, allow notifications for the game when prompted and check for banners while the game
   is in the background.

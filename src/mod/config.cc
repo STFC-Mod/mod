@@ -93,6 +93,12 @@ constexpr Choice<InstantWarpConfirmation> kInstantWarp[] = {
     {"right", InstantWarpConfirmation::kJump}, {"", InstantWarpConfirmation::kNone},
 };
 
+constexpr Choice<OrbitGalaxyButton> kOrbitGalaxyButton[] = {
+    {"game", OrbitGalaxyButton::kGame},
+    {"mod", OrbitGalaxyButton::kMod},
+    {"", OrbitGalaxyButton::kGame},
+};
+
 constexpr Choice<FleetLabelDetail> kFleetLabelDetail[] = {
     {"native", FleetLabelDetail::kNative},    {"expanded", FleetLabelDetail::kExpanded},
     {"compact", FleetLabelDetail::kCompact},  {"threshold", FleetLabelDetail::kThreshold},
@@ -857,7 +863,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   for (const auto& [key, member] : kPatches)
     r.Read("patches", key, patches.*member);
 
-  // [control] comes next: enable_experimental and hotkeys_extended decide which other settings are read.
+  // [control] comes next: enable_experimental and hotkeys_extended decide which shortcuts are read.
   r.Read("control", "kirshara_fixes", control.kirshara_fixes);
   // Once kirshara_fixes is set, leftover queue keys are not worth a warning.
   if (!r.Node("control", "kirshara_fixes"))
@@ -1019,7 +1025,14 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "tech_search", u.tech_search);
   r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
   r.Read("ui", "orbit_menu_right", u.orbit_menu_right);
-  r.ReadRenamed("ui", "orbit_menu_restore_view", "orbit_galaxy_shortcut", u.orbit_menu_restore_view);
+  // orbit_galaxy_shortcut was a switch for the same choice.
+  if (const auto shortcut = r.Node("ui", "orbit_galaxy_shortcut").value<bool>()) {
+    if (!r.Node("ui", "orbit_galaxy_button"))
+      spdlog::warn("deprecated config value ui.orbit_galaxy_shortcut; use ui.orbit_galaxy_button");
+    u.orbit_galaxy_button = *shortcut ? OrbitGalaxyButton::kMod : OrbitGalaxyButton::kGame;
+  }
+  r.Choose("ui", "orbit_galaxy_button", u.orbit_galaxy_button, kOrbitGalaxyButton);
+  r.Read("ui", "orbit_system_restore_view", u.orbit_system_restore_view);
   r.Read("ui", "orbit_right_click_restore_view", u.orbit_right_click_restore_view);
   r.Read("ui", "orbit_station_interior_first", u.orbit_station_interior_first);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);

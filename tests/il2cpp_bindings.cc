@@ -65,6 +65,25 @@ void KeyboardSnapshot()
   Require(!Key::Pressed(KeyCode::A) && !Key::Down(KeyCode::A), "return to idle clears held keys");
   Require(held_reads == 3 && down_reads == 3, "idle frame stays query-free");
 
+  any_held = any_down                            = true;
+  held_keys[std::to_underlying(KeyCode::Mouse1)] = true;
+  down_keys[std::to_underlying(KeyCode::Mouse1)] = true;
+  down_keys[std::to_underlying(KeyCode::Space)]  = true;
+  ++input_frame;
+  Key::Poll();
+  Require(Key::Down(KeyCode::Mouse1), "right press reaches the menu");
+  Key::ConsumeDown(KeyCode::Mouse1);
+  Key::Poll();
+  Require(!Key::Down(KeyCode::Mouse1) && Key::Down(KeyCode::Space), "only the consumed press skips shortcuts");
+  ++input_frame;
+  Key::Poll();
+  Require(Key::Down(KeyCode::Mouse1), "the next right press can trigger shortcuts");
+  any_held = any_down = false;
+  held_keys = {};
+  down_keys = {};
+  ++input_frame;
+  Key::Poll();
+
   // Navigation gestures have no Unity anyKey/anyKeyDown signal. They must survive an event arriving after the
   // current frame was polled, appear for one complete frame, and never turn the wheel click into a thumb button.
   Key::QueueNavigationMouse(3);

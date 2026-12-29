@@ -49,6 +49,8 @@
     "always": "Always",
     "never": "Never",
     "native": "Native",
+    "game": "Game",
+    "mod": "Mod",
     "expanded": "Expanded",
     "compact": "Compact",
     "threshold": "Threshold",
@@ -126,9 +128,13 @@
         "label": "Left orbit menu",
         "help": "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."
       },
-      "orbit_menu_restore_view": {
-        "label": "Restore last view from Orbit menu",
-        "help": "Restore the last Galaxy (G) or System (H) view when choosing it from the Orbit menu."
+      "orbit_galaxy_button": {
+        "label": "Orbit menu Galaxy button",
+        "help": "Game works like the game's own Galaxy button. Mod works like the Galaxy shortcut (G)."
+      },
+      "orbit_system_restore_view": {
+        "label": "Restore last System view from Orbit menu",
+        "help": "Restore the last System view (H) when choosing System from the Orbit menu."
       },
       "orbit_right_click_restore_view": {
         "label": "Restore last view on Orbit right-click",
@@ -1064,6 +1070,7 @@
   },
   "details": {
     "restart": "{{name}} (restart)",
+    "experimental": "This setting is experimental and has no effect yet. Set enable_experimental = true under [control] in the settings file to use it.",
     "default": "Default: {{value}}",
     "at_once": "Takes effect at once.",
     "when_reopened": "Takes effect when the screen it changes is next opened.",
@@ -1151,12 +1158,15 @@
     "commanders": "COMMANDERS",
     "coordinates": "COORDINATES",
     "settings": "SETTINGS",
+    "home": "HOME",
     "system": "SYSTEM",
     "galaxy": "GALAXY",
     "exterior": "EXTERIOR",
     "interior": "INTERIOR",
     "haven": "HAVEN",
-    "off": "OFF"
+    "off": "OFF",
+    "on": "ON",
+    "attack_queue": "ATTACK QUEUE"
   },
   "tips": {
     "customize": "Did you know? You can customize zoom presets, hotkeys, and UI scale in the community mod settings file to suit your playstyle.",

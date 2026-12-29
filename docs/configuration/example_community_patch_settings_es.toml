@@ -475,22 +475,22 @@ select_ship7 = "7"
 # Consulta select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Movimiento y búsqueda
+# -------------------------------
 
-# ⚠️ EXPERIMENTAL: Se desplaza hacia abajo por la pantalla
+# Se desplaza hacia abajo por la pantalla
 move_down = "S|DOWN"
 
-# ⚠️ EXPERIMENTAL: Se desplaza hacia la izquierda por la pantalla
+# Se desplaza hacia la izquierda por la pantalla
 move_left = "A|LEFT"
 
-# ⚠️ EXPERIMENTAL: Se desplaza hacia la derecha por la pantalla
+# Se desplaza hacia la derecha por la pantalla
 move_right = "D|RIGHT"
 
-# ⚠️ EXPERIMENTAL: Se desplaza hacia arriba por la pantalla
+# Se desplaza hacia arriba por la pantalla
 move_up = "W|UP"
 
-# ⚠️ EXPERIMENTAL: Muestra la pantalla de marcador->búsqueda
+# Muestra la pantalla de marcador->búsqueda
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPERIMENTAL: Impide que funcionen las teclas de movimiento estándar
+# Impide que funcionen las teclas de movimiento estándar
 disable_move_keys = false
 
-# ⚠️ EXPERIMENTAL: Impide que funcionen los avisos emergentes estándar
+# Impide que funcionen los avisos emergentes estándar
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

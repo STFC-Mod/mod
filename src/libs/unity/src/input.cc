@@ -81,6 +81,13 @@ namespace Key
   bool Down(KeyCode key)
   { return frame.Read(key, true); }
 
+  void ConsumeDown(KeyCode key)
+  {
+    frame.keys[1][std::to_underlying(key)] = false;
+    if (key == KeyCode::Mouse3 || key == KeyCode::Mouse4)
+      frame.navigation_mouse[std::to_underlying(key) - std::to_underlying(KeyCode::Mouse3)] = false;
+  }
+
   bool IsModified()
   {
     constexpr std::array kModifiers{KeyCode::LeftAlt,      KeyCode::LeftControl,  KeyCode::LeftShift,

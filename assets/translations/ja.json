@@ -49,6 +49,8 @@
     "always": "常に",
     "never": "表示しない",
     "native": "ゲーム標準",
+    "game": "ゲーム",
+    "mod": "Mod",
     "expanded": "詳細",
     "compact": "簡略",
     "threshold": "しきい値",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "左の軌道メニュー",
         "help": "同盟と受信箱のボタンを、ショートカットの輪を開く1つのボタンに置き換えます。"
+      },
+      "orbit_galaxy_button": {
+        "label": "軌道メニューの銀河ボタン",
+        "help": "「ゲーム」はゲーム本来の銀河ボタンと同じ動作、「Mod」は銀河ショートカット（G）と同じ動作です。"
       },
       "orbit_menu_right": {
         "label": "右の軌道メニュー",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}}（要再起動）",
+    "experimental": "この設定は試験的なもので、まだ効果がありません。使うには設定ファイルの [control] に enable_experimental = true を書いてください。",
     "default": "既定: {{value}}",
     "at_once": "すぐに反映されます。",
     "when_reopened": "対象の画面を次に開いたときに反映されます。",
@@ -1139,12 +1146,15 @@
     "commanders": "司令官",
     "coordinates": "座標",
     "settings": "設定",
+    "home": "ホーム",
     "system": "星系",
     "galaxy": "銀河",
     "exterior": "外観",
     "interior": "内部",
     "haven": "ヘイブン",
-    "off": "オフ"
+    "off": "オフ",
+    "on": "オン",
+    "attack_queue": "攻撃キュー"
   },
   "tips": {
     "customize": "ご存じですか？ コミュニティMODの設定ファイルで、ズームプリセット、ショートカット、表示倍率を自分の遊び方に合わせて変えられます。",

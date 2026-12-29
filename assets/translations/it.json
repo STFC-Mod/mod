@@ -49,6 +49,8 @@
     "always": "Sempre",
     "never": "Mai",
     "native": "Originale",
+    "game": "Gioco",
+    "mod": "Mod",
     "expanded": "Esteso",
     "compact": "Compatto",
     "threshold": "Soglia",
@@ -125,6 +127,10 @@
       "orbit_menu_left": {
         "label": "Menu orbitale sinistro",
         "help": "Sostituisce i pulsanti Alleanza e Posta con uno solo che apre un anello di scorciatoie."
+      },
+      "orbit_galaxy_button": {
+        "label": "Pulsante Galassia del menu orbitale",
+        "help": "Gioco funziona come il pulsante Galassia del gioco. Mod funziona come la scorciatoia Galassia (G)."
       },
       "orbit_menu_right": {
         "label": "Menu orbitale destro",
@@ -1052,6 +1058,7 @@
   },
   "details": {
     "restart": "{{name}} (riavvio)",
+    "experimental": "Questa impostazione è sperimentale e non ha ancora effetto. Imposta enable_experimental = true sotto [control] nel file delle impostazioni per usarla.",
     "default": "Predefinito: {{value}}",
     "at_once": "Ha effetto subito.",
     "when_reopened": "Ha effetto alla prossima apertura della schermata interessata.",
@@ -1139,12 +1146,15 @@
     "commanders": "COMANDANTI",
     "coordinates": "COORDINATE",
     "settings": "IMPOSTAZIONI",
+    "home": "BASE",
     "system": "SISTEMA",
     "galaxy": "GALASSIA",
     "exterior": "ESTERNO",
     "interior": "INTERNO",
     "haven": "HAVEN",
-    "off": "NO"
+    "off": "NO",
+    "on": "SÌ",
+    "attack_queue": "CODA ATTACCHI"
   },
   "tips": {
     "customize": "Lo sapevi? Puoi personalizzare zoom preimpostati, scorciatoie e scala dell'interfaccia nel file delle impostazioni della mod della comunità, secondo il tuo stile di gioco.",

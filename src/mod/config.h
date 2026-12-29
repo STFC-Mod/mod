@@ -121,6 +121,12 @@ enum class InstantWarpConfirmation {
   kJump,
 };
 
+// Whose Galaxy action the right orbit menu's Galaxy button runs.
+enum class OrbitGalaxyButton {
+  kGame,
+  kMod,
+};
+
 enum class FleetLabelDetail {
   kNative,
   kExpanded,
@@ -254,7 +260,9 @@ public:
     // Milliseconds within which pressing a ship's number again flies the camera to it.
     int select_timer = 500;
     // The repair shortcut also takes a repair's free speedup and spends speedups down to the free time.
-    bool repair_speedups     = true;
+    bool repair_speedups = true;
+    // Needed by features that are not complete yet: graphics.disable_target_camera_lock and the occupied-node mining
+    // preview. Their own settings are read as usual and only take effect with this on.
     bool enable_experimental = false;
   } control;
 
@@ -393,8 +401,10 @@ public:
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
     bool orbit_menu_left  = true;
     bool orbit_menu_right = true;
-    // Restore the last Galaxy or System view independently for the ring and the right corner button.
-    bool orbit_menu_restore_view        = false;
+    // The right menu's Galaxy button works like the game's own button, or like the mod's shortcut (G).
+    OrbitGalaxyButton orbit_galaxy_button = OrbitGalaxyButton::kGame;
+    // Restore System from the ring independently of Galaxy and right-click navigation.
+    bool orbit_system_restore_view        = false;
     bool orbit_right_click_restore_view = false;
     // Shift+right-click alternates station views. This picks the first view when away from the station.
     bool orbit_station_interior_first = false;

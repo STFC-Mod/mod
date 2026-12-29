@@ -124,6 +124,8 @@ bool SelectShipShortcuts();
 void RetireFleetReplay();
 // Discards deferred fleet actions and selection double taps at the reload boundary.
 void ResetFleetShortcuts();
+// Turns the action queue on or off, for this session.
+void ToggleActionQueue();
 // Select current and the queue switch. True when the key was used.
 bool FleetShortcuts();
 // The actions on the selected fleet and the open viewer. True when the key must not reach the game.

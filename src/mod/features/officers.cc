@@ -233,11 +233,28 @@ int64_t BelowDeckShipLevel(TargetData* target)
   return target->TargetLevel();
 }
 
-// One below decks seat of a ship: its officer, if any, and the ship level that unlocks it.
+// A copy of one of the game's tiles, whose widgets never subscribe to what they are bound to. A subscribed widget that
+// is destroyed before it was ever active stays subscribed, and then throws in the game's server update every frame,
+// which stops ships, stations and the rest from updating. The mod makes its rows again when what they show changes.
+template <typename T> T* CopyBelowDeckTile(T* original, unity::Transform* parent)
+{
+  auto* copy = unity::Instantiate(original, parent);
+  auto* rect = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
+  if (!rect)
+    return nullptr;
+  for (auto* widget : il2cpp::Items(rect->gameObject()->GetComponentsInChildren<AnyWidget>(true)))
+    widget->SetIsReactive(false);
+  return copy;
+}
+
+// One below decks seat of a ship: its officer, if any, and the ship level that unlocks it. The officer's level and
+// rank are kept so that a seat differs after an upgrade.
 struct BelowDeckSeat {
   Officer* officer      = nullptr;
   bool     locked       = false;
   int32_t  unlock_level = 0;
+  int32_t  level        = 0;
+  int32_t  rank         = 0;
 
   bool operator==(const BelowDeckSeat&) const = default;
 };
@@ -264,7 +281,10 @@ std::vector<BelowDeckSeat> BelowDeckSeats(il2cpp::List<Officer*>* crew, HullSpec
     if (known ? unlock[i] < 0 : !officer)
       continue;
     const bool locked = unlock[i] >= 0 && level > 0 && unlock[i] > level;
-    seats.push_back({locked ? nullptr : officer, locked, unlock[i]});
+    if (locked)
+      officer = nullptr;
+    seats.push_back(
+        {officer, locked, unlock[i], officer ? officer->Level() : 0, officer ? officer->CurrentRank() : 0});
   }
   return seats;
 }
@@ -500,7 +520,7 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
       continue;
     // Its constructors read a ship or fleet the report does not have.
     auto* slot_context = il2cpp::Allocate<ForbiddenTechSlotContext>();
-    auto* copy         = slot_context ? unity::Instantiate(original, parent) : nullptr;
+    auto* copy         = slot_context ? CopyBelowDeckTile(original, parent) : nullptr;
     auto* copy_rect    = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!copy_rect)
       break;
@@ -589,7 +609,7 @@ const char* AddBelowDeckRow(BelowDeckRow& row, TargetInfoWidget* side)
                  row_pos.y - row_size.y - kBelowDeckTileGap});
   holder->gameObject()->SetActive(true);
   for (size_t i = 0; i < officers.size(); ++i) {
-    auto* copy = unity::Instantiate(tile, holder);
+    auto* copy = CopyBelowDeckTile(tile, holder);
     auto* spot = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!spot)
       return "a below decks officer tile could not be created";
@@ -1062,7 +1082,7 @@ const char* AddFleetBelowDeckRow(FleetBelowDeckRow& row, FleetOfficersWidget* wi
                 {(bridge.left + bridge.right - row_width) / 2, bridge.bottom - row_gap});
   holder->gameObject()->SetActive(true);
   for (size_t i = 0; i < seats.size(); ++i) {
-    auto* copy = unity::Instantiate(source, holder);
+    auto* copy = CopyBelowDeckTile(source, holder);
     auto* spot = unity::Alive(copy) ? BelowDeckRectOf(copy) : nullptr;
     if (!spot)
       return "a below decks officer tile could not be created";
