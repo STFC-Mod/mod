@@ -9,6 +9,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <string>
 
 enum class ZoomLevels : int32_t {
   None   = 0,
@@ -142,6 +143,8 @@ struct POI : il2cpp::Object {
 
   int64_t ID()
   { return Get<"ID", int64_t>(); }
+  auto TryID()
+  { return TryCall<"get_ID", int64_t>(); }
   NodeAddress* Address()
   { return Get<"Address", NodeAddress*>(); }
 };
@@ -165,6 +168,19 @@ struct NavigationManager : il2cpp::Object {
   { return Call<"SelectPoi", bool(int64_t)>(id); }
 };
 
+// The player's own station. A plain MonoBehaviour with its own static Instance, not a MonoSingleton.
+struct StarbaseManager : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Starbase", "StarbaseManager">;
+
+  static StarbaseManager* Instance()
+  { return Class::Get<"Instance", StarbaseManager*>(); }
+  // An empty address until the station's data has loaded. GetStarbaseCoordinates throws until then.
+  NodeAddress* GetStarbaseAddress()
+  { return Call<"GetStarbaseAddress", NodeAddress*>(); }
+  unity::Vector3 GetStarbaseCoordinates()
+  { return Call<"GetStarbaseCoordinates", unity::Vector3>(); }
+};
+
 // A plain MonoBehaviour with its own static Instance, not a MonoSingleton.
 struct NavigationSectionManager : unity::Behaviour {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationSectionManager">;
@@ -177,6 +193,24 @@ struct NavigationSectionManager : unity::Behaviour {
   { return Class::Get<"Instance", NavigationSectionManager*>(); }
   static void ChangeNavigationSection(SectionID sectionId, int64_t systemId = -1)
   { Class::Call<"ChangeNavigationSection">(sectionId, systemId); }
+
+  // Shows the player's station in its system, from any view, as the game's own home button does when the galaxy on
+  // screen is not the player's. Already there, it moves the camera to the station. False before the station has loaded.
+  static bool ViewHome()
+  {
+    auto* starbase = StarbaseManager::Instance();
+    auto* address  = unity::Alive(starbase) ? starbase->GetStarbaseAddress() : nullptr;
+    if (!address || address->System() == 0)
+      return false;
+    const auto system = il2cpp::GcHandle::Strong(address->FilterByDepth(NodeDepth::SolarSystem));
+    if (!system)
+      return false;
+    const il2cpp::Nullable<unity::Vector3> position{true, starbase->GetStarbaseCoordinates()};
+    const il2cpp::Nullable<ZoomLevels>     zoom{};
+    // The flags: zoom by ratio, and show the system's info panel.
+    Class::Call<"ChangeNavigationSection">(system.Get<NodeAddress>(), position, false, false, zoom);
+    return true;
+  }
 
   // Closes whatever interaction menu is open in space before the mod acts on a fleet.
   static void HideInteraction()
@@ -192,6 +226,8 @@ struct NavigationInteractionUIContext : il2cpp::Object {
 
   POI* Poi()
   { return Field<"Poi", POI*>(); }
+  std::string UserId()
+  { return il2cpp::ToUtf8(Field<"UserId", Il2CppString*>()); }
   // Seconds the selected ship would take, as the card's button shows them.
   float TimeToPosition()
   { return Field<"TimeToPosition", float>(); }
@@ -206,8 +242,23 @@ struct SetCourseWidget : unity::Behaviour {
   { return Field<"_joinWaveDefenseButton", SemaphoreButtonListener*>(); }
 };
 
+struct ObjectViewerBaseWidget;
+struct ParentObjectViewerLoadAndShow : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ObjectViewer", "ParentObjectViewerLoadAndShow">;
+
+  ObjectViewerBaseWidget* activeViewer()
+  { return Field<"_activeViewer", ObjectViewerBaseWidget*>(); }
+  POI* activePOI()
+  { return Field<"_activePOI", POI*>(); }
+};
+
 struct NavigationInteractionUIViewController : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationInteractionUIViewController">;
+
+  NavigationInteractionUIContext* CanvasContext()
+  { return Get<"CanvasContext", NavigationInteractionUIContext*>(); }
+  ParentObjectViewerLoadAndShow* objectViewerLoadAndShow()
+  { return Field<"_objectViewerLoadAndShow", ParentObjectViewerLoadAndShow*>(); }
 
   bool IsSetCourseVisible()
   {

@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "features/features.h"
+#include "translations.h"
 
 #include "game/fleet.h"
 #include "game/inventory.h"
@@ -131,7 +132,7 @@ struct ShipNameRow {
     text->SetEnableAutoSizing(false);
     text->SetFontSize(20.0f);
     text->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
-    text_label->OverrideLocalizedText(il2cpp::NewString("Equipped on: " + name));
+    text_label->OverrideLocalizedText(il2cpp::NewString(Translate("Equipped on: {{ship}}", {{"ship", name}})));
     // Keep the panel's outer size, reserving one row from the scrollable buff area.
     list->SetOffsetMax({max.x, max.y - kShipNameRowHeight});
     visible = true;

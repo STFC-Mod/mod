@@ -123,7 +123,7 @@ inline bool ShipNameMatches(std::span<const std::string> name, std::span<const s
 { return !pattern.empty() && std::ranges::ends_with(name, pattern); }
 
 // Lower case with ASCII punctuation and symbols dropped, for search matching: "K't'inga" -> "ktinga". Letters, digits,
-// whitespace and non-ASCII bytes stay.
+// whitespace and non-ASCII bytes stay, with accented Latin and Cyrillic capitals in lower case too.
 constexpr std::string SearchText(std::string_view text)
 {
   std::string result;
@@ -131,6 +131,18 @@ constexpr std::string SearchText(std::string_view text)
     if (static_cast<unsigned char>(c) >= 0x80 || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' '
         || c == '\t')
       result.push_back(c);
+  for (size_t i = 0; i + 1 < result.size(); ++i) {
+    const auto lead = static_cast<unsigned char>(result[i]), last = static_cast<unsigned char>(result[i + 1]);
+    // U+00C0 to U+00DE but the multiplication sign, and U+0410 to U+041F: the small letter is 32 further.
+    if ((lead == 0xC3 && last >= 0x80 && last <= 0x9E && last != 0x97)
+        || (lead == 0xD0 && last >= 0x90 && last <= 0x9F)) {
+      result[i + 1] = static_cast<char>(last + 0x20);
+    } else if (lead == 0xD0 && ((last >= 0x80 && last <= 0x8F) || (last >= 0xA0 && last <= 0xAF))) {
+      // U+0400 to U+040F and U+0420 to U+042F have theirs under the next lead byte.
+      result[i]     = static_cast<char>(0xD1);
+      result[i + 1] = static_cast<char>(last >= 0xA0 ? last - 0x20 : last + 0x10);
+    }
+  }
   return result;
 }
 

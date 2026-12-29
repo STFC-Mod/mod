@@ -3,6 +3,8 @@
 
 #include "settings/shortcut_editing.h"
 
+#include "translations.h"
+
 #include <unity/input.h>
 
 #include <algorithm>
@@ -232,9 +234,10 @@ std::string ShortcutConflictText(Action action, const std::vector<KeyChord>& cho
   for (const auto& chord : chords) {
     std::string names;
     for (const auto other : ShortcutConflicts(action, chord))
-      names += (names.empty() ? "" : ", ") + std::string(ShortcutLabelOf(other).label);
+      names += (names.empty() ? "" : ", ") + std::string(Translate(ShortcutLabelOf(other).label));
     if (!names.empty())
-      text += std::format("{}{} is also used by {}.", text.empty() ? "" : "\n", chord.Text(), names);
+      text += (text.empty() ? "" : "\n")
+              + Translate("{{keys}} is also used by {{names}}.", {{"keys", chord.Text()}, {"names", names}});
   }
   return text;
 }

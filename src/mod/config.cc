@@ -93,6 +93,12 @@ constexpr Choice<InstantWarpConfirmation> kInstantWarp[] = {
     {"right", InstantWarpConfirmation::kJump}, {"", InstantWarpConfirmation::kNone},
 };
 
+constexpr Choice<OrbitGalaxyButton> kOrbitGalaxyButton[] = {
+    {"game", OrbitGalaxyButton::kGame},
+    {"mod", OrbitGalaxyButton::kMod},
+    {"", OrbitGalaxyButton::kGame},
+};
+
 constexpr Choice<FleetLabelDetail> kFleetLabelDetail[] = {
     {"native", FleetLabelDetail::kNative},    {"expanded", FleetLabelDetail::kExpanded},
     {"compact", FleetLabelDetail::kCompact},  {"threshold", FleetLabelDetail::kThreshold},
@@ -721,11 +727,7 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
     NoteSavedValue(section, key, value);
     ForgetSessionEdit(section, key);
   } else {
-    ForgetSessionEdit(section, key);
-    toml::table one;
-    one.insert(key, value);
-    session_edits.push_back(
-        {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
+    KeepForSession(section, key, value);
   }
   // Reading the file again applies the value with its checks and derived settings, such as shortcut bindings. An
   // unreadable file keeps the current settings, so the value is applied to them directly.
@@ -737,6 +739,15 @@ bool Config::SetValue(std::string_view section, std::string_view key, const toml
     apply(Get());
   }
   return true;
+}
+
+void Config::KeepForSession(std::string_view section, std::string_view key, const toml::node& value)
+{
+  ForgetSessionEdit(section, key);
+  toml::table one;
+  one.insert(key, value);
+  session_edits.push_back(
+      {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
 }
 
 std::string Config::SettingText(std::string_view section, std::string_view key)
@@ -853,7 +864,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   for (const auto& [key, member] : kPatches)
     r.Read("patches", key, patches.*member);
 
-  // [control] comes next: enable_experimental and hotkeys_extended decide which other settings are read.
+  // [control] comes next: enable_experimental and hotkeys_extended decide which shortcuts are read.
   r.Read("control", "kirshara_fixes", control.kirshara_fixes);
   // Once kirshara_fixes is set, leftover queue keys are not worth a warning.
   if (!r.Node("control", "kirshara_fixes"))
@@ -986,6 +997,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "show_player_title", u.show_player_title);
   r.Read("ui", "streamer_mode", u.streamer_mode);
+  r.Read("ui", "streamer_hide_system", u.streamer_hide_system);
+  r.Read("ui", "streamer_hide_player_id", u.streamer_hide_player_id);
+  r.Read("ui", "streamer_hide_bookmarks", u.streamer_hide_bookmarks);
+  r.Read("ui", "streamer_keep_chat_closed", u.streamer_keep_chat_closed);
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);
@@ -1010,6 +1025,15 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "ship_can_build", u.ship_can_build);
   r.Read("ui", "officer_hide_max", u.officer_hide_max);
   r.Read("ui", "tech_search", u.tech_search);
+  r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
+  r.Read("ui", "orbit_menu_right", u.orbit_menu_right);
+  // orbit_galaxy_shortcut was a switch for the same choice.
+  if (const auto shortcut = r.Node("ui", "orbit_galaxy_shortcut").value<bool>()) {
+    if (!r.Node("ui", "orbit_galaxy_button"))
+      spdlog::warn("deprecated config value ui.orbit_galaxy_shortcut; use ui.orbit_galaxy_button");
+    u.orbit_galaxy_button = *shortcut ? OrbitGalaxyButton::kMod : OrbitGalaxyButton::kGame;
+  }
+  r.Choose("ui", "orbit_galaxy_button", u.orbit_galaxy_button, kOrbitGalaxyButton);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "officer_sort", u.officer_sort);

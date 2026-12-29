@@ -9,6 +9,7 @@
 #include "features/notification_audio.h"
 #include "features/toast_text.h"
 #include "mod.h"
+#include "translations.h"
 
 #include "game/notifications.h"
 #include "game/server.h"
@@ -171,13 +172,14 @@ std::string ArmadaCreatedBody(ArmadaCreatedData* data)
   if (target_name.empty() && target)
     target_name = BattleEnemyName(target->locaId());
   if (owner_name.empty())
-    owner_name = "An alliance member";
+    owner_name = Translate("An alliance member");
   if (target_name.empty() || target_name == "Unknown")
-    target_name = "Armada target";
+    target_name = Translate("Armada target");
 
   const auto owner_label = tag.empty() ? owner_name : fmt::format("[{}] {}", tag, owner_name);
   const auto level       = attack ? attack->TargetLevel() : 0;
-  return fmt::format("{} started an Armada!\nLv.{:03} {}", owner_label, level, target_name);
+  return Translate("{{player}} started an Armada!", {{"player", owner_label}})
+         + fmt::format("\nLv.{:03} {}", level, target_name);
 }
 
 // The string form of each element: strings as they are, everything else through its ToString override.
@@ -231,7 +233,8 @@ std::string_view EventCategory(Toast* toast)
   auto*      data     = toast->Data();
   auto*      event    = data ? data->As<EventModel>() : nullptr;
   const auto category = event ? event->category() : -1;
-  return category >= 0 && std::cmp_less(category, std::size(kEventCategories)) ? kEventCategories[category] : "";
+  return category >= 0 && std::cmp_less(category, std::size(kEventCategories)) ? Translate(kEventCategories[category])
+                                                                               : "";
 }
 
 std::string NotificationBody(Toast* toast)
@@ -247,7 +250,7 @@ std::string NotificationBody(Toast* toast)
   if (body.empty())
     body = toast_text::StripRichText(ToastText(toast));
   if (body.empty())
-    body = "(no details available)";
+    body = Translate("(no details available)");
 
   if (std::ranges::contains(kEventToasts, state))
     if (const auto category = EventCategory(toast); !category.empty())
@@ -266,7 +269,7 @@ void ToastNotificationFrame()
 #endif
 
 #if _WIN32
-void ShowWindowsNotification(const char* title, const std::string& body)
+void ShowWindowsNotification(std::string_view title, const std::string& body)
 {
   // Notifications need a WinRT apartment on the game thread, set up by the first one. The game may already have
   // one in another mode, which only matters if notifications then fail.
@@ -312,11 +315,12 @@ void Notify(Toast* toast, ToastState state, bool player_attack)
   if (ModReloading())
     return;
 #endif
-  const auto body = player_attack ? "Another player is targeting your ship." : NotificationBody(toast);
+  const auto body =
+      player_attack ? std::string(Translate("Another player is targeting your ship.")) : NotificationBody(toast);
 #if _WIN32
-  ShowWindowsNotification(title->second, body);
+  ShowWindowsNotification(Translate(title->second), body);
 #else
-  EmitMacDesktopNotification(title->second, body);
+  EmitMacDesktopNotification(Translate(title->second), body);
 #endif
 #else
   (void)toast;

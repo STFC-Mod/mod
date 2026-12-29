@@ -475,22 +475,22 @@ select_ship7 = "7"
 # Se select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Bevægelse og opslag
+# -----------------------------
 
-# ⚠️ EKSPERIMENTELT: Flytter ned på skærmen
+# Flytter ned på skærmen
 move_down = "S|DOWN"
 
-# ⚠️ EKSPERIMENTELT: Flytter til venstre på skærmen
+# Flytter til venstre på skærmen
 move_left = "A|LEFT"
 
-# ⚠️ EKSPERIMENTELT: Flytter til højre på skærmen
+# Flytter til højre på skærmen
 move_right = "D|RIGHT"
 
-# ⚠️ EKSPERIMENTELT: Flytter op på skærmen
+# Flytter op på skærmen
 move_up = "W|UP"
 
-# ⚠️ EKSPERIMENTELT: Viser skærmen bogmærke->opslag
+# Viser skærmen bogmærke->opslag
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -777,10 +777,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EKSPERIMENTELT: Forhindr standardtasterne til bevægelse i at virke
+# Forhindr standardtasterne til bevægelse i at virke
 disable_move_keys = false
 
-# ⚠️ EKSPERIMENTELT: Forhindr standardmeddelelsesbannerne i at virke
+# Forhindr standardmeddelelsesbannerne i at virke
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.

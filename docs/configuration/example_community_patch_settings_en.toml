@@ -143,7 +143,8 @@ show_modify_shortcuts = false
 # Subgroup: Options
 # -----------------
 
-# Enable experimental features
+# Enable features that are not complete yet: disable_target_camera_lock in [graphics], the mining_preview settings in
+# [ui] and the cycle_mining_preview shortcut. They have no effect while this is off.
 enable_experimental = false
 
 # After starting a repair and asking for help, further presses of the repair shortcut open the speedups, spend them down to the free time, and take the free repair.
@@ -258,6 +259,7 @@ allow_cursor = true
 borderless_fullscreen = true
 
 # Keep the system camera free when selecting a target. Requires mod 1.1.10 or newer.
+# Experimental: also needs enable_experimental = true under [control].
 disable_target_camera_lock = false
 
 # Allow free resizing, set to false to disable
@@ -530,22 +532,22 @@ select_ship7 = "7"
 # See select_timer
 select_ship8 = "8"
 
-# Subgroup: Experimental
-# ----------------------
+# Subgroup: Movement & Lookup
+# ---------------------------
 
-# ⚠️ EXPERIMENTAL: Moves down the screen
+# Moves down the screen
 move_down = "S|DOWN"
 
-# ⚠️ EXPERIMENTAL: Moves left the screen
+# Moves left the screen
 move_left = "A|LEFT"
 
-# ⚠️ EXPERIMENTAL: Moves right the screen
+# Moves right the screen
 move_right = "D|RIGHT"
 
-# ⚠️ EXPERIMENTAL: Moves up the screen
+# Moves up the screen
 move_up = "W|UP"
 
-# ⚠️ EXPERIMENTAL: Shows the bookmark->lookup screen
+# Shows the bookmark->lookup screen
 show_lookup = "L"
 
 # Subgroup: Hotkeys Master Switch & Logs
@@ -606,6 +608,7 @@ action_secondary = "TAB|MOUSE4"
 action_view = "V|MOUSE2"
 
 # Cycle an occupied node, its ship and its cargo. Omit to follow action_view, or use NONE to unbind.
+# Experimental: also needs enable_experimental = true under [control].
 # cycle_mining_preview = "V|MOUSE2"
 
 # Requires Kir'Shara artifact
@@ -835,10 +838,10 @@ disable_escape_exit = true
 # Maximum gap in milliseconds between Escape presses that opens the exit prompt; 0 disables double-tap exit
 disable_escape_exit_timer = 0
 
-# ⚠️ EXPERIMENTAL: Prevent the standard move keys from working
+# Prevent the standard move keys from working
 disable_move_keys = false
 
-# ⚠️ EXPERIMENTAL: Prevent the standard toast banners from working
+# Prevent the standard toast banners from working
 disable_toast_banners = false
 
 # Show only the first popup advert and suppress subsequent popup adverts.
@@ -912,8 +915,20 @@ disable_veil_chat = false
 # Show player title rows in chat messages.
 show_player_title = true
 
-# Hide the system name and level in the HUD, most of the player ID (Copy still copies all of it) and the names of bookmarks shared in chat, which keep their first letter, and keep alliance side chat from opening on login. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
+# Hide what tells viewers who and where you are. The streamer_ settings below choose what. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
 streamer_mode = false
+
+# Hide the system name and level in the HUD while streamer_mode is on.
+streamer_hide_system = true
+
+# Show only the first and last characters of the player ID while streamer_mode is on. Copy still copies all of it.
+streamer_hide_player_id = true
+
+# Shorten the names of bookmarks shared in chat to their first letter while streamer_mode is on.
+streamer_hide_bookmarks = true
+
+# Keep alliance side chat from opening on login while streamer_mode is on.
+streamer_keep_chat_closed = true
 
 # Subgroup: Chest Purchases
 # -------------------------
@@ -1030,6 +1045,18 @@ officer_reset_buttons = true
 # Restore the Below Deck Ability officer sort option
 officer_sort = true
 
+# Replace the Alliance and Inbox buttons in the bottom left corner with one button that opens a ring of shortcuts.
+orbit_menu_left = true
+
+# Replace the view buttons in the bottom right corner with one button that opens a ring of views, such as Galaxy and Haven.
+# Haven shows from Operations level 51.
+orbit_menu_right = true
+
+# What the Galaxy button in the right orbit menu does.
+#   "game" = the same as the game's own Galaxy button: show the galaxy around the system you are viewing
+#   "mod"  = the same as the mod's Galaxy shortcut (G): return to your last Galaxy view
+orbit_galaxy_button = "game"
+
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
 
@@ -1074,9 +1101,11 @@ show_player_cargo = true
 
 # Start inspecting other players' occupied mining nodes when player cargo opens automatically.
 # Turn this off to start the inspection only with the mining preview shortcut.
+# Experimental: also needs enable_experimental = true under [control].
 mining_preview_auto_open = true
 
 # Start with cargo, then show ship strength, then the mining card. False swaps the first two views.
+# Experimental: also needs enable_experimental = true under [control].
 mining_preview_cargo_first = true
 
 # Highlight your deployed ships when their cargo exceeds the protected capacity.
