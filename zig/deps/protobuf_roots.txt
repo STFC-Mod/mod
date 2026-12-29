@@ -8,6 +8,7 @@ Digit.PrimePlatform.Models.EventNotificationResponse
 Digit.PrimePlatform.Models.Events
 Digit.PrimeServer.Models.ActiveMissionsResponse
 Digit.PrimeServer.Models.AllTerritoryTakeoversResponse
+Digit.PrimeServer.Models.AllianceDiplomacyRelationshipsResponse
 Digit.PrimeServer.Models.AllianceGamePropertiesResponse
 Digit.PrimeServer.Models.AllianceGetBankResourcesResponse
 Digit.PrimeServer.Models.AllianceResourcesDeltaResponse

@@ -1607,6 +1607,51 @@ void AllianceLeague()
   league(AllianceBytes(55, 4, 45));
   Check(!Drain(target).contains("alliance_league"), "an own profile without an alliance sends nothing");
 }
+void AllianceDiplomacy()
+{
+  auto       target = Target();
+  const auto list   = [](const std::map<int64_t, int32_t>& statuses) {
+    game::AllianceDiplomacyRelationshipsResponse response;
+    for (const auto& [alliance, status] : statuses)
+      (*response.mutable_relationships())[alliance] = status;
+    Process(EntityGroup::Kind::AllianceDiplomacy, response);
+  };
+  const auto profile = [](int64_t alliance) {
+    game::UserProfilesResponse profiles;
+    auto*                      own = profiles.add_userprofiles();
+    own->set_userid("me");
+    own->set_allianceid(alliance);
+    ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
+  };
+  list({{70, 3}, {71, 1}});
+  Check(!Drain(target).contains("alliance_diplomacy"), "diplomacy waits until the own alliance is known");
+  profile(55);
+  Check(Drain(target).at("alliance_diplomacy")
+            == json::parse(R"([{"type":"alliance_diplomacy","alliance_id":55,"statuses":{"70":3,"71":1}}])"),
+        "the statuses are one record");
+  list({{71, 1}});
+  Check(Drain(target).at("alliance_diplomacy")[0].at("statuses").size() == 1, "a status that was taken back is gone");
+  profile(77);
+  Check(!Drain(target).contains("alliance_diplomacy"), "the old alliance's list is not sent as the new one's");
+  list({});
+  Check(Drain(target).at("alliance_diplomacy")[0].at("statuses").empty(), "an empty list is sent too");
+
+  auto options               = Options();
+  options.alliance_diplomacy = false;
+  Delivery without;
+  without.Configure(options);
+  Check(!Drain(without).contains("alliance_diplomacy"), "a target that did not ask gets no diplomacy");
+
+  Check(WatchedPlayers(R"({"received":1,"watch_players":["a","b"]})") == std::vector<std::string>{"a", "b"},
+        "a target names the players it watches");
+  for (const auto* answer : {"", "ok", "[]", "{}", R"({"watch_players":"a"})", R"({"watch_players":[1,"",null]})"})
+    Check(WatchedPlayers(answer).empty(), "any other answer names nobody");
+  auto many = json::array();
+  for (size_t i = 0; i < kWatchedPlayers + 5; ++i)
+    many.push_back(std::to_string(i));
+  Check(WatchedPlayers(json{{"watch_players", many}}.dump()).size() == kWatchedPlayers, "the list is bounded");
+}
+
 game::TerritoriesStaticDataResponse TerritoryStatic(const std::vector<int64_t>& ids)
 {
   game::TerritoriesStaticDataResponse response;
@@ -3220,6 +3265,7 @@ int main()
   run("store orders", StoreOrders);
   run("store order lists", StoreOrderLists);
   run("alliance league", AllianceLeague);
+  run("alliance diplomacy", AllianceDiplomacy);
   run("territories", Territories);
   run("event shapes", EventShapes);
   run("event dedupe", EventDedupe);

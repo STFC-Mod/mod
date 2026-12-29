@@ -50,12 +50,13 @@ namespace
   constexpr int kJournalMaxBackoff = 60;
 
   // A battle to fetch, with the session that reported it: its journal is fetched with that session's credentials
-  // or not at all.
+  // or not at all. An entry with `watched` players is no battle: it asks which alliance they are in.
   struct Battle {
     uint64_t          id;
     GameSession       session;
     int               attempts = 0;
-    Clock::time_point retry_at{};
+    Clock::time_point        retry_at{};
+    std::vector<std::string> watched{};
   };
   // Only the recent journals are kept for targets, so a longer backlog would be fetched for nothing.
   auto& battles = *new BoundedQueue<Battle>{"battle log", kRecentBattles};
@@ -66,6 +67,15 @@ namespace
   auto& pending = *new std::set<std::pair<uint64_t, uint64_t>>;
   // Guarded by battle_mutex.
   auto& last_headers = *new HeaderList;
+
+  // What was last asked about watched players, and when. Guarded by battle_mutex.
+  struct PlayerWatch {
+    uint64_t                 generation = 0;
+    std::vector<std::string> players;
+    Clock::time_point        next{};
+  };
+  auto&          watch       = *new PlayerWatch;
+  constexpr auto kWatchEvery = std::chrono::hours(1);
 
   // The game client's UnityWebRequest identity, which the game server expects. Update with each client Unity bump.
   const std::string kUnityVersion = "6000.0.59f2-deadlock-fix-test";
@@ -223,8 +233,12 @@ namespace
     if (ids.empty())
       return fetched;
     logging::Trace("download", "battle log", "fetching {} player profiles", ids.size());
-    const auto reply =
-        json::parse(RequestGameData(session, "/user_profile/profiles", json{{"user_ids", ids}}.dump()), nullptr, false);
+    const auto text = RequestGameData(session, "/user_profile/profiles", json{{"user_ids", ids}}.dump());
+    if (!text.empty() && !IsJsonBody(text)) {
+      logging::Error("process", "player profile", "the answer is not JSON");
+      return fetched;
+    }
+    const auto reply    = json::parse(text, nullptr, false);
     const auto profiles = reply.is_object() ? reply.value("user_profiles", json::object()) : json::object();
     for (const auto& [id, profile] : profiles.items()) {
       try {
@@ -335,12 +349,57 @@ namespace
             session.generation);
     return true;
   }
+  // Publishes the current alliance of each player a target watches. Asks afresh, since a cached one may be old.
+  void FetchWatched(const Battle& watched)
+  {
+    const auto&                           session = watched.session;
+    const auto                            known   = FetchPlayers(session, watched.watched);
+    std::unordered_set<int64_t>           ids;
+    std::unordered_map<int64_t, Alliance> names;
+    for (const auto& player : known | std::views::values)
+      if (player.alliance > 0)
+        ids.insert(player.alliance);
+    names = FetchAlliances(session, {ids.begin(), ids.end()});
+    RecordSet records;
+    for (const auto& [id, player] : known) {
+      const auto alliance = names.find(player.alliance);
+      records[id]         = {{"uid", id},
+                             {"name", player.name},
+                             {"alliance_id", std::max<int64_t>(player.alliance, 0)},
+                             {"alliance_tag", alliance == names.end() ? json(nullptr) : json(alliance->second.tag)}};
+    }
+    if (!records.empty())
+      Publish(Stream::kPlayerAlliances, std::move(records), session.generation);
+  }
 } // namespace
+
+void WatchPlayers(std::vector<std::string> players)
+{
+  const auto session = Session();
+  if (players.empty() || session.session_id.empty())
+    return;
+  std::ranges::sort(players);
+  std::scoped_lock lock(battle_mutex);
+  const bool       known = watch.generation == session.generation && std::ranges::includes(watch.players, players);
+  if (known && Clock::now() < watch.next)
+    return;
+  watch = {session.generation, players, Clock::now() + kWatchEvery};
+  if (auto dropped = battles.Push({.id = 0, .session = session, .watched = std::move(players)}))
+    pending.erase({dropped->session.generation, dropped->id});
+}
 
 void RunBattleLogs()
 {
   for (;;) {
     auto battle = battles.Pop();
+    if (!battle.watched.empty()) {
+      try {
+        FetchWatched(battle);
+      } catch (const std::exception& e) {
+        logging::Error("process", "player profile", "looking up alliances failed: {}", e.what());
+      }
+      continue;
+    }
     // A battle from an older session, or one queued before battle logs were switched off, is only forgotten.
     if (battle.session.generation == SessionGeneration() && Config::Sync::Get()->options.battlelogs) {
       // A retried journal goes to the back of the queue, so everything queued before it has been fetched; only

@@ -83,9 +83,11 @@ void UploadTarget(std::weak_ptr<Delivery> target, std::string name)
       http->SetBody(cpr::Body{records.dump(-1, ' ', false, json::error_handler_t::replace)});
       const auto response = http->Post();
       success             = response.status_code >= 200 && response.status_code < 300;
-      if (success)
+      if (success) {
         logging::Debug("upload", label, "sent {} records in {:.0f} ms", records.size(), response.elapsed * 1'000);
-      else
+        if (config.alliance_diplomacy)
+          WatchPlayers(WatchedPlayers(response.text));
+      } else
         logging::Error("upload", label, "failed ({}): {}; kept for retry", response.status_code,
                        response.error.message);
     } catch (const std::exception& e) {

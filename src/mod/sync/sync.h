@@ -199,6 +199,9 @@ private:
 // streams because the wire protocol keeps them apart.
 enum class Stream {
   kAlliance,
+  // How the own alliance rates others, one record, and the alliance of each player a target asked about.
+  kAllianceDiplomacy,
+  kPlayerAlliances,
   kAway,
   kBattles,
   kBuffs,
@@ -546,6 +549,13 @@ void RunBattleLogs();
 void QueueNewBattles(const std::vector<uint64_t>& ids, uint64_t generation);
 // Decides again for the last header list of this session, after a target came on or lost its record. Processing thread.
 void RequeueLastBattles(const Input& input);
+// The players a target asked about in its answer to an upload: {"watch_players": ["<player id>", ...]}. Anything else
+// is none. At most kWatchedPlayers.
+inline constexpr size_t  kWatchedPlayers = 100;
+std::vector<std::string> WatchedPlayers(std::string_view answer);
+// Has the battle-log thread look up which alliance those players are in: at once when somebody is new on the list, else
+// once an hour.
+void WatchPlayers(std::vector<std::string> players);
 void CachePlayerNames(const Input& input);
 void CacheAllianceNames(const Input& input);
 

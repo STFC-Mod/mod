@@ -1233,6 +1233,8 @@ verify_ssl = true
 #
 #  <[========================================================================================]>
 
+# A target can also receive how your alliance rates others. This works only in a target's own section, never in [sync]:
+# alliance_diplomacy = true  # also looks up the current alliance of players this target asks about
 [sync.targets.stfcdata]
 token = ""
 url = "https://sync.stfcdata.de"
