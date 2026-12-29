@@ -30,6 +30,10 @@
     "windows_notifications": "Windowsの通知"
   },
   "values": {
+    "winter": "冬",
+    "borg": "ボーグ",
+    "bioluminescent": "生物発光",
+    "desert": "砂漠",
     "on": "オン",
     "off": "オフ",
     "none": "なし",
@@ -498,9 +502,9 @@
         "label": "背景の惑星の倍率",
         "help": "星系の背景にある惑星の倍率です。"
       },
-      "use_haven_winter_theme": {
-        "label": "ヘイブンの冬テーマ",
-        "help": "ヘイブンを雪で覆い、凍った水面、クリスマスツリー、舞い落ちる雪を加えます。"
+      "haven_theme": {
+        "label": "ヘイブンのテーマ",
+        "help": "通常のヘイブンのほか、次の4つから選べます。雪と飾り付けた木々の冬、暗い装甲板に火花と稲妻が走るボーグ、キノコとホタルが光る生物発光の夜、砂丘と砂嵐の砂漠。"
       },
       "galactic_anomaly_timer": {
         "label": "銀河異常のタイマー",

@@ -1,6 +1,6 @@
 #pragma once
 
-// Reads the textures and models of the Haven's winter theme, without touching the game. A texture is a DDS file as
+// Reads the textures and models of the Haven's themes, without touching the game. A texture is a DDS file as
 // image editors write it: DXT1 or DXT5, with every mipmap. A model is "HVM1", the number of corners and of triangle
 // indices, all positions, normals, tangents and texture coordinates as floats, and the indices, which run clockwise
 // seen from the front. Numbers are 32 bits, little-endian and without gaps.
@@ -12,8 +12,15 @@
 #include <cstring>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+// A file built into the mod.
+struct HavenThemeFile {
+  std::string_view         name; // with its extension
+  std::span<const uint8_t> bytes;
+};
 
 struct HavenThemeImage {
   int32_t width  = 0;

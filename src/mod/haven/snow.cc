@@ -1,6 +1,9 @@
 #include "haven/snow.h"
 
+#include "haven/bioluminescent_files.h"
+#include "haven/borg_files.h"
 #include "haven/bundle.h"
+#include "haven/desert_files.h"
 #include "haven/texture.h"
 
 #include <algorithm>
@@ -11,9 +14,11 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -26,6 +31,34 @@ namespace fs = std::filesystem;
 
 // Bluer than it should look: the Haven's light is a warm yellow. scripts/haven_theme/make_winter.py uses the same.
 constexpr std::array<float, 3> kSnow{0.79f, 0.86f, 1.0f};
+// The same for make_borg.py, make_bioluminescent.py (its darkest colours) and make_desert.py.
+constexpr std::array<float, 3> kMetal{0.070f, 0.078f, 0.076f}, kGreen{0.10f, 0.95f, 0.22f};
+constexpr std::array<float, 3> kMoss{0.022f, 0.040f, 0.100f}, kGlow{0.06f, 0.85f, 0.80f};
+constexpr std::array<float, 3> kSand{0.50f, 0.255f, 0.135f}, kClay{0.30f, 0.125f, 0.070f};
+
+// How a cover looks on buildings, roads, rocks and plants.
+struct CoverLook {
+  std::array<float, 3> color;
+  float                flat, light, grain; // how bright it is, by the shading below it and by its own grain
+  float                most, most_on_roads;
+  // What stones and green plants turn to. Snow leaves them as they are.
+  std::optional<std::array<float, 3>> rock;
+  // What glows in the cover, and on the lightest leaves.
+  std::optional<std::array<float, 3>> glow;
+  // What everything else is multiplied by, but for lit windows and signs.
+  std::array<float, 3> shade{1.0f, 1.0f, 1.0f};
+};
+
+const CoverLook& LookOf(HavenCover cover)
+{
+  static constexpr CoverLook kLooks[] = {
+      {kSnow, 0.88f, 0.08f, 0.06f, 0.95f, 0.6f, std::nullopt, std::nullopt},
+      {kMetal, 0.7f, 1.6f, 0.5f, 0.85f, 0.6f, kMetal, kGreen, {0.42f, 0.47f, 0.45f}},
+      {kMoss, 0.4f, 0.8f, 0.9f, 0.85f, 0.45f, kMoss, kGlow, {0.36f, 0.42f, 0.74f}},
+      {kSand, 0.66f, 0.3f, 0.25f, 0.90f, 0.7f, kClay, std::nullopt, {1.0f, 0.90f, 0.80f}},
+  };
+  return kLooks[static_cast<size_t>(cover)];
+}
 
 constexpr std::string_view kGround = "text_pb_ground_diffuse";
 constexpr std::string_view kStones = "text_pb_stones_diffuse", kStoneModels = "model_pb_env_stone_";
@@ -162,16 +195,19 @@ struct Noise {
   { return values[((y + seed * 197) & (size - 1)) * size + ((x + seed * 331) & (size - 1))]; }
 };
 
-// Made once. Threads that need the same one wait for it.
-const Noise& NoiseOf(size_t size, bool fine)
+// How soft the shapes are: the falloff of the noise's spectrum.
+constexpr float kFine = 0.9f, kSoft = 1.6f;
+
+// Made once. Threads that need the same one wait for it, so look it up outside of loops over texels.
+const Noise& NoiseOf(size_t size, float falloff)
 {
   // Leaked on purpose: a painting thread may still run while the game exits.
   static auto&          mutex  = *new std::mutex;
-  static auto&          noises = *new std::map<std::pair<size_t, bool>, Noise>;
+  static auto&          noises = *new std::map<std::pair<size_t, float>, Noise>;
   const std::lock_guard lock(mutex);
-  auto&                 noise = noises[{size, fine}];
+  auto&                 noise = noises[{size, falloff}];
   if (noise.values.empty())
-    noise = {size, MakeNoise(size, fine ? 0.9f : 1.6f)};
+    noise = {size, MakeNoise(size, falloff)};
   return noise;
 }
 
@@ -244,6 +280,78 @@ void Blur(Mask& mask, size_t size, float radius)
       }
   }
 }
+
+void Blend(std::array<float, 4>& texel, const std::array<float, 3>& above, float light, float share)
+{
+  for (size_t part = 0; part < 3; ++part)
+    texel[part] += (std::min(above[part] * light, 1.0f) - texel[part]) * share;
+}
+
+// The ground of the Borg, the bioluminescent and the desert themes, which is made in advance: scripts/haven_theme.
+HavenThemeImage MadeGround(HavenCover cover)
+{
+  const auto [files, wanted] = [&]() -> std::pair<std::span<const HavenThemeFile>, std::string_view> {
+    switch (cover) {
+      case HavenCover::kPlating:
+        return {HavenBorgFiles(), "borg_ground.dds"};
+      case HavenCover::kMoss:
+        return {HavenBioluminescentFiles(), "moss_ground.dds"};
+      default:
+        return {HavenDesertFiles(), "dunes.dds"};
+    }
+  }();
+  for (const auto& [name, bytes] : files)
+    if (name == wanted)
+      if (auto image = ReadHavenThemeImage(bytes))
+        return std::move(*image);
+  throw std::runtime_error("the theme's ground is missing");
+}
+
+// Its first tile, for what covers buildings. Repeats at its edges.
+class GroundOnBuildings
+{
+public:
+  explicit GroundOnBuildings(HavenCover cover)
+      : plating_(cover == HavenCover::kPlating)
+  {
+    const auto image = MadeGround(cover);
+    ground_          = std::move(*UnpackHavenTexture(image.width, image.height, 10, image.data));
+  }
+  // For a place in shares of the tile's width.
+  std::array<float, 3> At(float u, float v) const
+  {
+    const size_t half  = ground_.size / 2;
+    const auto   at    = [&](float share) { return static_cast<size_t>(share * static_cast<float>(half)) % half; };
+    const auto&  texel = ground_.texels[at(v) * ground_.size + at(u)];
+    return {texel[0], texel[1], texel[2]};
+  }
+  // How brightly it glows there, from 0 to 1. Metal is grey or brown, and only light is green. Moss is dark.
+  float Glow(const std::array<float, 3>& texel) const
+  {
+    return plating_ ? Smooth(0.12f, 0.55f, texel[1] - std::max(texel[0], texel[2]))
+                    : Smooth(0.25f, 0.60f, std::max({texel[0], texel[1], texel[2]}));
+  }
+
+private:
+  bool         plating_;
+  HavenPicture ground_;
+};
+
+// Null for a cover without such a ground.
+const GroundOnBuildings* GroundOnBuildingsOf(HavenCover cover)
+{
+  // Leaked for the same reason as the noise.
+  if (cover == HavenCover::kPlating) {
+    static const auto& plating = *new GroundOnBuildings(HavenCover::kPlating);
+    return &plating;
+  }
+  if (cover == HavenCover::kMoss) {
+    static const auto& moss = *new GroundOnBuildings(HavenCover::kMoss);
+    return &moss;
+  }
+  return nullptr;
+}
+
 } // namespace
 
 std::vector<fs::path> FindHavenCaches(const fs::path& folder)
@@ -266,7 +374,8 @@ std::vector<fs::path> FindHavenCaches(const fs::path& folder)
   return caches;
 }
 
-HavenSnowPainter::HavenSnowPainter(const fs::path& cache)
+HavenPainter::HavenPainter(const fs::path& cache, HavenCover cover)
+    : cover_(cover)
 {
   std::error_code error;
   for (fs::directory_iterator folder(cache, error), end; !error && folder != end; folder.increment(error)) {
@@ -284,7 +393,7 @@ HavenSnowPainter::HavenSnowPainter(const fs::path& cache)
   AddJob(std::move(shared));
 }
 
-void HavenSnowPainter::AddJob(Job job)
+void HavenPainter::AddJob(Job job)
 {
   std::vector<std::string> names;
   for (const auto& path : job.bundles) {
@@ -309,7 +418,7 @@ void HavenSnowPainter::AddJob(Job job)
   jobs_.push_back(std::move(job));
 }
 
-std::vector<std::string> HavenSnowPainter::Names() const
+std::vector<std::string> HavenPainter::Names() const
 {
   std::vector<std::string> names;
   for (const auto& [name, job] : job_of_)
@@ -317,7 +426,7 @@ std::vector<std::string> HavenSnowPainter::Names() const
   return names;
 }
 
-std::vector<std::string> HavenSnowPainter::Together(const std::string& name) const
+std::vector<std::string> HavenPainter::Together(const std::string& name) const
 {
   std::vector<std::string> names;
   for (const auto& [other, job] : job_of_)
@@ -326,14 +435,16 @@ std::vector<std::string> HavenSnowPainter::Together(const std::string& name) con
   return names;
 }
 
-void HavenSnowPainter::Warm()
+void HavenPainter::Warm(HavenCover cover)
 {
-  for (const size_t size : {512, 1024})
-    for (const bool fine : {false, true})
-      NoiseOf(size, fine);
+  GroundOnBuildingsOf(cover);
+  for (const size_t size : {512, 1024}) {
+    NoiseOf(size, kSoft);
+    NoiseOf(size, kFine);
+  }
 }
 
-std::vector<std::pair<std::string, HavenThemeImage>> HavenSnowPainter::Paint(const std::string& name) const
+std::vector<std::pair<std::string, HavenThemeImage>> HavenPainter::Paint(const std::string& name) const
 {
   const auto& job = jobs_[job_of_.at(name)];
 
@@ -356,20 +467,27 @@ std::vector<std::pair<std::string, HavenThemeImage>> HavenSnowPainter::Paint(con
       throw std::runtime_error("the bundle's textures are not supported");
     return std::move(*picture);
   };
-  // Covers a picture as far as `cover` says for each texel. The snow keeps a little of the shading below it.
-  const auto cover_with_snow = [&](HavenPicture& picture, size_t seed, const auto& cover) {
-    const auto& grain = NoiseOf(picture.size, true);
+  const bool  snow = cover_ == HavenCover::kSnow;
+  const auto& look = LookOf(cover_);
+  const auto* made = GroundOnBuildingsOf(cover_);
+  // Covers a picture as far as `cover` says for each texel. The cover keeps a little of the shading below it.
+  const auto spread_cover = [&](HavenPicture& picture, size_t seed, const auto& cover) {
+    const auto& grain = NoiseOf(picture.size, kFine);
     for (size_t y = 0; y < picture.size; ++y)
       for (size_t x = 0; x < picture.size; ++x) {
         auto&       texel = picture.texels[y * picture.size + x];
         const float share = cover(x, y, texel);
-        const float light = 0.88f + 0.08f * Light(texel) + 0.06f * grain.At(x, y, seed);
-        for (size_t part = 0; part < 3; ++part)
-          texel[part] += (std::min(kSnow[part] * light, 1.0f) - texel[part]) * share;
+        if (made) {
+          const float u = static_cast<float>(x) / static_cast<float>(picture.size),
+                      v = static_cast<float>(y) / static_cast<float>(picture.size);
+          Blend(texel, made->At(u, v), 0.8f + 1.2f * Light(texel), share);
+          continue;
+        }
+        Blend(texel, look.color, look.flat + look.light * Light(texel) + look.grain * grain.At(x, y, seed), share);
       }
   };
-  // Snow on a textured model: its colours, and its MSAE map (metallic, smoothness, occlusion, emission).
-  const auto snow_on = [&](const HavenBundleTexture& texture, size_t seed, const auto& wears) {
+  // A cover on a textured model: its colours, and its MSAE map (metallic, smoothness, occlusion, emission).
+  const auto cover_model = [&](const HavenBundleTexture& texture, size_t seed, const auto& wears) {
     auto                                 picture = unpack(texture);
     const auto                           size    = picture.size;
     std::vector<const HavenBundleModel*> own;
@@ -379,31 +497,72 @@ std::vector<std::pair<std::string, HavenThemeImage>> HavenSnowPainter::Paint(con
     auto mask = UpwardMask(own, size);
     Blur(mask, size, static_cast<float>(size) / 512.0f);
     // Thin, uneven cover toward the edges of each patch. Roads stay readable under a dusting.
-    const auto& edge = NoiseOf(size, false);
-    const float most = texture.name.contains("asphalt") ? 0.6f : 0.95f;
+    const auto& edge = NoiseOf(size, kSoft);
+    const bool  road = texture.name.contains("asphalt");
+    const float most = road ? look.most_on_roads : look.most;
     for (size_t y = 0; y < size; ++y)
       for (size_t x = 0; x < size; ++x)
         mask[y * size + x] = most * Smooth(0.15f, 0.75f, mask[y * size + x] * (0.6f + 0.6f * edge.At(x, y, seed)));
+
+    // What glows in the cover: lights in plating, threads in moss. By the MSAE map.
+    Mask shine;
+    if (look.glow && made && !road) {
+      shine.resize(mask.size());
+      for (size_t y = 0; y < size; ++y)
+        for (size_t x = 0; x < size; ++x) {
+          const float u       = static_cast<float>(x) / static_cast<float>(size),
+                      v       = static_cast<float>(y) / static_cast<float>(size);
+          const float covered = Smooth(0.35f, 0.7f, mask[y * size + x]);
+          auto&       light   = shine[y * size + x];
+          // Plating is on walls too, in places.
+          light =
+              (cover_ == HavenCover::kPlating ? std::max(covered, 0.6f * Smooth(0.52f, 0.60f, edge.At(x, y, seed + 3)))
+                                              : 0.7f * covered)
+              * made->Glow(made->At(u, v));
+        }
+    }
+    Mask lit(mask.size()); // windows and signs
 
     if (texture.name.ends_with("_diff")) {
       const auto msae = textures.find(texture.name.substr(0, texture.name.size() - 5) + "_msae");
       if (msae != textures.end() && msae->second.width == texture.width && msae->second.height == texture.height) {
         auto surface = unpack(msae->second);
+        // One building's map has no glow in it, which reads as if all of it did: Unity's DXT1.
+        const bool glows = msae->second.format != 10;
         for (size_t i = 0; i < mask.size(); ++i) {
           // Lit windows and signs keep their glow.
-          mask[i] *= 1.0f - Smooth(0.05f, 0.25f, surface.texels[i][3]);
+          lit[i] = glows ? Smooth(0.05f, 0.25f, surface.texels[i][3]) : 0.0f;
+          mask[i] *= 1.0f - lit[i];
           surface.texels[i][0] *= 1.0f - mask[i];
+          if (!shine.empty())
+            surface.texels[i][3] = std::max(surface.texels[i][3], 0.8f * shine[i]);
         }
         painted.emplace_back(msae->first, PackHavenTexture(std::move(surface)));
       }
     }
-    cover_with_snow(picture, seed, [&](size_t x, size_t y, const auto&) { return mask[y * size + x]; });
+    // Nothing green grows here, and the stones are of the theme's own rock.
+    if (look.rock)
+      for (size_t i = 0; i < mask.size(); ++i) {
+        auto&       texel = picture.texels[i];
+        const float green = Smooth(0.01f, 0.08f, texel[1] - std::max(texel[0], texel[2]));
+        Blend(texel, *look.rock, 0.4f + 2.2f * Light(texel), 0.92f * (texture.name == kStones ? 1.0f : green));
+        for (size_t part = 0; part < 3; ++part)
+          texel[part] *= 1.0f + (look.shade[part] - 1.0f) * (1.0f - lit[i]);
+      }
+    spread_cover(picture, seed, [&](size_t x, size_t y, const auto&) { return mask[y * size + x]; });
+    for (size_t i = 0; i < shine.size(); ++i) {
+      // Moss glows in more than one colour.
+      const auto  share = [&](size_t at) { return static_cast<float>(at) / static_cast<float>(picture.size); };
+      const auto& glow =
+          cover_ == HavenCover::kMoss ? made->At(share(i % picture.size), share(i / picture.size)) : *look.glow;
+      Blend(picture.texels[i], glow, 1.0f, shine[i]);
+    }
     painted.emplace_back(texture.name, PackHavenTexture(std::move(picture)));
   };
-  // Snow by the picture alone, for what has no useful upward direction.
-  const auto snow_over = [&](const HavenBundleTexture& texture, size_t seed, const auto& cover) {
+  // A cover by the picture alone, for what has no useful upward direction.
+  const auto cover_picture = [&](const HavenBundleTexture& texture, size_t seed, const auto& cover) {
     auto picture = unpack(texture);
-    cover_with_snow(picture, seed, cover);
+    spread_cover(picture, seed, cover);
     painted.emplace_back(texture.name, PackHavenTexture(std::move(picture)));
   };
   const auto frost = [](float strength) {
@@ -411,14 +570,53 @@ std::vector<std::pair<std::string, HavenThemeImage>> HavenSnowPainter::Paint(con
         [=](size_t, size_t, const auto& texel) { return strength * (0.5f + 0.5f * Smooth(0.1f, 0.6f, Light(texel))); };
   };
 
+  // Changes each texel of a picture on its own.
+  const auto repaint = [&](const HavenBundleTexture& texture, const auto& change) {
+    auto picture = unpack(texture);
+    for (size_t y = 0; y < picture.size; ++y)
+      for (size_t x = 0; x < picture.size; ++x)
+        change(x, y, picture.texels[y * picture.size + x]);
+    painted.emplace_back(texture.name, PackHavenTexture(std::move(picture)));
+  };
+  const auto is_stone = [](std::string_view model) { return model.starts_with(kStoneModels); };
+  const auto is_solid = [](std::string_view model) { return !model.contains("_mask") && !model.contains("_veg"); };
+  // Leaves of the theme's own colour, whose lightest parts glow.
+  const auto change_plant = [&](size_t, size_t, auto& texel) {
+    const float light = Light(texel);
+    Blend(texel, *look.rock, 0.4f + 2.2f * light, 0.92f);
+    if (look.glow)
+      Blend(texel, *look.glow, 0.9f, 0.5f * Smooth(0.45f, 0.75f, light));
+  };
+
   size_t seed = 0;
   for (const auto& [texture_name, texture] : textures) {
     ++seed;
-    if (texture_name == kGround) {
+    if (texture_name == kGround && !snow) {
+      painted.emplace_back(texture_name, MadeGround(cover_));
+    } else if (!snow && texture_name == kMushrooms) {
+      // The orange caps glow, or dry up, and the grass around them becomes the theme's own ground.
+      const auto& cap_color   = look.glow ? *look.glow : *look.rock;
+      const auto& grass_color = look.glow ? *look.rock : look.color;
+      repaint(texture, [&](size_t, size_t, auto& texel) {
+        const float light = Light(texel),
+                    cap   = Smooth(0.30f, 0.55f, texel[0] - texel[2]) * Smooth(0.4f, 0.6f, texel[0]);
+        Blend(texel, grass_color, 0.6f + light, 0.95f * (1.0f - cap));
+        Blend(texel, cap_color, 0.6f + light, 0.8f * cap);
+      });
+    } else if (!snow && texture_name == kGroundRocks) {
+      // On bright ground, bright rocks.
+      const auto& rock_color = look.glow ? *look.rock : look.color;
+      repaint(texture, [&](size_t, size_t, auto& texel) {
+        const float light = Light(texel);
+        Blend(texel, rock_color, 0.35f + 2.4f * light * light, 0.95f);
+      });
+    } else if (!snow && (texture_name == kPlants || texture_name.ends_with("_veg"))) {
+      repaint(texture, change_plant);
+    } else if (texture_name == kGround) {
       // Four tiles, each repeated on its own. A little dirt shows through in places on two of them.
       const auto  half  = static_cast<size_t>(texture.width / 2);
-      const auto& patch = NoiseOf(half, false);
-      snow_over(texture, seed, [&](size_t x, size_t y, const auto&) {
+      const auto& patch = NoiseOf(half, kSoft);
+      cover_picture(texture, seed, [&](size_t x, size_t y, const auto&) {
         const bool  right = x >= half, top = y >= half;
         const float bare = right == top ? 0.0f : right ? 0.06f : 0.14f;
         if (bare == 0.0f)
@@ -426,21 +624,20 @@ std::vector<std::pair<std::string, HavenThemeImage>> HavenSnowPainter::Paint(con
         return 0.80f + 0.18f * Smooth(bare - 0.1f, bare + 0.1f, patch.At(x % half, y % half, right ? 13 : 10));
       });
     } else if (texture_name == kMushrooms) {
-      snow_over(texture, seed, [](size_t, size_t, const auto&) { return 0.95f; });
+      cover_picture(texture, seed, [](size_t, size_t, const auto&) { return 0.95f; });
     } else if (texture_name == kGroundRocks) {
       // The sand around the rocks turns to snow.
-      snow_over(texture, seed, [](size_t, size_t, const auto& texel) {
+      cover_picture(texture, seed, [](size_t, size_t, const auto& texel) {
         return 0.2f + 0.75f * Smooth(0.08f, 0.2f, texel[0] - texel[2]);
       });
     } else if (texture_name == kPlants) {
-      snow_over(texture, seed, frost(0.55f));
+      cover_picture(texture, seed, frost(0.55f));
     } else if (texture_name == kStones) {
-      snow_on(texture, seed, [](std::string_view model) { return model.starts_with(kStoneModels); });
+      cover_model(texture, seed, is_stone);
     } else if (texture_name.ends_with("_veg")) {
-      snow_over(texture, seed, frost(0.6f));
+      cover_picture(texture, seed, frost(0.6f));
     } else if (texture_name.ends_with("_diff")) {
-      snow_on(texture, seed,
-              [](std::string_view model) { return !model.contains("_mask") && !model.contains("_veg"); });
+      cover_model(texture, seed, is_solid);
     }
   }
   return painted;

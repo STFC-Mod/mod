@@ -30,6 +30,10 @@
     "windows_notifications": "Windows 알림"
   },
   "values": {
+    "winter": "겨울",
+    "borg": "보그",
+    "bioluminescent": "생물 발광",
+    "desert": "사막",
     "on": "켜짐",
     "off": "꺼짐",
     "none": "없음",
@@ -498,9 +502,9 @@
         "label": "배경 행성 크기",
         "help": "항성계 배경에 있는 행성의 크기입니다."
       },
-      "use_haven_winter_theme": {
-        "label": "헤이븐 겨울 테마",
-        "help": "헤이븐을 눈으로 덮고 얼어붙은 물, 크리스마스트리, 내리는 눈송이를 더합니다."
+      "haven_theme": {
+        "label": "헤이븐 테마",
+        "help": "헤이븐의 기본 모습이나 다음 네 가지 중에서 선택하세요. 눈과 장식된 나무가 있는 겨울, 어두운 장갑판에 불꽃과 번개가 튀는 보그, 버섯과 반딧불이가 빛나는 생물 발광의 밤, 모래 언덕과 모래 폭풍의 사막."
       },
       "galactic_anomaly_timer": {
         "label": "은하계 이상 현상 타이머",

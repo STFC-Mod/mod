@@ -1,11 +1,14 @@
 // Haven, the planetary base: [graphics] haven_zoom, which extends the camera's zoom-out and keeps the roads drawn
-// above the ground at that distance, [ui] reverse_haven_history, which lists help history newest first, and
-// [ui] show_haven_building_name, which names the selected building above its arc of actions. The arc is found through
-// its ShowActionMenu and HideActionMenu calls.
+// above the ground at that distance, hiding the trees, stones and crystals that something is built over, [ui]
+// reverse_haven_history, which lists help history newest first, and [ui] show_haven_building_name, which names the
+// selected building above its arc of actions. The arc is found through its ShowActionMenu and HideActionMenu calls.
 
 #include "config.h"
 #include "features/features.h"
+#include "haven/footprint.h"
+#include "text.h"
 
+#include "game/app.h"
 #include "game/camera.h"
 #include "game/haven.h"
 #include "game/starbase.h"
@@ -25,7 +28,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -160,6 +166,130 @@ void BlendFrameProvider_UpdateCameraFrame_Hook(auto original, BlendFrameProvider
   static bool reported = false;
   if (!std::exchange(reported, true))
     spdlog::info("[HavenZoom] expanded native outer distance {} to maximum {}", native_outer, max_zoom);
+}
+
+// --- Scenery under roads and buildings ---
+
+// The renderers that are hidden because something is built over them. Leaked on purpose: its GC handles must not be
+// released by static destructors after the runtime is gone.
+std::vector<il2cpp::GcHandle>& haven_covered_scenery = *new std::vector<il2cpp::GcHandle>;
+
+// Trees, mushrooms, stones, crystals and the pits they grow in. The names stay the same under every theme. Some
+// buildings are made of parts named "model_pb_env_stabilizer", so "env" alone does not make something scenery.
+bool IsHavenScenery(unity::GameObject* object)
+{
+  static constexpr std::string_view kScenery[] = {"_pb_env_tree_", "_pb_env_mushroom_", "_pb_env_stone_",
+                                                  "_pb_crystals_", "_pb_groundrock_",   "_pb_ground_crystal_"};
+  static constexpr std::string_view kKinds[]   = {"prefab", "model"};
+  const auto                        name       = object->Name();
+  const std::string_view            view       = name;
+  return std::ranges::any_of(kKinds, [&](std::string_view kind) {
+    return view.starts_with(kind) && std::ranges::any_of(kScenery, [&](std::string_view scenery) {
+             return view.substr(kind.size()).starts_with(scenery);
+           });
+  });
+}
+
+// Whether a material is part of a building or a road. Their numbers tell them apart from the scenery.
+bool IsHavenBuilt(unity::Material* material)
+{
+  constexpr std::string_view kBuilt = "mat_pb_";
+  const auto                 name   = AsciiStrToLower(material->Name());
+  // The masks cut the building's site out of the ground, and may reach further than the building.
+  return name.starts_with(kBuilt) && name.size() > kBuilt.size() && name[kBuilt.size()] >= '0'
+         && name[kBuilt.size()] <= '9' && !name.contains("_mask");
+}
+
+HavenFootprint HavenFootprintOf(unity::Renderer* renderer)
+{
+  const auto [center, extents] = renderer->bounds();
+  return {center.x, center.z, extents.x, extents.z};
+}
+
+// Hides the scenery that a road or a building stands on, and shows it again once that is gone.
+void HideBuiltOverHavenScenery(unity::GameObject* root)
+{
+  struct Piece {
+    unity::Renderer*  renderer;
+    unity::Transform* transform;
+  };
+  std::vector<Piece>                         pieces;
+  std::vector<HavenFootprint>                built;
+  std::unordered_map<unity::Material*, bool> known; // many renderers share a material
+  // What belongs to a piece, such as the glow of its crystals, comes right after it.
+  std::vector<std::pair<unity::Renderer*, size_t>> parts;
+  for (auto* renderer : il2cpp::Items(root->GetComponentsInChildren<unity::Renderer>(true))) {
+    auto* object    = renderer ? renderer->gameObject() : nullptr;
+    auto* transform = object ? object->transform() : nullptr;
+    if (!transform)
+      continue;
+    if (IsHavenScenery(object)) {
+      pieces.push_back({renderer, transform});
+      parts.emplace_back(renderer, pieces.size() - 1);
+      continue;
+    }
+    if (!pieces.empty() && transform->IsChildOf(pieces.back().transform)) {
+      parts.emplace_back(renderer, pieces.size() - 1);
+      continue;
+    }
+    for (auto* material : il2cpp::Items(renderer->sharedMaterials())) {
+      if (!material)
+        continue;
+      const auto [seen, first] = known.try_emplace(material, false);
+      if (first)
+        seen->second = IsHavenRoad(material) || IsHavenBuilt(material);
+      if (seen->second && renderer->enabled() && object->activeInHierarchy()) {
+        built.push_back(HavenFootprintOf(renderer));
+        break;
+      }
+    }
+  }
+
+  std::vector<bool> covered;
+  for (const auto& piece : pieces)
+    covered.push_back(!built.empty() && HavenBuiltOver(built, HavenFootprintOf(piece.renderer)));
+
+  std::unordered_set<Il2CppObject*> hidden;
+  for (const auto& handle : haven_covered_scenery)
+    if (auto* renderer = handle.Get(); unity::Alive(renderer))
+      hidden.insert(renderer);
+  haven_covered_scenery.clear();
+  size_t newly_hidden = 0;
+  for (const auto& [renderer, piece] : parts) {
+    // One that the game itself has turned off stays its business.
+    const bool ours = hidden.contains(renderer);
+    if (covered[piece]) {
+      if (renderer->enabled()) {
+        renderer->SetEnabled(false);
+        newly_hidden += ours ? 0 : 1;
+      } else if (!ours) {
+        continue;
+      }
+      haven_covered_scenery.push_back(il2cpp::GcHandle::Weak(renderer));
+    } else if (ours) {
+      renderer->SetEnabled(true);
+    }
+  }
+  static bool reported = false;
+  if (newly_hidden && !std::exchange(reported, true))
+    spdlog::info("[HavenRoads] hid {} objects under {} parts of roads and buildings", newly_hidden, built.size());
+}
+
+void HavenRoadsFrame()
+{
+  static bool inside = false;
+  if (Hub::CurrentSection() != SectionID::Starbase_Planetary) {
+    inside = false;
+    return;
+  }
+  // Often enough to follow the player who is building. The scenery is many objects, too many for every frame.
+  static Throttle throttle(std::chrono::seconds(1));
+  if (!throttle.Due() && inside)
+    return;
+  if (auto* root = PlanetaryStarbaseManager::Visuals()) {
+    HideBuiltOverHavenScenery(root);
+    inside = true;
+  }
 }
 
 // --- Help history ---
@@ -618,8 +748,10 @@ void PrepareHavenRoads(unity::GameObject* root)
   const auto& config = Config::Get();
   if (config.patches.havenzoomhooks && config.graphics.haven_zoom > 0.0f)
     ApplyHavenRoadDepthBias(root);
+  HideBuiltOverHavenScenery(root);
 }
 
+const Feature kHavenRoads{"HavenRoads", nullptr, nullptr, HavenRoadsFrame};
 const Feature kHavenZoom{"HavenZoom", &Config::Patches::havenzoomhooks, InstallHavenZoom};
 const Feature kHavenHistory{"HavenHistory", &Config::Patches::havenhistoryhooks, InstallHavenHistory};
 const Feature kHavenBuildingName{"HavenBuildingName", &Config::Patches::havenbuildingnamehooks,

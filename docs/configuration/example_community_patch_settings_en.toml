@@ -277,9 +277,12 @@ default_system_zoom = 1750.0
 # Galaxy-view panning speed multiplier.
 galaxy_pan_speed = 1
 
-# Cover your Haven in snow, with frozen water, Christmas trees and falling snowflakes.
-# Only you see it.
-use_haven_winter_theme = false
+# "default" shows the original Haven. "winter" adds snow, ice and decorated trees.
+# "borg" adds dark plating with green lights, machines and pylons, sparks, and lightning in a green haze.
+# "bioluminescent" turns it to night, with glowing growth, a sea that lights up, and swarms of fireflies.
+# "desert" adds red dunes with old machines buried in them, a dried-out sea, and a sandstorm. Only you see them.
+# If omitted, the mod uses "default".
+haven_theme = "default"
 
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.
 haven_zoom = 4000.0
@@ -374,7 +377,7 @@ havenbuildingnamehooks = true
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
 
-# Enable the hook that keeps the loading screen until the Haven's roads and winter theme are ready.
+# Enable the hook that keeps the loading screen until the Haven's roads and theme are ready.
 haventhemeloadinghooks = true
 
 # Enable Haven zoom hooks.

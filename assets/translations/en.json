@@ -37,6 +37,10 @@
     "warp": "Warp",
     "jump": "Jump",
     "default": "Default",
+    "winter": "Winter",
+    "borg": "Borg",
+    "bioluminescent": "Bioluminescent",
+    "desert": "Desert",
     "info": "Info",
     "success": "Success",
     "warning": "Warning",
@@ -498,9 +502,9 @@
         "label": "Planet backdrop scale",
         "help": "Scale of the system planet backdrop."
       },
-      "use_haven_winter_theme": {
-        "label": "Haven winter theme",
-        "help": "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."
+      "haven_theme": {
+        "label": "Haven theme",
+        "help": "Choose the original Haven or one of four others: winter with snow and decorated trees, Borg with dark plating, sparks and lightning, a bioluminescent night with mushrooms and fireflies, or a desert with dunes and sandstorms."
       },
       "galactic_anomaly_timer": {
         "label": "Galactic Anomaly timer",
