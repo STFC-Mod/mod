@@ -3,14 +3,17 @@
 // [ui] show_player_title, which can hide the title row under each sender's name; and [ui] default_chat_width and
 // auto_open_chat, which size side chat and open alliance side chat once per login, unless [ui] streamer_mode and
 // streamer_keep_chat_closed keep it closed.
-// [audio] alert_private_message plays an optional sound for new incoming private messages.
+// [audio] alert_private_message and [ui] notify_private_message independently control sound and desktop alerts.
 
 #include "config.h"
 #include "features/chat_startup.h"
+#include "features/desktop_notifications_mac.h"
 #include "features/features.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
+#include "mod.h"
 #include "shortcuts.h"
+#include "translations.h"
 
 #include "game/app.h"
 #include "game/chat.h"
@@ -30,7 +33,7 @@
 
 namespace
 {
-// --- Private message audio ---
+// --- Private message alerts ---
 
 private_message_audio::Inbox private_message_inbox;
 private_message_audio::Gate  private_message_gate;
@@ -63,6 +66,10 @@ void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, C
 
 void PrivateMessageAudioFrame()
 {
+#if __APPLE__
+  if (Config::Get().ui.notify_private_message)
+    InitializeMacDesktopNotifications();
+#endif
   auto messages = private_message_inbox.Take();
   if (messages.empty())
     return;
@@ -72,13 +79,35 @@ void PrivateMessageAudioFrame()
     return;
   const auto local_user = il2cpp::ToUtf8(profile.Get<UserProfile>()->UserId());
   const auto sound      = Config::Get().audio.alert_private_message;
-  for (const auto& message : messages)
-    if (private_message_gate.Observe(message, local_user, sound != NotificationSound::kNone))
+  const bool desktop    = Config::Get().ui.notify_private_message;
+  for (const auto& message : messages) {
+    if (ModReloading())
+      return;
+    if (!private_message_gate.Observe(message, local_user, desktop || sound != NotificationSound::kNone))
+      continue;
+    if (sound != NotificationSound::kNone)
       PlayNotificationSound(sound);
+#if _WIN32 || __APPLE__
+    if (desktop) {
+      const auto title = Translate("Chat");
+      const auto body  = Translate("You received a new private message.");
+#if _WIN32
+      ShowWindowsNotification(title, std::string(body));
+#else
+      EmitMacDesktopNotification(title, body);
+#endif
+    }
+#endif
+  }
 }
 
 void ResetPrivateMessageAudio()
-{ private_message_inbox.Reset(); }
+{
+  private_message_inbox.Reset();
+#if __APPLE__
+  mac_banners::Invalidate();
+#endif
+}
 
 bool InstallPrivateMessageAudio()
 {

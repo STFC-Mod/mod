@@ -702,6 +702,10 @@ bool Config::Reload()
   if (next->patches != Get().patches)
     spdlog::warn("changes to [patches] take effect after a restart");
   next->patches = Get().patches;
+#if __APPLE__
+  if (Get().ui.notify_private_message != next->ui.notify_private_message)
+    mac_banners::Invalidate();
+#endif
   Activate(std::move(next));
   return true;
 }
@@ -759,7 +763,13 @@ std::string Config::SettingText(std::string_view section, std::string_view key)
 
 bool Config::SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled)
 {
-  return SetValue(section, key, toml::value<bool>(enabled), [&live, enabled](Config&) { live = enabled; });
+  return SetValue(section, key, toml::value<bool>(enabled), [&](Config&) {
+#if __APPLE__
+    if (section == "ui" && key == "notify_private_message" && live != enabled)
+      mac_banners::Invalidate();
+#endif
+    live = enabled;
+  });
 }
 
 void Config::ReloadIfChanged()
@@ -993,6 +1003,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "auto_open_chat", u.auto_open_chat);
   r.Read("ui", "disable_galaxy_chat", u.disable_galaxy_chat);
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
+  r.Read("ui", "notify_private_message", u.notify_private_message);
   r.Read("ui", "show_player_title", u.show_player_title);
   r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "streamer_hide_system", u.streamer_hide_system);

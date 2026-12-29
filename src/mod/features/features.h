@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 struct ButtonAndTextOptionWidget;
 struct NavigationZoom;
@@ -253,6 +254,9 @@ bool PressOneClickSpeedup();
 
 // toasts.cc
 extern const Feature kToasts;
+#if _WIN32
+void ShowWindowsNotification(std::string_view title, const std::string& body);
+#endif
 // A battle's names as its toast shows them: an NPC or marauder's name from its localization id, and a hull's name.
 // Empty for an id of 0.
 struct BattleResultHeader;

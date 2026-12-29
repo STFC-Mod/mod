@@ -390,6 +390,10 @@
         "label": "Disable Veil chat",
         "help": "Remove Veil chat."
       },
+      "notify_private_message": {
+        "label": "Private message",
+        "help": "Show a desktop notification for a new private message without the sender or message text."
+      },
       "hud_q_trials": {
         "label": "Q's Trials",
         "help": "When the Q's Trials HUD button shows."
@@ -1253,6 +1257,7 @@
     "body": {
       "member": "An alliance member",
       "target": "Armada target",
+      "private_message": "You received a new private message.",
       "armada": "{{player}} started an Armada!",
       "no_details": "(no details available)"
     }

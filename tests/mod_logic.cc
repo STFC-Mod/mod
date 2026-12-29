@@ -399,10 +399,19 @@ void PrivateMessageAudio()
   toml::table effective;
   const auto  defaults = Config::Parse(toml::table{}, effective, false);
   Check(defaults->audio.alert_private_message == NotificationSound::kNone, "private message sound is opt-in");
+  Check(!defaults->ui.notify_private_message, "private message desktop notifications are opt-in");
+  const auto desktop = Config::Parse(toml::parse("[ui]\nnotify_private_message = true"), effective, false);
+  Check(desktop->ui.notify_private_message && desktop->audio.alert_private_message == NotificationSound::kNone,
+        "private message desktop notifications work without a sound");
   const auto configured = Config::Parse(toml::parse("[audio]\nalert_private_message = 'PiNg'"), effective, false);
   Check(configured->audio.alert_private_message == NotificationSound::kPing
             && Value(effective, "audio", "alert_private_message") == "ping",
         "private message sound uses the same cue choices as existing alerts");
+  Check(!configured->ui.notify_private_message, "choosing a private message sound leaves desktop notifications off");
+  const auto both = Config::Parse(
+      toml::parse("[ui]\nnotify_private_message = true\n[audio]\nalert_private_message = 'ping'"), effective, false);
+  Check(both->ui.notify_private_message && both->audio.alert_private_message == NotificationSound::kPing,
+        "private message sound and desktop notifications can both be enabled");
 
   private_message_audio::Gate gate;
   Check(gate.Observe({"incoming", "friend", "local"}, "local", true), "a new incoming private message can play");

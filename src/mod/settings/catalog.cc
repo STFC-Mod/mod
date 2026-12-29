@@ -562,6 +562,10 @@ namespace
                kSoundValues, "The sound played for an Armada victory."),
         CHOICE(kNotifications, audio, alert_armada_battle_lost, "Armada defeat sound", kLive, kSoundLabels,
                kSoundValues, "The sound played for an Armada defeat."),
+#if _WIN32 || __APPLE__
+        TOGGLE(kNotify, ui, notify_private_message, "Private message", kLive,
+               "Show a desktop notification for a new private message without the sender or message text."),
+#endif
         CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a new private message from a player you have not muted."),
 

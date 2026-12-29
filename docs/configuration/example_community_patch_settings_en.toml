@@ -906,6 +906,10 @@ disable_galaxy_chat = false
 # Change to true to remove Veil Chat from the game
 disable_veil_chat = false
 
+# Show a Windows or Mac notification for private messages from unmuted players. The sender and text stay private.
+# Requires patches.chatpatches. Works independently of [audio] alert_private_message.
+notify_private_message = false
+
 # Show player title rows in chat messages.
 show_player_title = true
 
