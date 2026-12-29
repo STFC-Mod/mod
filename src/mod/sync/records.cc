@@ -728,6 +728,8 @@ namespace
   void ProcessAllianceMembers(const Input& input);
   void ProcessAllianceRankChange(const Input& input);
   void ProcessAllianceRanks(const Input& input);
+  void ProcessMemberActivity(const Input& input);
+  void ProcessMemberContributions(const Input& input);
 
   // The processor for each response kind.
   struct Route {
@@ -746,6 +748,8 @@ namespace
       {EntityGroup::Kind::AllianceMembers, ProcessAllianceMembers},
       {EntityGroup::Kind::AllianceRankChange, ProcessAllianceRankChange},
       {EntityGroup::Kind::AllianceRankSpecs, ProcessAllianceRanks},
+      {EntityGroup::Kind::AllianceMemberActivity, ProcessMemberActivity},
+      {EntityGroup::Kind::AllianceContributions, ProcessMemberContributions},
       {EntityGroup::Kind::GlobalActiveBuffs, ProcessBuffs},
       {EntityGroup::Kind::TerritoryStaticData, ProcessTerritoryStaticData},
       {EntityGroup::Kind::TerritoryAllianceSlots, ProcessTerritoryAllianceSlots},
@@ -868,6 +872,76 @@ namespace
     std::map<std::string, std::string> names;
   } profile_names;
 
+  // What this session's responses said about players, by player id: the fields of a member in the activity record. The
+  // responses can be about others too, so only what concerns the own alliance's members leaves here.
+  struct MemberFacts {
+    uint64_t                    generation = 0;
+    std::map<std::string, json> players;
+    // When each kind was last read, for a target to tell "nothing new" from "not asked".
+    json read = json::object();
+  } member_facts;
+
+  int64_t UnixSeconds()
+  {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+        .count();
+  }
+
+  MemberFacts& FactsOf(uint64_t generation)
+  {
+    if (member_facts.generation != generation)
+      member_facts = {.generation = generation};
+    return member_facts;
+  }
+
+  // Waits, like the roster, until the own alliance and its members are known.
+  void PublishMemberActivity(uint64_t generation)
+  {
+    const auto& facts = FactsOf(generation);
+    if (roster.generation != generation || own_alliance.generation != generation || own_alliance.id <= 0
+        || facts.read.empty())
+      return;
+    auto members = json::array();
+    for (const auto& [player, rank] : roster.ranks)
+      if (const auto known = facts.players.find(player); known != facts.players.end()) {
+        auto member   = known->second;
+        member["uid"] = player;
+        members.push_back(std::move(member));
+      }
+    if (members.empty())
+      return;
+    RecordSet records;
+    records["alliance_activity"] = {
+        {"alliance_id", own_alliance.id}, {"read", facts.read}, {"members", std::move(members)}};
+    Publish(Stream::kAllianceActivity, std::move(records), generation);
+  }
+
+  // One number for each player of the response, under `field`. The number is sent as it came.
+  void ReadMemberNumbers(const google::protobuf::Map<std::string, int64_t>& numbers, const char* field,
+                         const Input& input)
+  {
+    // As with the member list: only the own alliance's response contains the player.
+    if (input.user_id.empty() || !numbers.contains(input.user_id))
+      return;
+    auto& facts = FactsOf(input.generation);
+    for (const auto& [player, number] : numbers)
+      facts.players[player][field] = number;
+    facts.read[field] = UnixSeconds();
+    PublishMemberActivity(input.generation);
+  }
+
+  void ProcessMemberActivity(const Input& input)
+  {
+    if (const auto parsed = Parse<pb::AllianceMembersActivityResponse>(input, "alliance member activity"))
+      ReadMemberNumbers(parsed->membersactivity(), "activity", input);
+  }
+
+  void ProcessMemberContributions(const Input& input)
+  {
+    if (const auto parsed = Parse<pb::AllianceMembersContributionResponse>(input, "alliance contributions"))
+      ReadMemberNumbers(parsed->memberscontribution(), "contribution", input);
+  }
+
   // Sent as one record, so that a target can tell who left. Waits until the own alliance is known.
   void PublishRoster(uint64_t generation)
   {
@@ -896,6 +970,7 @@ namespace
     for (const auto& [player, member] : parsed->members())
       roster.ranks[player] = member.rank();
     PublishRoster(input.generation);
+    PublishMemberActivity(input.generation);
   }
 
   // One member's promotion or demotion. Without the list there is nothing to correct: it comes with the new rank.
@@ -2040,6 +2115,23 @@ void ProcessEventChests(const Input& input)
     Publish(Stream::kEventChests, std::move(chests), input.generation);
 }
 
+// Tasks taken and completed in the current alliance game. The map's key and the entry's account id may be different ids
+// of the same player; whichever is a member of the own alliance counts.
+void ProcessAllianceGame(const Input& input)
+{
+  const auto parsed = Parse<Digit::PrimePlatform::Models::AllianceGameStateResponse>(input, "alliance game");
+  if (!parsed || parsed->memberinformation().empty())
+    return;
+  auto& facts = FactsOf(input.generation);
+  for (const auto& [key, member] : parsed->memberinformation())
+    for (const auto& player : {key, member.accountid()})
+      if (!player.empty())
+        facts.players[player].update(
+            {{"tasks_taken", member.numagassignedtasks()}, {"tasks_done", member.numagcompletedtasks()}});
+  facts.read["tasks"] = UnixSeconds();
+  PublishMemberActivity(input.generation);
+}
+
 // AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
 // The group may describe an alliance the player is looking at, so it counts only when it is the alliance the own
 // profile record lists; before that record has been read, nothing is sent. Nothing resets the record, so after
@@ -2073,11 +2165,21 @@ void ProcessOwnProfile(const Input& input)
   PublishRoster(input.generation);
   const auto  own      = std::ranges::find_if(
       profiles, [&input](const pb::UserProfile& profile) { return profile.userid() == input.user_id; });
-  if (own == profiles.end())
-    return;
   // A member list from before the player changed alliance is not the new alliance's.
-  if (own_alliance.generation == input.generation && own_alliance.id != 0 && own_alliance.id != own->allianceid())
-    roster = {};
+  if (own != profiles.end() && own_alliance.generation == input.generation && own_alliance.id != 0
+      && own_alliance.id != own->allianceid()) {
+    roster       = {};
+    member_facts = {};
+  }
+  auto& facts = FactsOf(input.generation);
+  for (const auto& profile : profiles)
+    facts.players[profile.userid()].update({{"level", profile.level()}, {"power", profile.militarymight()}});
+  if (!profiles.empty())
+    facts.read["profile"] = UnixSeconds();
+  if (own == profiles.end()) {
+    PublishMemberActivity(input.generation);
+    return;
+  }
   own_alliance = {input.generation, own->allianceid()};
   OwnAllianceListed(input.generation, own->allianceid());
   RecordSet records;
@@ -2090,6 +2192,7 @@ void ProcessOwnProfile(const Input& input)
   // Territories may have been read before the own alliance was known.
   PublishTerritories(input.generation);
   PublishRoster(input.generation);
+  PublishMemberActivity(input.generation);
 }
 
 // Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
