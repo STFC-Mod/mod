@@ -148,6 +148,10 @@
         "label": "Neue Kosmetik zuerst",
         "help": "Führt neue Avatare, Rahmen und Spielertitel bei der Avatarauswahl zuerst auf."
       },
+      "sort_faction_reputation": {
+        "label": "Fraktionsruf sortieren",
+        "help": "Führt im Ruf-Fenster des Fraktionsladens zuerst Föderation, Klingonen und Romulaner auf, dann noch nicht abgeschlossene Fraktionen, dann abgeschlossene nach Namen."
+      },
       "auto_confirm_instant_warp": {
         "label": "Sofortwarp automatisch bestätigen",
         "help": "Beantwortet die Sofortwarp-Abfrage automatisch mit normalem Warp oder Sofortsprung."
