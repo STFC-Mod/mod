@@ -7,6 +7,7 @@
 #include "features/fleet_opc_sample.h"
 #include "features/notification_audio.h"
 #include "mod.h"
+#include "translations.h"
 
 #include "game/fleet.h"
 
@@ -78,12 +79,12 @@ void PublishFleetAlert(FleetPlayerData* fleet, int32_t slot, fleet_alerts::Selec
     if (ModReloading() || !(Config::Get().ui.*alert.desktop))
       return;
     if (name.empty())
-      name = "Ship in slot " + std::to_string(slot + 1);
-    const auto body = name + " " + alert.message;
+      name = Translate("Ship in slot {{slot}}", {{"slot", std::to_string(slot + 1)}});
+    const auto body = Translate(alert.message, {{"ship", name}});
 #if _WIN32
-    ShowWindowsNotification("Fleet activity", body);
+    ShowWindowsNotification(Translate("Fleet activity"), body);
 #else
-    EmitMacDesktopNotification("Fleet activity", body);
+    EmitMacDesktopNotification(Translate("Fleet activity"), body);
 #endif
   }
 #endif

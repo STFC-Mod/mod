@@ -29,15 +29,16 @@ struct Alert {
 
 inline constexpr std::array kAlerts{
     Alert{kSystem, &Config::Audio::alert_fleet_arrived_in_system, &Config::Ui::notify_fleet_arrived_in_system,
-          "entered the system."},
+          "{{ship}} entered the system."},
     Alert{kDestination, &Config::Audio::alert_fleet_arrived_at_destination,
-          &Config::Ui::notify_fleet_arrived_at_destination, "reached its destination."},
+          &Config::Ui::notify_fleet_arrived_at_destination, "{{ship}} reached its destination."},
     Alert{kMining, &Config::Audio::alert_fleet_started_mining, &Config::Ui::notify_fleet_started_mining,
-          "started mining."},
-    Alert{kDocked, &Config::Audio::alert_fleet_docked, &Config::Ui::notify_fleet_docked, "docked."},
+          "{{ship}} started mining."},
+    Alert{kDocked, &Config::Audio::alert_fleet_docked, &Config::Ui::notify_fleet_docked, "{{ship}} docked."},
     Alert{kRepaired, &Config::Audio::alert_fleet_repair_complete, &Config::Ui::notify_fleet_repair_complete,
-          "finished repairs."},
-    Alert{kOpc, &Config::Audio::alert_fleet_miner_opc, &Config::Ui::notify_fleet_miner_opc, "is over protected cargo."},
+          "{{ship}} finished repairs."},
+    Alert{kOpc, &Config::Audio::alert_fleet_miner_opc, &Config::Ui::notify_fleet_miner_opc,
+          "{{ship}} is over protected cargo."},
 };
 
 struct Selection {
