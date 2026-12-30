@@ -1,6 +1,6 @@
-// [sync] fleets: watches the fleet slots, sends one record per FleetState or crew change, a full snapshot as a first
-// sync, and late re-reads after server updates. Everything that reads the game runs on the game thread from sync's frame
-// work and only publishes; uploads stay on the target workers.
+// [sync] fleets: watches the fleet slots, sends one record per FleetState, ship or crew change, a full snapshot as a
+// first sync, and late re-reads after server updates. Everything that reads the game runs on the game thread from
+// sync's frame work and only publishes; uploads stay on the target workers.
 
 #include "sync/sync.h"
 
@@ -187,16 +187,22 @@ namespace
     return std::hash<json>{}(fields);
   }
 
-  // The crew as last sent per fleet.
+  // Hull ids are 32-bit and run past 2^31 (e.g. Kumari 3005922948); take the value as unsigned before widening so
+  // those never come out negative in the record.
+  int64_t HullId(FleetPlayerData* fleet)
+  {
+    auto* hull = fleet->Hull();
+    return hull ? static_cast<int64_t>(static_cast<uint32_t>(hull->id())) : 0;
+  }
+
+  // The ship and crew as last sent per fleet.
+  std::unordered_map<int64_t, int64_t>                             sent_hull;
   std::unordered_map<int64_t, std::optional<std::vector<int64_t>>> sent_crew;
 
   // Reads a FleetPlayerData that is valid for the current frame.
   json Record(int slot, FleetPlayerData* fleet, FleetState state, FleetState previous)
   {
-    auto* hull = fleet->Hull();
-    // Hull ids are 32-bit and run past 2^31 (e.g. Kumari 3005922948); take the value as unsigned before widening so
-    // those never come out negative in the record.
-    const int64_t hull_id = hull ? static_cast<int64_t>(static_cast<uint32_t>(hull->id())) : 0;
+    const auto hull_id = HullId(fleet);
 
     json out = {{"fid", fleet->Id()},
                 {"slot", slot},
@@ -211,6 +217,7 @@ namespace
     AddLiveState(out, fleet, state);
     const auto crew = Crew(fleet);
     Put(out, "crew", crew);
+    sent_hull[fleet->Id()] = hull_id;
     sent_crew[fleet->Id()] = crew;
     sent_late[fleet->Id()] = LateFields(out);
     return out;
@@ -281,10 +288,11 @@ namespace
   // --- Fleet watch ---
   //
   // Every slot is read once a second. A state change of the fleet a slot already held is sent as a record, and so is a
-  // new crew once two reads in a row agree on it, so filling the seats one by one is one record. A slot that empties,
-  // fills or changes hands is not a transition: it schedules a snapshot once the slots have been quiet for
-  // kFleetSettle, which covers the client filling the slots over several frames after login. Changes seen while a
-  // snapshot is pending go out with it.
+  // new ship or crew once two reads in a row agree on it, so filling the seats one by one is one record. Swapping the
+  // ship in a docked slot keeps the fleet id and state, and can keep the crew. A slot that empties, fills or changes
+  // hands is not a transition: it schedules a snapshot once the slots have been quiet for kFleetSettle, which covers
+  // the client filling the slots over several frames after login. Changes seen while a snapshot is pending go out with
+  // it.
 
   constexpr auto kFleetPollEvery = 1s;
   constexpr auto kFleetSettle    = 5s;
@@ -315,16 +323,18 @@ namespace
         }
         const auto id    = fleet->Id();
         const auto state = fleet->CurrentState();
+        const auto hull  = HullId(fleet);
         auto       crew  = Crew(fleet);
         if (known.fleet_id != id) {
           Moved(now, slot, id);
-          known = {id, state, std::move(crew)};
+          known = {id, state, hull, std::move(crew)};
           continue;
         }
-        const bool crew_settled = known.crew == crew;
-        known.crew              = std::move(crew);
+        const bool settled = known.hull == hull && known.crew == crew;
+        known.hull         = hull;
+        known.crew         = std::move(crew);
         if (known.state == state) {
-          if (crew_settled && known.crew && !snapshot_at_ && known.crew != sent_crew[id])
+          if (settled && !snapshot_at_ && (hull != sent_hull[id] || (known.crew && known.crew != sent_crew[id])))
             Append(json::array({Record(slot, fleet, state, fleet->PreviousState())}), false);
           continue;
         }
@@ -343,6 +353,7 @@ namespace
     struct Slot {
       int64_t                             fleet_id = 0;
       FleetState                          state    = FleetState::Unknown;
+      int64_t                             hull     = 0;
       std::optional<std::vector<int64_t>> crew;
     };
 
