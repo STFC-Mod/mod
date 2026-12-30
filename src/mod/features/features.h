@@ -244,6 +244,7 @@ extern const Feature kGiftsAutoOpen;
 extern const Feature kShopLimits;
 extern const Feature kSkipRevealSequence;
 extern const Feature kArtifactExchange;
+extern const Feature kFactionReputation;
 // The primary action presses the speedup popup's one-click button. True when the key must not reach the game.
 bool SpeedupShortcuts();
 // The id of the job the shown speedup popup is for, when it has its one-click button.
