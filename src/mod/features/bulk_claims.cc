@@ -247,6 +247,51 @@ bool BulkRecentlyRejected(int64_t id)
   return found != bulk_rejected_offers.end() && BulkClock::now() - found->second.at < kBulkRejectedFor;
 }
 
+// Offers the pass claimed. The server can go on listing them as available in the fetch right after the claim, and
+// refuses them when they are claimed again, so they are left out until a fetch some time later.
+constexpr auto kBulkStaleFor = 1min;
+struct BulkHeldOffer {
+  BulkClock::time_point at;
+  int32_t               category;
+  bool                  refetching;
+};
+std::unordered_map<int64_t, BulkHeldOffer> bulk_held_offers;
+
+bool BulkCategoryOutdated(ShopSceneManager* shop, int32_t category)
+{
+  ShopCategoryMask own{};
+  own.Add(category);
+  return shop->OutdatedCategories().Overlaps(own);
+}
+
+// Has the category's offers fetched again, by the status check or the next pass. False when the game cannot.
+bool BulkMarkOutdated(ShopSceneManager* shop, int32_t category)
+{
+  ShopCategoryMask own{};
+  own.Add(category);
+  auto* service = shop->Service();
+  if (service)
+    service->MarkCategoriesOutdated(own);
+  return service != nullptr;
+}
+
+// Lets go of the held offers whose category has been fetched again since. That fetch waits until the last of them is
+// old enough, so that one brings them all.
+void BulkReleaseHeldOffers()
+{
+  auto* shop = bulk_held_offers.empty() ? nullptr : ShopSceneManager::Instance();
+  if (!shop)
+    return;
+  const auto now = BulkClock::now();
+  std::erase_if(bulk_held_offers, [shop](const auto& held) {
+    return held.second.refetching && !BulkCategoryOutdated(shop, held.second.category);
+  });
+  if (std::ranges::any_of(bulk_held_offers, [now](const auto& held) { return now - held.second.at < kBulkStaleFor; }))
+    return;
+  for (auto& [id, held] : bulk_held_offers)
+    held.refetching = held.refetching || BulkMarkOutdated(shop, held.category);
+}
+
 // Whether the offer can be bought at all now, resources aside. The game's bulk claims never ask: they count a saved
 // offer whose territory service ended, or that expired, and the server then answers that the order is not valid.
 bool BulkOfferAvailable(Bundle* bundle, bool ready)
@@ -257,6 +302,8 @@ bool BulkOfferAvailable(Bundle* bundle, bool ready)
       bulk_rejected_offers.erase(rejected);
     return false;
   }
+  if (bulk_held_offers.contains(bundle->BundleId()))
+    return false;
   return rejected == bulk_rejected_offers.end() || !rejected->second.invalid
          || BulkClock::now() - rejected->second.at >= kBulkInvalidFor;
 }
@@ -375,7 +422,7 @@ bool ShopSceneManager_CanPurchaseBundle_Hook(auto original, ShopSceneManager* _t
     int32_t unused = 0;
     if (original(_this, bundle, quantity, ShopSceneManager::NewResourceBudget(), &unused))
       spdlog::info("[BulkClaimAvailability] offer {} left out of the bulk claims: its state is {}{}", id,
-                   bundle->CurrentState().Name(), bundle->IsReady() ? ", but the server refused it" : "");
+                   bundle->CurrentState().Name(), bundle->IsReady() ? ", but it was claimed or refused before" : "");
   }
   constexpr int32_t kInvalidBundle = 3; // UnpurchaseableBundleReason
   if (reason)
@@ -439,7 +486,8 @@ bool BulkClaimFailed(ShopClaimData* claim)
 }
 
 // Whether the failure being reported is that of a request of the pass. The game records the result on the claim, then
-// reports it, all in one call, so a failed claim still listed here is the one reported.
+// reports it, all in one call, so a failed claim still listed here is the one reported. It can report one failure to
+// both hooks below, so the claim stays listed until the next frame.
 bool BulkHidesFailure(int32_t code)
 {
   const auto failed = std::ranges::find_if(bulk_open_claims, [](const il2cpp::GcHandle& handle) {
@@ -448,7 +496,6 @@ bool BulkHidesFailure(int32_t code)
   });
   if (failed == bulk_open_claims.end())
     return false;
-  bulk_open_claims.erase(failed);
   bulk_failure_code = code;
   return true;
 }
@@ -872,6 +919,12 @@ void BulkLogOffers(int32_t category)
                    bundle->CurrentState().Name(), bundle->PurchasesRemaining(), bundle->HasActiveCooldown());
 }
 
+void BulkHoldOffers(int32_t category)
+{
+  for (const auto id : bulk_current_offers)
+    bulk_held_offers[id] = {BulkClock::now(), category, false};
+}
+
 void BulkUpdateSettle()
 {
   const auto& entry = bulk_queue[bulk_queue_index];
@@ -889,6 +942,7 @@ void BulkUpdateSettle()
   if (bulk_answered_at && !failed) {
     bulk_stuck_claims       = 0;
     bulk_claimed_since_scan = true;
+    BulkHoldOffers(entry.category);
     BulkEnterPhase(BulkPhase::kShopClaim); // the same entry again, for its next batch
     return;
   }
@@ -898,9 +952,14 @@ void BulkUpdateSettle()
     spdlog::warn("{} the server has nothing to claim in '{}'; {} offer(s) are left out from now on", kBulkTag,
                  entry.spec->name, bulk_current_offers.size());
     BulkLogOffers(entry.category);
+    if (auto* shop = ShopSceneManager::Instance())
+      BulkMarkOutdated(shop, entry.category);
     return BulkNextQueueEntry();
   }
   BulkRememberRejected(false);
+  // Without an answer the claim may have gone through.
+  if (!failed)
+    BulkHoldOffers(entry.category);
   spdlog::warn("{} the claim in '{}' {} (error {})", kBulkTag, entry.spec->name, failed ? "failed" : "got no answer",
                bulk_failure_code);
   if (++bulk_stuck_claims >= kBulkMaxStuckClaims) {
@@ -1017,6 +1076,7 @@ void AutoBulkClaimsFrame()
     auto* claim = handle.Get<ShopClaimData>();
     return !claim || claim->ResultPublished();
   });
+  BulkReleaseHeldOffers();
   switch (bulk_phase) {
     case BulkPhase::kIdle:
       break;
@@ -1067,13 +1127,6 @@ struct BulkStatus {
   size_t                               next = 0;
 };
 BulkStatus bulk_status;
-
-bool BulkCategoryOutdated(ShopSceneManager* shop, int32_t category)
-{
-  ShopCategoryMask own{};
-  own.Add(category);
-  return shop->OutdatedCategories().Overlaps(own);
-}
 
 // False while the offers or the saved selections are on their way.
 bool BulkLoadStatus(ShopSceneManager* shop)
@@ -1192,6 +1245,7 @@ void ResetAutoBulkClaims()
   bulk_own_claims.clear();
   bulk_open_claims.clear();
   bulk_rejected_offers.clear();
+  bulk_held_offers.clear();
   bulk_syndicate_requested_at.reset();
   bulk_status = {};
 }

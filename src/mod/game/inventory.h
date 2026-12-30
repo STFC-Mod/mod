@@ -561,6 +561,15 @@ struct CallbackContainer : il2cpp::Object {
   { SetField<"_callbackErrorHandling">(int32_t{2}); }
 };
 
+// Keeps the offers the client fetched.
+struct ShopService : il2cpp::Object {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimePlatform.Content", "ShopService">;
+
+  // What a purchase does to the categories it bought from. Fetching them ends it.
+  void MarkCategoriesOutdated(ShopCategoryMask categories)
+  { Call<"MarkCategoriesOutdated", void(ShopCategoryMask)>(categories); }
+};
+
 // Shows the shop's reveal sequences, offer popups and chest summaries, and holds the bulk selections.
 struct ShopSceneManager : MonoSingleton<ShopSceneManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "ShopSceneManager">;
@@ -573,6 +582,9 @@ struct ShopSceneManager : MonoSingleton<ShopSceneManager> {
   // resets IsServiceOutdated.
   ShopCategoryMask OutdatedCategories()
   { return Get<"OutdatedCategories", ShopCategoryMask>(); }
+  // Null until the game has asked for it.
+  ShopService* Service()
+  { return Field<"_shopServiceCache", CachedShopService>().cached_service; }
   // The section context currently driving the shop UI.
   ShopSectionContext* mainContext()
   { return Field<"_mainContext", ShopSectionContext*>(); }
@@ -659,7 +671,11 @@ struct ShopSceneManager : MonoSingleton<ShopSceneManager> {
   }
 
 private:
-  // CachedService<ShopClaimsService>: a struct around the service, empty until something asks for it.
+  // CachedService<ShopService> and CachedService<ShopClaimsService>: structs around the service, empty until something
+  // asks for it.
+  struct CachedShopService {
+    ShopService* cached_service;
+  };
   struct CachedClaimsService {
     ShopClaimsService* cached_service;
   };
