@@ -347,8 +347,11 @@ public:
     bool disable_move_keys        = false;
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
-    bool notify_private_message   = false;
     bool show_player_title        = true;
+    // Desktop private message alerts and the details allowed in previews.
+    bool notify_private_message       = false;
+    bool private_message_hide_sender  = true;
+    bool private_message_hide_message = true;
     // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
     // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
     // the names of bookmarks shared in chat, and side chat opening on login.

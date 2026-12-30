@@ -564,7 +564,11 @@ namespace
                kSoundValues, "The sound played for an Armada defeat."),
 #if _WIN32 || __APPLE__
         TOGGLE(kNotify, ui, notify_private_message, "Private message", kLive,
-               "Show a desktop notification for a new private message without the sender or message text."),
+               "Show a desktop notification for a new private message from an unmuted player."),
+        TOGGLE(kNotify, ui, private_message_hide_sender, "Hide Sender", kLive,
+               "Hide the sender's name in private message notifications. Streamer mode always hides it."),
+        TOGGLE(kNotify, ui, private_message_hide_message, "Hide Message", kLive,
+               "Hide the message text in private message notifications. Streamer mode always hides it."),
 #endif
         CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a new private message from a player you have not muted."),

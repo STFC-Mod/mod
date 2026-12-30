@@ -703,7 +703,12 @@ bool Config::Reload()
     spdlog::warn("changes to [patches] take effect after a restart");
   next->patches = Get().patches;
 #if __APPLE__
-  if (Get().ui.notify_private_message != next->ui.notify_private_message)
+  const auto& ui = Get().ui;
+  if (ui.notify_private_message != next->ui.notify_private_message
+      || (ui.notify_private_message
+          && (ui.private_message_hide_sender != next->ui.private_message_hide_sender
+              || ui.private_message_hide_message != next->ui.private_message_hide_message
+              || ui.streamer_mode != next->ui.streamer_mode)))
     mac_banners::Invalidate();
 #endif
   Activate(std::move(next));
@@ -765,7 +770,11 @@ bool Config::SetBoolean(std::string_view section, std::string_view key, bool& li
 {
   return SetValue(section, key, toml::value<bool>(enabled), [&](Config&) {
 #if __APPLE__
-    if (section == "ui" && key == "notify_private_message" && live != enabled)
+    if (section == "ui" && live != enabled
+        && (key == "notify_private_message"
+            || (Get().ui.notify_private_message
+                && (key == "private_message_hide_sender" || key == "private_message_hide_message"
+                    || key == "streamer_mode"))))
       mac_banners::Invalidate();
 #endif
     live = enabled;
@@ -1004,6 +1013,8 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_galaxy_chat", u.disable_galaxy_chat);
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "notify_private_message", u.notify_private_message);
+  r.Read("ui", "private_message_hide_sender", u.private_message_hide_sender);
+  r.Read("ui", "private_message_hide_message", u.private_message_hide_message);
   r.Read("ui", "show_player_title", u.show_player_title);
   r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "streamer_hide_system", u.streamer_hide_system);

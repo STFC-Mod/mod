@@ -1,6 +1,8 @@
 #pragma once
 
-// Realtime chat hands off owned metadata only. No message body or managed object survives the receive callback.
+// Realtime chat queues owned IDs and an optional weak reference. No message text is stored in the inbox.
+
+#include "translations.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -17,15 +19,80 @@ struct Message {
   bool        muted = false;
 };
 
-class Inbox
+struct Preview {
+  bool sender = false;
+  bool text   = false;
+};
+
+inline Preview VisibleFields(bool desktop, bool streaming, bool hide_sender, bool hide_message)
+{ return desktop && !streaming ? Preview{!hide_sender, !hide_message} : Preview{}; }
+
+inline std::string PlainText(std::string_view value)
+{
+  // Chat can contain literal comparisons and names in angle brackets. Strip only recognized markup.
+  constexpr std::string_view tags[]{"b", "i", "u", "s", "color", "size", "link", "sprite", "font", "mark", "style"};
+  std::string                result;
+  while (!value.empty()) {
+    unsigned char c = value.front();
+    value.remove_prefix(1);
+    if (c == '<') {
+      const auto end = value.find_first_of("<>");
+      if (end != value.npos && value[end] == '>') {
+        auto tag = value.substr(0, end);
+        if (tag.starts_with('/'))
+          tag.remove_prefix(1);
+        const auto name  = tag.substr(0, tag.find_first_of(" =/"));
+        const bool color = name.starts_with('#') && name.size() > 1
+                           && name.find_first_not_of("0123456789abcdefABCDEF", 1) == name.npos;
+        if (name == "br" || color || std::ranges::contains(tags, name)) {
+          value.remove_prefix(end + 1);
+          if (name != "br")
+            continue;
+          c = ' ';
+        }
+      }
+    }
+    if (c <= 32 || c == 127) {
+      if (!result.empty() && result.back() != ' ')
+        result += ' ';
+    } else {
+      result += static_cast<char>(c);
+    }
+  }
+  if (result.ends_with(' '))
+    result.pop_back();
+  return result;
+}
+
+// Resolve only the fields permitted both when the message arrived and when it is delivered.
+template <class ReadName, class ReadText, class Emit>
+void Notify(const Message& message, Preview received, Preview current, ReadName name, ReadText text, Emit emit)
+{
+  std::string title(Translate("Private message"));
+  if (received.sender && current.sender) {
+    const auto sender = PlainText(name());
+    if (!sender.empty() && sender != message.sender && sender != message.receiving_account)
+      title = Translate("Private message from {{sender}}", {{"sender", sender}});
+  }
+  auto body = received.text && current.text ? PlainText(text()) : std::string{};
+  if (body.empty())
+    body = Translate("You received a new private message.");
+  emit(title, body);
+}
+
+template <class Entry = Message> class Inbox
 {
 public:
-  uint64_t Epoch()
+  struct Ticket {
+    uint64_t epoch;
+    Preview  preview;
+  };
+  Ticket Capture()
   {
     std::lock_guard lock(mutex_);
-    return epoch_;
+    return {epoch_, preview_};
   }
-  void Push(uint64_t epoch, Message message)
+  void Push(uint64_t epoch, Entry message)
   {
     std::lock_guard lock(mutex_);
     if (epoch != epoch_)
@@ -35,24 +102,27 @@ public:
       pending_.pop_front();
     pending_.push_back(std::move(message));
   }
-  std::deque<Message> Take()
+  std::deque<Entry> Take(Preview preview = {})
   {
-    std::lock_guard     lock(mutex_);
-    std::deque<Message> messages;
+    std::lock_guard lock(mutex_);
+    preview_ = preview;
+    std::deque<Entry> messages;
     messages.swap(pending_);
     return messages;
   }
-  void Reset()
+  void Reset(Preview preview = {})
   {
     std::lock_guard lock(mutex_);
     ++epoch_;
+    preview_ = preview;
     pending_.clear();
   }
 
 private:
-  std::mutex          mutex_;
-  uint64_t            epoch_ = 0;
-  std::deque<Message> pending_;
+  std::mutex        mutex_;
+  uint64_t          epoch_ = 0;
+  Preview           preview_;
+  std::deque<Entry> pending_;
 };
 
 // Game-thread-only. Keep recent IDs across in-process reloads so reconnect repeats stay silent; a different

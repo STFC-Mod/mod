@@ -392,7 +392,15 @@
       },
       "notify_private_message": {
         "label": "Private message",
-        "help": "Show a desktop notification for a new private message without the sender or message text."
+        "help": "Show a desktop notification for a new private message from an unmuted player."
+      },
+      "private_message_hide_sender": {
+        "label": "Hide Sender",
+        "help": "Hide the sender's name in private message notifications. Streamer mode always hides it."
+      },
+      "private_message_hide_message": {
+        "label": "Hide Message",
+        "help": "Hide the message text in private message notifications. Streamer mode always hides it."
       },
       "hud_q_trials": {
         "label": "Q's Trials",
@@ -1258,6 +1266,7 @@
       "member": "An alliance member",
       "target": "Armada target",
       "private_message": "You received a new private message.",
+      "private_message_from": "Private message from {{sender}}",
       "armada": "{{player}} started an Armada!",
       "no_details": "(no details available)"
     }
