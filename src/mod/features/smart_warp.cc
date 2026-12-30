@@ -149,23 +149,10 @@ bool ContinueVia(WarpSearch* search)
   return false;
 }
 
-bool WarpSearch_MoveNext_Hook(auto original, WarpSearch* search)
+bool StartSmartWarp(WarpSearch* search)
 {
-  // Once the native iterator has finished, resume it only to consume our child results.
-  // A concurrent planner keeps its original course while this search is in progress.
   auto& pending = smart_warp_state.pending;
-  if (pending.owner.Get() == search) {
-    if (Config::Get().ui.smart_warp && ContinueVia(search))
-      return true;
-    pending = {};
-    return false;
-  }
-  if (original(search))
-    return true;
-  if (!Config::Get().ui.smart_warp || pending.owner.Get())
-    return false;
-
-  auto* normal = search->Result();
+  auto* normal  = search->Result();
   if (!normal)
     return false;
   auto& plans = smart_warp_state.plans;
@@ -198,6 +185,25 @@ bool WarpSearch_MoveNext_Hook(auto original, WarpSearch* search)
     return true;
   pending = {};
   return false;
+}
+
+bool WarpSearch_MoveNext_Hook(auto original, WarpSearch* search)
+{
+  // Once the native iterator has finished, resume it only to consume our child results.
+  // A concurrent planner keeps its original course while this search is in progress.
+  auto& pending = smart_warp_state.pending;
+  if (pending.owner.Get() == search) {
+    if (Config::Get().ui.smart_warp && ContinueVia(search))
+      return true;
+    pending = {};
+    return false;
+  }
+  if (original(search))
+    return true;
+  if (!Config::Get().ui.smart_warp || pending.owner.Get())
+    return false;
+
+  return StartSmartWarp(search);
 }
 
 // Only a hotkey press requests this brief, non-interactive HUD message.
