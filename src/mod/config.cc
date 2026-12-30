@@ -703,9 +703,10 @@ bool Config::Reload()
     spdlog::warn("changes to [patches] take effect after a restart");
   next->patches = Get().patches;
 #if __APPLE__
+  // With -streamer, Activate forces generic previews regardless of the parsed settings.
   const auto& ui = Get().ui;
   if (ui.notify_private_message != next->ui.notify_private_message
-      || (ui.notify_private_message
+      || (ui.notify_private_message && !File::Streamer()
           && (ui.private_message_hide_sender != next->ui.private_message_hide_sender
               || ui.private_message_hide_message != next->ui.private_message_hide_message
               || ui.streamer_mode != next->ui.streamer_mode)))
@@ -772,7 +773,7 @@ bool Config::SetBoolean(std::string_view section, std::string_view key, bool& li
 #if __APPLE__
     if (section == "ui" && live != enabled
         && (key == "notify_private_message"
-            || (Get().ui.notify_private_message
+            || (Get().ui.notify_private_message && !File::Streamer()
                 && (key == "private_message_hide_sender" || key == "private_message_hide_message"
                     || key == "streamer_mode"))))
       mac_banners::Invalidate();

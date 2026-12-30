@@ -27,6 +27,7 @@ const auto directory = std::filesystem::temp_directory_path()
                        / ("stfc-config-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 const std::string config_name = "settings.toml", vars_name = "runtime.vars";
 bool              fail_vars = false;
+bool              force_streamer = false;
 
 void Check(bool ok, const char* message)
 {
@@ -59,7 +60,7 @@ void                  MigrateLegacyFiles() {}
 std::filesystem::path FromUtf8(std::string_view text)
 { return std::filesystem::path(text); }
 bool Streamer()
-{ return false; }
+{ return force_streamer; }
 } // namespace File
 
 namespace unity::Key
@@ -299,6 +300,19 @@ int main()
     Check(mod_settings::SetToggle(*banner, false) && fallback != mac_banners::generation.load(),
           "a session edit still retires old banners when a reload fails");
     fail_vars = false;
+
+    force_streamer = true;
+    Write("[ui]\nnotify_private_message = true\nprivate_message_hide_sender = false\n");
+    Check(Config::Reload() && Config::Get().ui.streamer_mode, "-streamer overrides the file");
+    const auto generic = mac_banners::generation.load();
+    Write("[ui]\nnotify_private_message = true\nprivate_message_hide_sender = false\n[graphics]\nui_scale = 1.1\n");
+    Check(Config::Reload() && mac_banners::generation.load() == generic,
+          "unrelated edits keep pending private message banners under -streamer");
+    force_streamer = false;
+    Check(Config::Reload() && !Config::Get().ui.streamer_mode, "allow sender previews again");
+    const auto preview = mac_banners::generation.load();
+    Write("[ui]\nnotify_private_message = true\nprivate_message_hide_sender = true\n");
+    Check(Config::Reload() && mac_banners::generation.load() != preview, "hiding the sender retires pending previews");
 #endif
 
     // Numbers and named choices save as TOML literals and apply through the reader, like the switches.
