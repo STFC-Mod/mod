@@ -10,6 +10,7 @@
 #include "features/station_attack.h"
 #include "features/streamer_text.h"
 #include "features/toast_text.h"
+#include "features/smart_warp_routes.h"
 #include "reload.h"
 #include "settings/catalog.h"
 #include "settings/shortcut_editing.h"
@@ -255,6 +256,34 @@ void Loading()
   parsed = Load("", false);
   Check(Shortcut::Describe(Action::kShowBookmarks).empty(), "extended shortcuts are skipped otherwise");
   Check(Value(parsed, "shortcuts", "show_bookmarks") == "<missing>", "skipped shortcuts are not recorded");
+}
+
+void SmartWarpApproaches()
+{
+  // Destination 1. Its direct approach is from the west. The eastern neighbor
+  // appears twice and the distant northern neighbor must not win on length.
+  constexpr int64_t  ids[] = {1, 2, 3, 4};
+  constexpr int32_t  x[] = {0, -8, 1, 0}, z[] = {0, 0, 0, 100};
+  constexpr int64_t  from[] = {1, 3, 1, 4}, to[] = {2, 1, 3, 1};
+  smart_warp::Galaxy map{ids, x, z, from, to};
+  using smart_warp::BetterApproaches;
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5) == std::vector<int64_t>{3, 4},
+        "rank unique incoming approaches by impulse distance");
+  Check(BetterApproaches(map, 2, 1, 2, -10, 0).empty(), "keep the best native approach");
+  Check(BetterApproaches(map, 2, 1, 2, 0, 0).empty(), "keep the native route on a tie at system center");
+  Check(BetterApproaches(map, 3, 1, 2, 10, 5) == std::vector<int64_t>{4}, "do not route back to the origin");
+  Check(BetterApproaches(map, 2, 1, 42, 10, 5).empty(), "require a known baseline");
+  map.targets = {};
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5).empty(), "ignore incomplete galaxy data");
+}
+
+void SmartWarpSettings()
+{
+  toml::table effective;
+  const auto  defaults = Config::Parse({}, effective, false);
+  Check(defaults->ui.smart_warp, "Smart Warp defaults on");
+  const auto disabled = Config::Parse(toml::parse("[ui]\nsmart_warp = false\n"), effective, false);
+  Check(!disabled->ui.smart_warp, "Smart Warp accepts an explicit off setting");
 }
 
 void MiningPreviewSettings()
@@ -1168,6 +1197,8 @@ int main()
   KeyRanges();
   DefaultBindings();
   Loading();
+  SmartWarpApproaches();
+  SmartWarpSettings();
   MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();

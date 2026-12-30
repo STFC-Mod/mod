@@ -131,6 +131,7 @@ constexpr SettingShortcut kSettingShortcuts[] = {
     {Action::kUiShipScaleDown, [] { AdjustUiShipScale(false); }, true},
     {Action::kUiViewerScaleUp, [] { AdjustUiViewerScale(true); }, true},
     {Action::kUiViewerScaleDown, [] { AdjustUiViewerScale(false); }, true},
+    {Action::kToggleSmartWarp, ToggleSmartWarp},
     {Action::kToggleAutoConfirmInstantWarp, CycleInstantWarpConfirmation},
     {Action::kTogglePreviewLocate, ToggleSetting<&Config::ui, &Config::Ui::disable_preview_locate>},
     {Action::kTogglePreviewRecall, ToggleSetting<&Config::ui, &Config::Ui::disable_preview_recall>},

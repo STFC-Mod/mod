@@ -141,6 +141,8 @@ namespace
       {Action::kShowStationInterior, kTravel, "View station interior", "Go inside your station."},
       {Action::kShowBookmarks, kTravel, "Open bookmarks", "Open the bookmarks."},
       {Action::kShowLookup, kTravel, "Find coordinates", "Open the coordinate search of the bookmarks."},
+      {Action::kToggleSmartWarp, kTravel, "Toggle Smart Warp",
+       "Turn Smart Warp on or off for this session."},
       {Action::kToggleAutoConfirmInstantWarp, kTravel, "Cycle instant warp auto-confirm",
        "Step the instant-warp answer between Ask, Warp and Jump."},
 

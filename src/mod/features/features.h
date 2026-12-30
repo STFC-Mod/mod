@@ -172,6 +172,10 @@ void PrepareSettingsInput();
 // not run, so it does not handle the key as well. False until kHotkeys is installed.
 bool HandleShortcuts();
 
+// smart_warp.cc
+extern const Feature kSmartWarp;
+void ToggleSmartWarp();
+
 // instant_warp.cc
 extern const Feature kInstantWarp;
 // Steps auto_confirm_instant_warp through none, warp and jump, for this session.

@@ -168,6 +168,8 @@ constexpr const Feature* kFeatures[] = {
     // hotkeys.cc
     &kHotkeys,
     &kKeyboardConfirm,
+    // smart_warp.cc
+    &kSmartWarp,
     // instant_warp.cc
     &kInstantWarp,
     // loading_screens.cc
