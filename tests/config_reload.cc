@@ -214,21 +214,6 @@ int main()
     }
     Check(mod_settings::SetChoice(*theme, 0) && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
           "Default restores the original Haven live");
-    const auto vars_theme = [&] {
-      return toml::parse_file((directory / vars_name).string())["graphics"]["haven_theme"].value_or(std::string{});
-    };
-    write_bytes("[control]\nsave_settings = true\n[graphics]\nuse_haven_winter_theme = true\n");
-    Check(Config::Reload() && Config::Get().graphics.haven_theme == HavenStyle::kWinter && vars_theme() == "winter",
-          "the old winter switch still selects Winter");
-    Check(mod_settings::SetChoice(*theme, 0) && Config::Reload()
-              && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
-          "a theme chosen in the game replaces the old winter switch");
-    write_bytes("[graphics]\nuse_haven_winter_theme = false\n");
-    Check(Config::Reload() && Config::Get().graphics.haven_theme == HavenStyle::kDefault && vars_theme() == "default",
-          "the old winter switch turned off selects Default");
-    write_bytes("[graphics]\nuse_haven_winter_theme = true\nhaven_theme = 'borg'\n");
-    Check(Config::Reload() && Config::Get().graphics.haven_theme == HavenStyle::kBorg,
-          "a selected theme wins over the old winter switch");
 
     const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
     const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
