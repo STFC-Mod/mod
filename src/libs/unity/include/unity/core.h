@@ -514,6 +514,25 @@ struct Texture2D : Texture {
     return texture && ImageConversion::Call<"LoadImage", bool>(texture, bytes, false) ? texture : nullptr;
   }
 
+  // A texture from `width` x `height` RGBA32 pixels, bottom row first, with no mipmaps. Null when `size` is not
+  // exactly four bytes a pixel.
+  static Texture2D* FromRgba32(int32_t width, int32_t height, const uint8_t* data, size_t size)
+  {
+    if (width <= 0 || height <= 0 || size != static_cast<size_t>(width) * static_cast<size_t>(height) * 4)
+      return nullptr;
+    auto* bytes = data ? il2cpp::Array<uint8_t>::New(il2cpp::PrimitiveClass<uint8_t>(), size) : nullptr;
+    if (!bytes)
+      return nullptr;
+    std::memcpy(bytes->data(), data, size);
+    // Texture2D(width, height, TextureFormat.RGBA32, mipChain), then Apply(updateMipmaps, makeNoLongerReadable).
+    auto* texture = il2cpp::New<Texture2D>(width, height, int32_t{4}, false);
+    if (!texture)
+      return nullptr;
+    texture->Call<"LoadRawTextureData", void(il2cpp::Array<uint8_t>*)>(bytes);
+    texture->Call<"Apply", void(bool, bool)>(false, true);
+    return texture;
+  }
+
   // A texture from DXT1 data, or DXT5 with `alpha`: every mipmap, largest first, bottom row first. The colours are
   // sRGB. Its pixels live only on the GPU, so they cannot be read back.
   static Texture2D* FromDxt(int32_t width, int32_t height, bool alpha, const uint8_t* data, size_t size)

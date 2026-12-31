@@ -399,6 +399,23 @@ public:
     return Texture() != nullptr;
   }
 
+  // Lets go of the texture and sprite, as a feature does when the game shuts down.
+  void Reset()
+  {
+    sprite_.Reset();
+    texture_.Reset();
+  }
+
+  // Builds the texture from RGBA32 pixels, bottom row first, unless it is still loaded. False when it cannot be made.
+  bool LoadRgba32(int32_t width, int32_t height, const uint8_t* data, size_t size)
+  {
+    if (Texture())
+      return true;
+    sprite_.Reset();
+    texture_ = il2cpp::GcHandle::Strong(Texture2D::FromRgba32(width, height, data, size));
+    return Texture() != nullptr;
+  }
+
   Texture2D* Texture() const
   {
     auto* texture = texture_.Get<Texture2D>();

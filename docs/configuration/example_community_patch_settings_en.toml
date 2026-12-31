@@ -1005,6 +1005,9 @@ artifact_search = true
 # Add a search box to filter the Inbox's battle reports by player, alliance, NPC and ship names.
 battlelog_search = true
 
+# Add a filter button to the Inbox's battle reports, to filter them by result, time, opponent, role, type and status.
+battlelog_type_filter = true
+
 # Hide the Exchange All button in the Artifact Gallery
 disable_exchange_all = false
 
