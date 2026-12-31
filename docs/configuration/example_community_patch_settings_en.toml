@@ -377,6 +377,9 @@ doubleclickassignshiphooks = true
 
 # Enable searching owned exocomps by name.
 exocompsearchhooks = true
+
+# Enable sorting the faction store's reputation popup.
+factionreputationhooks = true
 forbiddentechconfirmhooks = true
 
 # Enable the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
@@ -1095,6 +1098,10 @@ show_ship_tech_indicators = true
 
 # Add a dark background behind the icons for contrast.
 show_ship_tech_indicator_backgrounds = false
+
+# Sort the faction store's reputation popup: Federation, Klingon and Romulan first, then factions still in progress in the
+# order of the store's tabs, then completed ones by name.
+sort_faction_reputation = true
 
 # Add a search box to filter store offers by name.
 store_search = true

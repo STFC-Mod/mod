@@ -820,6 +820,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"dailyfactionbulkclaimhooks", &Patches::dailyfactionbulkclaimhooks},
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
       {"exocompsearchhooks", &Patches::exocompsearchhooks},
+      {"factionreputationhooks", &Patches::factionreputationhooks},
       {"storesearchhooks", &Patches::storesearchhooks},
       {"streamermodehooks", &Patches::streamermodehooks},
       {"canbuildfilterhooks", &Patches::canbuildfilterhooks},
@@ -1050,6 +1051,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Choose("ui", "orbit_galaxy_button", u.orbit_galaxy_button, kOrbitGalaxyButton);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
+  r.Read("ui", "sort_faction_reputation", u.sort_faction_reputation);
   r.Read("ui", "officer_sort", u.officer_sort);
   r.Read("ui", "officer_reset_buttons", u.officer_reset_buttons);
   r.Read("ui", "officer_grey_unavailable", u.officer_grey_unavailable);

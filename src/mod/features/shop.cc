@@ -1,19 +1,25 @@
 // The shop, gift and inventory popups: [ui] auto_open_bulk_claim_flyout on the gifts screen, the chest purchase and
 // donation limits, the view button on offers that are cooling down, always_skip_reveal_sequence,
-// only_show_first_popup for ads and offers, and disable_exchange_all on the artifact shards popup.
+// only_show_first_popup for ads and offers, disable_exchange_all on the artifact shards popup, and
+// sort_faction_reputation on the faction store's reputation popup.
 
 #include "config.h"
+#include "features/faction_order.h"
 #include "features/features.h"
 #include "shortcuts.h"
 
+#include "game/factions.h"
 #include "game/inventory.h"
+#include "game/ui.h"
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 #include <unity/tracker.h>
 
 #include <algorithm>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -164,6 +170,67 @@ GenericButtonWidget* ShownOneClickSpeedup()
   return widget && widget->isActiveAndEnabled() ? widget : nullptr;
 }
 
+// --- Faction store: the reputation popup's order ---
+
+// Whether the popup shows "Max Reputation", by the same test it uses.
+bool FactionReputationComplete(FactionsData* faction)
+{
+  if (!faction->Discovered())
+    return false;
+  auto* highest = faction->MaxTierSpec();
+  auto* points  = faction->Points();
+  return highest && points && faction->CurrentTierSpec() == highest && points->Amount() >= highest->UpperBound();
+}
+
+// The faction's name in the game's language, as the popup shows it.
+std::string FactionName(FactionSpec* spec)
+{
+  auto* refs = spec->IdRefs();
+  return refs ? LocaleUtilities::Localize("faction_name_{0}", "factions", il2cpp::Box(refs->locaId())) : std::string();
+}
+
+// A sorted copy of the factions, or null to keep the game's order. The game's own list also serves other screens, so
+// it is left as it is.
+il2cpp::List<FactionsData*>* SortedFactionReputation(FactionsDataCollection* factions)
+{
+  auto*         source = factions ? factions->list() : nullptr;
+  const int32_t count  = source ? source->Count() : 0;
+  auto*         sorted = count > 0 ? source->GetRange(0, count) : nullptr;
+  if (!sorted)
+    return nullptr;
+  std::vector<faction_order::Entry> entries;
+  for (auto* faction : *source) {
+    auto* spec = faction ? faction->Spec() : nullptr;
+    if (!spec)
+      return nullptr;
+    const bool complete = FactionReputationComplete(faction);
+    entries.push_back({spec->Id(), spec->SortingIndex(), complete, complete ? FactionName(spec) : std::string(),
+                       static_cast<int32_t>(entries.size())});
+  }
+  faction_order::Sort(entries);
+  int32_t index = 0;
+  for (const auto& entry : entries)
+    sorted->Set(index++, (*source)[entry.index]);
+  return sorted;
+}
+
+// The popup takes any IList, so it shows the sorted List as it would the game's ReadOnlyCollection.
+void UIManager_ShowFactionComparisonListViewController_Hook(auto original, UIManager* _this, il2cpp::Object* factions)
+{
+  il2cpp::Object* sorted = Config::Get().ui.sort_faction_reputation
+                               ? SortedFactionReputation(reinterpret_cast<FactionsDataCollection*>(factions))
+                               : nullptr;
+  original(_this, sorted ? sorted : factions);
+}
+
+bool InstallFactionReputation()
+{
+  il2cpp::HookSet hooks("FactionReputation");
+  IL2CPP_STAGE(hooks, UIManager::Class::Method("ShowFactionComparisonListViewController", 1),
+               UIManager_ShowFactionComparisonListViewController_Hook);
+  return hooks.Commit();
+}
+
 bool InstallGiftsAutoOpen()
 {
   using Scroller = ShopListScrollerViewController::Class;
@@ -239,3 +306,5 @@ const Feature kGiftsAutoOpen{"GiftsAutoOpen", &Config::Patches::giftsbulkclaimho
 const Feature kShopLimits{"ShopLimits", &Config::Patches::miscpatches, InstallShopLimits};
 const Feature kSkipRevealSequence{"SkipRevealSequence", &Config::Patches::tempcrashfixes, InstallSkipRevealSequence};
 const Feature kArtifactExchange{"ArtifactExchange", &Config::Patches::artifactexchangehooks, InstallArtifactExchange};
+const Feature kFactionReputation{"FactionReputation", &Config::Patches::factionreputationhooks,
+                                 InstallFactionReputation};
