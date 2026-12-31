@@ -148,6 +148,10 @@
         "label": "Cosméticos nuevos primero",
         "help": "Pone primero los avatares, marcos y títulos de jugador nuevos en la selección de avatar."
       },
+      "sort_faction_reputation": {
+        "label": "Ordenar la reputación de facciones",
+        "help": "Muestra primero la Federación, los klingon y los romulanos en la ventana de reputación de la tienda de facciones, luego las facciones en curso y después las completadas por nombre."
+      },
       "auto_confirm_instant_warp": {
         "label": "Respuesta automática a curvatura instantánea",
         "help": "Responde solo al aviso de curvatura instantánea con curvatura normal o salto instantáneo."

@@ -400,6 +400,9 @@ namespace
                "Allow the shortcut that focuses the search box on supported screens."),
         TOGGLE(kInterface, ui, new_cosmetics_first, "New cosmetics first", kReopen,
                "List new avatars, frames and player titles first on the avatar selection screen."),
+        TOGGLE(kInterface, ui, sort_faction_reputation, "Sort faction reputation", kReopen,
+               "List Federation, Klingon and Romulan first in the faction store's reputation popup, then factions "
+               "still in progress, then completed ones by name."),
 
         // Map & Travel
         TOGGLE(kTravel, graphics, galactic_anomaly_timer, "Galactic Anomaly timer", kLive,
