@@ -120,6 +120,9 @@ struct BundleState {
 
   static BundleState Ready()
   { return Class::Field<"Ready", BundleState>(); }
+  // Not shown to the player, such as an offer that another one stands in for.
+  static BundleState Hidden()
+  { return Class::Field<"Hidden", BundleState>(); }
   std::string Name() const
   { return il2cpp::ToUtf8(Class::Call<"ValueToKey", Il2CppString*(int32_t)>(value)); }
 };

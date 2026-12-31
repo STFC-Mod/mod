@@ -95,15 +95,15 @@ bool InstallFactionStoreBulkClaim()
 
 // The game drops the selected offers of a category that are missing from the offers it just received, then selects
 // those still waiting to be restored. Loading the saved ones first brings back an offer that has returned.
-void ShopSceneManager_PurgeSelectedBundles_Hook(auto original, ShopSceneManager* _this, int32_t category,
+void ShopSceneManager_PurgeSelectedBundles_Hook(auto original, ShopSceneManager* _this, ShopCategoryId category,
                                                 il2cpp::List<Bundle*>* available)
 {
   auto* context = _this->mainContext();
   // Loading would undo the edits the player is making.
   if (context && !context->IsInBulkSelectionMode() && _this->HasPersistedBulkSelectionLoader()) {
-    const auto section = _this->IsRefineryCategory(category) ? SectionID::Shop_Refining_List
-                         : category == kShopCategoryFactions ? SectionID::Shop_MainFactions
-                                                             : SectionID::Shop_List;
+    const auto section = _this->IsRefineryCategory(category.value) ? SectionID::Shop_Refining_List
+                         : category.value == kShopCategoryFactions ? SectionID::Shop_MainFactions
+                                                                   : SectionID::Shop_List;
     _this->LoadPersistedBulkSelection(std::to_underlying(section));
   }
   original(_this, category, available);
@@ -117,9 +117,9 @@ int64_t BulkSavedEntryId(std::string_view entry)
   return id;
 }
 
-// Saving replaces the whole list with the offers selected now, so those that are away are put back. An offer that is
-// here and not selected was taken out by the player. So was everything when nothing is left, as after Reset, which
-// clears the whole shop area.
+// Saving replaces the whole list with the offers selected now, so those that are away are put back. The client can
+// keep an offer that was swapped out, in the hidden state. An offer that shows and is not selected was taken out by the
+// player. So was everything when nothing is left, as after Reset, which clears the whole shop area.
 void ShopSceneManager_SaveBulkSelectionCollection_Hook(auto original, ShopSceneManager* _this, bool force)
 {
   auto* prefs = PersistentPrefsManager::Instance();
@@ -141,7 +141,8 @@ void ShopSceneManager_SaveBulkSelectionCollection_Hook(auto original, ShopSceneM
     const auto id = BulkSavedEntryId(entry);
     if (id == 0 || ids.contains(id))
       continue;
-    if (auto* bundle = _this->LoadedBundle(id); bundle && bundle->IsEligibleForBulkSelection())
+    if (auto* bundle = _this->LoadedBundle(id);
+        bundle && bundle->IsEligibleForBulkSelection() && bundle->CurrentState().value != BundleState::Hidden().value)
       continue;
     saved->Add(il2cpp::NewString(entry));
     ++kept;
@@ -155,7 +156,8 @@ void ShopSceneManager_SaveBulkSelectionCollection_Hook(auto original, ShopSceneM
 bool InstallBulkSelectionKeeper()
 {
   il2cpp::HookSet hooks("BulkSelectionKeeper");
-  IL2CPP_STAGE(hooks, ShopSceneManager::Class::Method<void(int32_t, il2cpp::List<Bundle*>*)>("PurgeSelectedBundles"),
+  IL2CPP_STAGE(hooks,
+               ShopSceneManager::Class::Method<void(ShopCategoryId, il2cpp::List<Bundle*>*)>("PurgeSelectedBundles"),
                ShopSceneManager_PurgeSelectedBundles_Hook);
   IL2CPP_STAGE(hooks, ShopSceneManager::Class::Method<void(bool)>("SaveBulkSelectionCollection"),
                ShopSceneManager_SaveBulkSelectionCollection_Hook);
