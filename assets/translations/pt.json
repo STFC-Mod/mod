@@ -148,6 +148,10 @@
         "label": "Cosméticos novos primeiro",
         "help": "Lista primeiro os avatares, molduras e títulos de jogador novos na tela de escolha de avatar."
       },
+      "sort_faction_reputation": {
+        "label": "Ordenar a reputação das facções",
+        "help": "Lista primeiro a Federação, os klingons e os romulanos na janela de reputação da loja de facções, depois as facções em andamento e, por fim, as concluídas por nome."
+      },
       "auto_confirm_instant_warp": {
         "label": "Resposta automática à dobra instantânea",
         "help": "Responde sozinho ao aviso de dobra instantânea com dobra normal ou salto instantâneo."

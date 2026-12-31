@@ -78,6 +78,8 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
   until you turn it on or start the game with `-streamer`.
 - Hide **Exchange All** in the artifact-shards popup while retaining single exchanges.
 - List avatars, frames, and player titles marked new first on the avatar selection screen. This is off by default.
+- Sort the faction store's reputation popup: Federation, Klingon and Romulan, then factions still in progress in tab
+  order, then completed ones by name.
 - Restore the native **Research** actions on Alliance Games Store items, and refresh the store's currencies and
   visible offers after it reloads them.
 
