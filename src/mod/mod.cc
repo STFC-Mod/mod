@@ -206,6 +206,7 @@ constexpr const Feature* kFeatures[] = {
     &kShopLimits,
     &kSkipRevealSequence,
     &kArtifactExchange,
+    &kFactionReputation,
     // station.cc
     &kDockLetters,
     // streamer.cc

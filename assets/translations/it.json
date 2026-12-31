@@ -152,6 +152,10 @@
         "label": "Prima i cosmetici nuovi",
         "help": "Elenca per primi avatar, cornici e titoli giocatore nuovi nella schermata di scelta dell'avatar."
       },
+      "sort_faction_reputation": {
+        "label": "Ordina la reputazione delle fazioni",
+        "help": "Elenca per primi Federazione, Klingon e Romulani nella finestra della reputazione del negozio fazioni, poi le fazioni in corso, poi quelle completate per nome."
+      },
       "auto_confirm_instant_warp": {
         "label": "Risposta automatica curvatura istantanea",
         "help": "Risponde da sola alla richiesta di curvatura istantanea con curvatura normale o salto istantaneo."

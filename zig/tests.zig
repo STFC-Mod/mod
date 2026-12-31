@@ -68,6 +68,13 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "orbit-layout-tests", module);
     }
 
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/faction_order.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "faction-order-tests", module);
+    }
+
     // The Haven's themes: their files, those built into the mod, and painting snow and other covers from the game's bundles.
     {
         const module = ctx.createModule(true);

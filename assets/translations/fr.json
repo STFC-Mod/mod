@@ -152,6 +152,10 @@
         "label": "Nouveaux cosmétiques en premier",
         "help": "Affiche les nouveaux avatars, cadres et titres de joueur en premier sur l'écran de choix d'avatar."
       },
+      "sort_faction_reputation": {
+        "label": "Trier la réputation des factions",
+        "help": "Affiche d'abord la Fédération, les Klingons et les Romuliens dans la fenêtre de réputation du magasin de faction, puis les factions en cours, puis celles terminées par nom."
+      },
       "auto_confirm_instant_warp": {
         "label": "Réponse auto à la distorsion instantanée",
         "help": "Répond automatiquement à la demande de distorsion instantanée par la distorsion normale ou le saut instantané."
