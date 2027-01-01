@@ -912,6 +912,9 @@ disable_veil_chat = false
 # Show player title rows in chat messages.
 show_player_title = true
 
+# Hide the alliance broadcast button in side chat. Full-screen chat keeps it.
+hide_broadcast_button = true
+
 # Hide what tells viewers who and where you are. The streamer_ settings below choose what. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
 streamer_mode = false
 

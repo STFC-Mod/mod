@@ -3,6 +3,7 @@
 // [ui] show_player_title, which can hide the title row under each sender's name; and [ui] default_chat_width and
 // auto_open_chat, which size side chat and open alliance side chat once per login, unless [ui] streamer_mode and
 // streamer_keep_chat_closed keep it closed.
+// [ui] hide_broadcast_button hides the alliance broadcast button in side chat.
 // [audio] alert_private_message plays an optional sound for new incoming private messages.
 
 #include "config.h"
@@ -256,6 +257,19 @@ void ChatPreviewController_OnRegionalMessageReceived_Hook(auto original, ChatPre
     original(_this, message);
 }
 
+// --- Broadcast button ---
+
+// The game hides the button itself when broadcasting is unavailable, as for members who may not broadcast. Side chat
+// and full-screen chat share this view, so the view mode tells them apart.
+bool ChatMessageListLocalViewController_get_IsBroadcastAvailable_Hook(auto                                original,
+                                                                      ChatMessageListLocalViewController* _this)
+{
+  if (Config::Get().ui.hide_broadcast_button)
+    if (auto* chat = ChatManager::Existing(); chat && chat->ViewMode() == ChatViewMode::Side)
+      return false;
+  return original(_this);
+}
+
 // --- Player titles ---
 //
 // Only chat rows lose their title: the same profile widget appears on other screens.
@@ -347,6 +361,8 @@ bool InstallChat()
                ChatPreviewController_OnGlobalMessageReceived_Hook);
   IL2CPP_STAGE(hooks, ChatPreviewController::Class::Method("OnRegionalMessageReceived"),
                ChatPreviewController_OnRegionalMessageReceived_Hook);
+  IL2CPP_STAGE(hooks, ChatMessageListLocalViewController::Class::Method("get_IsBroadcastAvailable"),
+               ChatMessageListLocalViewController_get_IsBroadcastAvailable_Hook);
   return hooks.Commit();
 }
 

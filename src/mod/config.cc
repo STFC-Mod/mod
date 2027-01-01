@@ -995,6 +995,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "disable_galaxy_chat", u.disable_galaxy_chat);
   r.Read("ui", "disable_veil_chat", u.disable_veil_chat);
   r.Read("ui", "show_player_title", u.show_player_title);
+  r.Read("ui", "hide_broadcast_button", u.hide_broadcast_button);
   r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "streamer_hide_system", u.streamer_hide_system);
   r.Read("ui", "streamer_hide_player_id", u.streamer_hide_player_id);

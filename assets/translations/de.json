@@ -358,6 +358,10 @@
         "label": "Spielertitel anzeigen",
         "help": "Zeigt die Zeile mit dem Spielertitel in Chatnachrichten."
       },
+      "hide_broadcast_button": {
+        "label": "Rundruf-Schaltfläche ausblenden",
+        "help": "Blendet die Schaltfläche für Allianz-Rundrufe im Seitenchat aus. Im Vollbildchat bleibt sie."
+      },
       "streamer_mode": {
         "label": "Streamer-Modus",
         "help": "Verbirgt, was Zuschauern verrät, wer und wo du bist. Die Streamer-Einstellungen legen fest, was."

@@ -73,6 +73,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - Hide Galaxy or Veil Chat, and player titles under chat names. Set supported HUD buttons to automatic, always shown, or always hidden.
 - Open alliance side chat once per login, once the station and chat have finished loading, and set side chat's
   starting width. Both are off by default.
+- Hide the alliance broadcast button in side chat. This is on by default; full-screen chat keeps the button.
 - Turn on streamer mode to hide the system name, most of your player ID and the names of bookmarks shared in chat, and
   to keep side chat closed on login. Each has its own `ui.streamer_` setting, on by default. Streamer mode itself is off
   until you turn it on or start the game with `-streamer`.

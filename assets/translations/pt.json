@@ -358,6 +358,10 @@
         "label": "Mostrar títulos de jogador",
         "help": "Mostra a linha do título de jogador nas mensagens do chat."
       },
+      "hide_broadcast_button": {
+        "label": "Ocultar botão de transmissão",
+        "help": "Oculta o botão de transmissão da aliança no chat lateral. O chat em tela cheia o mantém."
+      },
       "streamer_mode": {
         "label": "Modo streamer",
         "help": "Oculta o que revela aos espectadores quem você é e onde está. As configurações Streamer escolhem o quê."
