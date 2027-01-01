@@ -294,6 +294,14 @@ namespace
     std::vector<Row> rows{
         TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
                "Write the changes made here to the settings file. When off, changes last for this session."),
+        Row{kRootTitle,
+            {},
+            {},
+            "Save now",
+            "Write this session's changes to the settings file once, including those made with shortcuts. "
+            "Later changes are only saved if Save changes to TOML is on.",
+            Timing::kLive,
+            Button{"SAVE", UnsavedText, [] { return Config::UnsavedChanges() != 0; }, Config::SaveChanges}},
 
         // Controls
         TOGGLE(kControls, control, hotkeys_enabled, "Enable mod shortcuts", kLive,
@@ -380,6 +388,8 @@ namespace
                "Scale of the ship and officer viewers."),
         NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
                "Scale of the system planet backdrop."),
+        TOGGLE(kInterface, graphics, plain_system_background, "Plain system background", kLive,
+               "Replace the stars and nebulas behind a system with black and a large, faint mod logo."),
         TOGGLE(kInterface, graphics, use_haven_winter_theme, "Haven winter theme", kLive,
                "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."),
 #if _WIN32
@@ -521,6 +531,8 @@ namespace
         // Search & Filters
         TOGGLE(kSearch, ui, artifact_search, "Artifact Gallery search", kReopen,
                "Add a search box and a Hide max filter to the Artifact Gallery."),
+        TOGGLE(kSearch, ui, artifact_hide_max_default_on, "Artifact Hide max on by default", kReopen,
+               "Start each session with the Artifact Gallery's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, battlelog_search, "Battle log search", kReopen,
                "Add a search box to the Inbox's battle reports."),
         TOGGLE(kSearch, ui, officer_preset_search, "Officer Presets search", kReopen,
@@ -529,13 +541,19 @@ namespace
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
                "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, ship_can_build_default_on, "Can build on by default", kReopen,
+               "Start each session with ship construction's Can build checkbox ticked."),
         TOGGLE(kSearch, ui, officer_hide_max, "Officers Hide max filter", kReopen,
                "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."),
+        TOGGLE(kSearch, ui, officer_hide_max_default_on, "Officers Hide max on by default", kReopen,
+               "Start each session with the Officers screen's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
                "Add a search box to Forbidden Tech and Chaos Tech."),
 
         // Chat
         TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
+        TOGGLE(kChat, ui, hide_broadcast_button, "Hide broadcast button", kReopen,
+               "Hide the alliance broadcast button in side chat. Full-screen chat keeps it."),
         TOGGLE(kChat, ui, streamer_mode, "Streamer mode", kReopen,
                "Hide what tells viewers who and where you are. The Streamer settings choose what."),
         TOGGLE(kChat, ui, streamer_hide_system, "Streamer: hide system name", kReopen,
@@ -659,13 +677,6 @@ namespace
 #undef CHOICE
 #undef MOD_FIELD
 
-  // The value as TOML stores it: a float setting keeps the shortest text that reads back as the same float.
-  double FloatPrecision(double value)
-  {
-    char       text[32];
-    const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
-    return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
-  }
 } // namespace
 
 std::span<const Page> Pages()
@@ -711,7 +722,7 @@ const Row* FindRow(std::string_view id)
 
 bool RowMatches(const Row& row, std::string_view query)
 {
-  return !row.section.empty()
+  return (!row.section.empty() || std::holds_alternative<Button>(row.control))
          && SearchMatches(std::format("{} {} {}.{} {} {} {} {} {}", row.label, row.page, row.section, row.key, row.help,
                                       KeysText(row), Translate(row.label), Translate(row.page), Translate(row.help)),
                           query);
@@ -926,6 +937,13 @@ bool ResetRow(const Row& row)
   if (const auto* keys = std::get_if<Keys>(&row.control))
     return SetKeys(row, DefaultKeys(*keys));
   return SetText(row, DefaultSettingText(row));
+}
+
+std::string UnsavedText()
+{
+  const auto count = Config::UnsavedChanges();
+  return count == 0 ? std::string(Translate("All changes saved"))
+                    : Translate("Unsaved changes: {{count}}", {{"count", std::to_string(count)}});
 }
 
 std::string RowDetails(const Row& row)

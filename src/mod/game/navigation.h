@@ -155,8 +155,21 @@ struct NavigationViewData : il2cpp::Object {
   { return Get<"ViewingAddress", NodeAddress*>(); }
 };
 
+struct NavigationCamera : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationCamera">;
+
+  NavigationZoom* NavZoomCamera()
+  { return Get<"NavZoomCamera", NavigationZoom*>(); }
+};
+
+struct SolarSystemView;
 struct NavigationManager : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationManager">;
+
+  SolarSystemView* SolarSystem()
+  { return Get<"SolarSystem", SolarSystemView*>(); }
+  ::NavigationCamera* NavigationCamera()
+  { return Get<"NavigationCamera", ::NavigationCamera*>(); }
 
   void HideInteraction()
   { Call<"HideInteraction">(); }
@@ -282,12 +295,54 @@ struct NavigationInteractionUIViewController : il2cpp::Object {
   }
 };
 
+// One of the flat pictures a system's background is layered from.
+struct FlatRenderable : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Rendering", "FlatRenderable">;
+
+  unity::MeshRenderer* meshRenderer()
+  { return Field<"MeshRenderer", unity::MeshRenderer*>(); }
+};
+
+// Shows a system's stars, background, midground and foreground with a fixed pool of pictures, turning on the
+// GameObjects of as many as the system needs.
+struct FlatRenderableLoader : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Rendering", "FlatRenderableLoader">;
+
+  il2cpp::Array<FlatRenderable*>* pool()
+  { return Field<"_pool", il2cpp::Array<FlatRenderable*>*>(); }
+};
+
+// The older kind of system background, a generated nebula and star field.
+struct Backdrop : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Universe", "Backdrop">;
+};
+
+// The objects of one system.
+struct PopulatedSystemData : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "PopulatedSystemData">;
+
+  // Null in a system with the layered background.
+  ::Backdrop* Backdrop()
+  { return Get<"Backdrop", ::Backdrop*>(); }
+};
+
 struct PlanetViewUtils : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "PlanetViewUtils">;
 
   // The planet's 2D sprite, a Component. Calling this also runs any detour on get_FlatRenderable.
   unity::Component* FlatRenderable()
   { return static_cast<unity::Component*>(Get<"FlatRenderable", Il2CppObject*>()); }
+  // The system on screen.
+  PopulatedSystemData* populatedSystem()
+  { return Field<"_popData", PopulatedSystemData*>(); }
+};
+
+// The system view. The game turns its GameObject off in the galaxy view.
+struct SolarSystemView : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "SolarSystemView">;
+
+  ::PlanetViewUtils* PlanetViewUtil()
+  { return Get<"PlanetViewUtil", ::PlanetViewUtils*>(); }
 };
 
 struct CoordinateSearchContext : il2cpp::Object {

@@ -253,6 +253,9 @@ std::optional<int32_t> SpeedupPopupJob();
 // Presses the speedup popup's one-click button, which spends the speedups the game picks. True when pressed.
 bool PressOneClickSpeedup();
 
+// system_background.cc
+extern const Feature kPlainSystemBackground;
+
 // toasts.cc
 extern const Feature kToasts;
 #if _WIN32

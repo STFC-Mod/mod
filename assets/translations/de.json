@@ -326,6 +326,10 @@
         "label": "Suche in der Artefaktgalerie",
         "help": "Ergänzt die Artefaktgalerie um ein Suchfeld und den Filter Max ausblenden."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Artefakte: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden in der Artefaktgalerie ist zu Beginn jeder Sitzung angehakt."
+      },
       "battlelog_search": {
         "label": "Suche in Kampfprotokollen",
         "help": "Ergänzt die Kampfberichte im Posteingang um ein Suchfeld."
@@ -346,9 +350,17 @@
         "label": "Filter Baubar",
         "help": "Ergänzt ein Kästchen Baubar, das Schiffe ohne vollständige Baupläne ausblendet."
       },
+      "ship_can_build_default_on": {
+        "label": "Baubar ab Start an",
+        "help": "Das Kästchen Baubar im Schiffsbau ist zu Beginn jeder Sitzung angehakt."
+      },
       "officer_hide_max": {
         "label": "Offiziersfilter Max ausblenden",
         "help": "Ergänzt ein Kästchen Max ausblenden, das voll ausgebaute Offiziere auf dem Offiziersbildschirm ausblendet."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Offiziere: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden auf dem Offiziersbildschirm ist zu Beginn jeder Sitzung angehakt."
       },
       "tech_search": {
         "label": "Suche in verbotener und Chaostechnologie",
@@ -357,6 +369,10 @@
       "show_player_title": {
         "label": "Spielertitel anzeigen",
         "help": "Zeigt die Zeile mit dem Spielertitel in Chatnachrichten."
+      },
+      "hide_broadcast_button": {
+        "label": "Rundruf-Schaltfläche ausblenden",
+        "help": "Blendet die Schaltfläche für Allianz-Rundrufe im Seitenchat aus. Im Vollbildchat bleibt sie."
       },
       "streamer_mode": {
         "label": "Streamer-Modus",
@@ -501,6 +517,10 @@
       "fr_scale": {
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
+      },
+      "plain_system_background": {
+        "label": "Schlichter Systemhintergrund",
+        "help": "Ersetzt die Sterne und Nebel hinter einem System durch Schwarz und ein großes, blasses Mod-Logo."
       },
       "use_haven_winter_theme": {
         "label": "Winterthema für den Haven",
@@ -1050,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Jetzt speichern",
+      "help": "Schreibt die Änderungen dieser Sitzung einmalig in die Einstellungsdatei, auch die per Tastenkürzel. Spätere Änderungen werden nur gespeichert, wenn „Änderungen in TOML speichern“ an ist.",
+      "unsaved": "Nicht gespeichert: {{count}}",
+      "saved": "Alles gespeichert"
+    },
     "settings_file": {
       "label": "Einstellungsdatei",
       "help": "Wo die Mod ihre Einstellungen liest."

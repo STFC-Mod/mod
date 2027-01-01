@@ -16,8 +16,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -610,6 +612,13 @@ void SaveEffective(const toml::table& effective, bool create_settings)
 }
 } // namespace
 
+double FloatPrecision(double value)
+{
+  char       text[32];
+  const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
+  return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
+}
+
 std::string_view NotificationSoundName(NotificationSound sound)
 {
   const auto found = std::ranges::find(kNotificationSounds, sound, &Choice<NotificationSound>::value);
@@ -757,6 +766,50 @@ void Config::KeepForSession(std::string_view section, std::string_view key, cons
   one.insert(key, value);
   session_edits.push_back(
       {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
+}
+
+size_t Config::UnsavedChanges()
+{
+  return static_cast<size_t>(std::ranges::count_if(session_edits, [](const SessionEdit& edit) {
+    return FileValue(applied_file, edit.section, edit.key) != edit.value;
+  }));
+}
+
+bool Config::SaveChanges()
+{
+  std::vector<SessionEdit> saved;
+  try {
+    const auto path     = File::Path(File::Config());
+    const auto original = ReadConfigText(path);
+    auto       edited   = original;
+    // One setting that the file cannot take does not hold back the others.
+    for (const auto& edit : session_edits) {
+      try {
+        edited = WithSetting(edited, edit.section, edit.key, *edit.value.get(edit.key));
+        saved.push_back(edit);
+      } catch (const std::exception& error) {
+        spdlog::warn("[ModSettings] Could not save {}.{}: {}", edit.section, edit.key, error.what());
+      }
+    }
+    if (edited != original && !ReplaceConfigText(path, edited, original)) {
+      spdlog::warn("[ModSettings] Settings changed while saving");
+      return false;
+    }
+  } catch (const std::exception& error) {
+    spdlog::warn("[ModSettings] Could not save the settings: {}", error.what());
+    return false;
+  }
+  const bool complete = saved.size() == session_edits.size();
+  for (const auto& edit : saved) {
+    NoteSavedValue(edit.section, edit.key, *edit.value.get(edit.key));
+    ForgetSessionEdit(edit.section, edit.key);
+  }
+  // The values are in effect already, so a failed reload loses nothing.
+  if (!saved.empty()) {
+    spdlog::info("[ModSettings] saved {} changed settings", saved.size());
+    Reload();
+  }
+  return complete;
 }
 
 std::string Config::SettingText(std::string_view section, std::string_view key)
@@ -916,6 +969,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.ReadValid("graphics", "interior_zoom_scale", g.interior_zoom_scale,
               [](float v) { return std::isfinite(v) && v >= 1.0f; });
   r.Read("graphics", "fr_scale", g.fr_scale);
+  r.Read("graphics", "plain_system_background", g.plain_system_background);
   const auto read_label = [&r](const std::string& prefix, FleetLabelProfile& profile) {
     r.Choose("graphics", prefix + "_detail", profile.detail, kFleetLabelDetail);
     r.ReadValid("graphics", prefix + "_threshold", profile.zoom_threshold,
@@ -1018,6 +1072,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "private_message_hide_sender", u.private_message_hide_sender);
   r.Read("ui", "private_message_hide_message", u.private_message_hide_message);
   r.Read("ui", "show_player_title", u.show_player_title);
+  r.Read("ui", "hide_broadcast_button", u.hide_broadcast_button);
   r.Read("ui", "streamer_mode", u.streamer_mode);
   r.Read("ui", "streamer_hide_system", u.streamer_hide_system);
   r.Read("ui", "streamer_hide_player_id", u.streamer_hide_player_id);
@@ -1040,12 +1095,15 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "show_dock_letters", u.show_dock_letters);
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
+  r.Read("ui", "artifact_hide_max_default_on", u.artifact_hide_max_default_on);
   r.Read("ui", "battlelog_search", u.battlelog_search);
   r.Read("ui", "officer_preset_search", u.officer_preset_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);
+  r.Read("ui", "ship_can_build_default_on", u.ship_can_build_default_on);
   r.Read("ui", "officer_hide_max", u.officer_hide_max);
+  r.Read("ui", "officer_hide_max_default_on", u.officer_hide_max_default_on);
   r.Read("ui", "tech_search", u.tech_search);
   r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
   r.Read("ui", "orbit_menu_right", u.orbit_menu_right);

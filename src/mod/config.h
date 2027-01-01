@@ -139,6 +139,9 @@ struct FleetLabelProfile {
   float            zoom_threshold = 0.5f;
 };
 
+// `value` as the shortest decimal that reads back as the same float, as float settings are written to TOML.
+double FloatPrecision(double value);
+
 // Ship names from a comma list, each split by ShipNameWords, or every ship for "*".
 // The banner types [ui] disabled_banner_types and notify_banner_types can name, each with its ToastState.
 struct BannerType {
@@ -170,6 +173,11 @@ public:
   // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
   // value for that key changes. Game thread.
   static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
+  // How many settings have a value for this session that the settings file does not have. Game thread.
+  static size_t UnsavedChanges();
+  // Writes those values to the settings file once, whatever save_settings is. False when any could not be written,
+  // which then stays for the session. Game thread.
+  static bool SaveChanges();
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.
@@ -275,6 +283,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
+    // A faint mod logo on black in place of the system view's background, for players who find it hard to see past.
+    bool plain_system_background = false;
     // Snow, Christmas trees and ice in the Haven.
     bool use_haven_winter_theme = true;
     // A multiple of the station interior's own zoom-out distance, at least 1.
@@ -349,6 +359,8 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
+    // The alliance broadcast button beside Send, in side chat only.
+    bool hide_broadcast_button = true;
     // Desktop private message alerts and the details allowed in previews.
     bool notify_private_message       = false;
     bool private_message_hide_sender  = true;
@@ -389,6 +401,8 @@ public:
     bool focus_search      = true;
     // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
     bool artifact_search = true;
+    // Whether that Hide max checkbox starts ticked each session.
+    bool artifact_hide_max_default_on = false;
     // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
     bool battlelog_search = true;
     // Adds a search box to Officer Presets that filters them by preset, synergy group and officer names.
@@ -399,8 +413,12 @@ public:
     bool store_search = true;
     // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
     bool ship_can_build = true;
+    // Whether the Can build checkbox starts ticked each session.
+    bool ship_can_build_default_on = false;
     // Adds a "Hide max" checkbox to the Officers screen that hides the officers at their highest rank and level.
     bool officer_hide_max = true;
+    // Whether the Officers screen's Hide max checkbox starts ticked each session.
+    bool officer_hide_max_default_on = false;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.

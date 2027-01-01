@@ -10,8 +10,7 @@ const toolchains = @import("toolchains.zig");
 /// a bare `.Debug` no longer compares.
 pub const OptimizeMode = std.builtin.OptimizeMode;
 
-/// The oldest macOS the mod, loader and launcher support. Scripts and CI pass `-Dtarget=<arch>-macos.14.6` and the
-/// launcher's Info.plist gets it from here; change them together.
+/// The oldest macOS the mod and loader support. Scripts and CI pass `-Dtarget=<arch>-macos.14.6`; change them together.
 pub const macos_min = "14.6";
 
 /// Project options that apply to every target. Options that configure a single step stay with that step.
@@ -109,7 +108,7 @@ pub const Ctx = struct {
         return ctx.optimize == OptimizeMode.Debug;
     }
 
-    // Target checks. The build host is `builtin.os.tag`; host-only steps such as swiftc and protoc check that.
+    // Target checks. The build host is `builtin.os.tag`; host-only steps such as protoc check that.
     pub fn isWindows(ctx: *const Ctx) bool {
         return ctx.target.result.os.tag == .windows;
     }

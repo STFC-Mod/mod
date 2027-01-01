@@ -33,6 +33,8 @@ struct ChatManager : MonoSingleton<ChatManager> {
   { return Get<"IsSideChatAllowed", bool>(); }
   bool IsSideChatOpen()
   { return Get<"IsSideChatOpen", bool>(); }
+  ChatViewMode ViewMode()
+  { return Get<"ViewMode", ChatViewMode>(); }
   void SetViewMode(ChatViewMode value)
   { Set<"ViewMode">(value); }
 

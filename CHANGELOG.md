@@ -13,6 +13,7 @@ Changes on `dev` since the `v1.1.10.0` tag. Pending working-tree changes are not
 
 ### Features and fixes
 
+- Removed the old macOS launcher app and its disk image. Use the [separate launcher](https://github.com/STFC-Mod/launcher).
 - Added dock switching in the ship management screen.
 - Added opt-in live fleet-state sync through `fleets` and enabled Kir'Shara queue protections on macOS.
 - Fixed wave joining and chat auto-opening, Alliance Games Store research and purchase refresh,

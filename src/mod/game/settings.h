@@ -205,6 +205,11 @@ struct SliderOptionWidget : OptionWidget<SliderOptionContext> {
   { return Field<"_slider", unity::Slider*>(); }
 };
 
+// The row that opens a page.
+struct CategoryOptionWidget : OptionWidget<SettingsCategoryContext> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "CategoryOptionWidget">;
+};
+
 struct DropdownDrawerOptionWidget : OptionWidget<DropdownDrawerOptionContext> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.GameSettings", "DropdownDrawerOptionWidget">;
 };

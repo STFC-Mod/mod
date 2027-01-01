@@ -326,6 +326,10 @@
         "label": "Búsqueda en la galería de artefactos",
         "help": "Añade un cuadro de búsqueda y un filtro Ocultar máx. a la galería de artefactos."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Ocultar máx. de artefactos activado",
+        "help": "Empieza cada sesión con la casilla Ocultar máx. de la galería de artefactos marcada."
+      },
       "battlelog_search": {
         "label": "Búsqueda en registros de batalla",
         "help": "Añade un cuadro de búsqueda a los informes de batalla del buzón."
@@ -346,9 +350,17 @@
         "label": "Filtro Construible",
         "help": "Añade una casilla Construible que oculta los cascos sin todos sus planos."
       },
+      "ship_can_build_default_on": {
+        "label": "Construible activado",
+        "help": "Empieza cada sesión con la casilla Construible de la construcción de naves marcada."
+      },
       "officer_hide_max": {
         "label": "Filtro Ocultar máx. de oficiales",
         "help": "Añade una casilla Ocultar máx. que oculta los oficiales mejorados al máximo en la pantalla de oficiales."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Ocultar máx. de oficiales activado",
+        "help": "Empieza cada sesión con la casilla Ocultar máx. de la pantalla de oficiales marcada."
       },
       "tech_search": {
         "label": "Búsqueda de tecnología prohibida y del caos",
@@ -357,6 +369,10 @@
       "show_player_title": {
         "label": "Mostrar títulos de jugador",
         "help": "Muestra la línea del título de jugador en los mensajes de chat."
+      },
+      "hide_broadcast_button": {
+        "label": "Ocultar botón de difusión",
+        "help": "Oculta el botón de difusión de la alianza en el chat lateral. El chat a pantalla completa lo conserva."
       },
       "streamer_mode": {
         "label": "Modo streamer",
@@ -501,6 +517,10 @@
       "fr_scale": {
         "label": "Escala del planeta de fondo",
         "help": "Escala del planeta de fondo del sistema."
+      },
+      "plain_system_background": {
+        "label": "Fondo de sistema liso",
+        "help": "Sustituye las estrellas y nebulosas del fondo de un sistema por negro y un gran logotipo tenue del mod."
       },
       "use_haven_winter_theme": {
         "label": "Tema de invierno de Haven",
@@ -1050,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Guardar ahora",
+      "help": "Escribe una vez en el archivo de ajustes los cambios de esta sesión, también los hechos con atajos. Los cambios posteriores solo se guardan si «Guardar los cambios en TOML» está activado.",
+      "unsaved": "Sin guardar: {{count}}",
+      "saved": "Todo guardado"
+    },
     "settings_file": {
       "label": "Archivo de ajustes",
       "help": "De dónde lee el mod sus ajustes."

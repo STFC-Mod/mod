@@ -85,6 +85,16 @@ struct Info {
   std::string (*text)();
 };
 
+// A button beside a text, such as the one that saves the settings.
+struct Button {
+  std::string_view label;
+  std::string (*text)();
+  // Whether there is anything for it to do.
+  bool (*ready)();
+  // False when the settings file could not be changed.
+  bool (*press)();
+};
+
 struct Page {
   // Also the page's title; unique among pages.
   std::string_view title;
@@ -94,16 +104,16 @@ struct Page {
 
 struct Row {
   std::string_view page;
-  // The TOML setting; empty for Info rows.
-  std::string_view                                                 section, key;
-  std::string_view                                                 label, help;
-  Timing                                                           timing = Timing::kLive;
-  std::variant<Toggle, Number, Choice, Text, ListItem, Keys, Info> control;
+  // The TOML setting; empty for Info and Button rows.
+  std::string_view                                                         section, key;
+  std::string_view                                                         label, help;
+  Timing                                                                   timing = Timing::kLive;
+  std::variant<Toggle, Number, Choice, Text, ListItem, Keys, Info, Button> control;
   // The setting only takes effect with [control] enable_experimental on.
   bool experimental = false;
 
   // Unique among rows: "mod.graphics.zoom", "mod.ui.disabled_banner_types.Victory" for one name of a list, or
-  // "mod.info.<label>" for Info rows.
+  // "mod.info.<label>" for Info and Button rows.
   std::string Id() const;
   // The translated label, marked when the change waits for a restart.
   std::string DisplayLabel() const;
@@ -134,6 +144,9 @@ std::string_view KeysOff(const Row& row);
 // Why no shortcut works at the moment; empty when they do.
 std::string_view ShortcutsOff();
 
+// How many changes are not in the settings file: "Unsaved changes: 3", or "All changes saved".
+std::string UnsavedText();
+
 // Changes a row's setting as the player asked, saving it when [control] save_settings is on. False, with nothing
 // changed, when the settings file cannot take the value. Game thread.
 bool SetToggle(const Row& row, bool value);
@@ -145,7 +158,8 @@ bool SetText(const Row& row, std::string_view text);
 // No chords leaves the shortcut without keys.
 bool SetKeys(const Row& row, const std::vector<KeyChord>& chords);
 
-// Whether the row has the mod's default, and puts it back as a change the player asked for. Info rows have none.
+// Whether the row has the mod's default, and puts it back as a change the player asked for. Info and Button rows have
+// none.
 bool IsDefault(const Row& row);
 bool ResetRow(const Row& row);
 // What the row's help shows: what the setting does, its default, when a change takes effect and its TOML name.

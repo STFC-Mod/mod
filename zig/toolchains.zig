@@ -28,10 +28,8 @@ pub const Sysroot = struct {
 
 /// Register `fetch-toolchains` and the fetcher's own tests. Both run on the build host.
 pub fn addFetchSteps(b: *std.Build) void {
-    const test_step = b.step("test-toolchains", "Run toolchain archive selection and Mach-O archive tests");
+    const test_step = b.step("test-toolchains", "Run toolchain archive selection tests");
     test_step.dependOn(hostTests(b, "zig/tools/fetch_toolchain.zig"));
-    // The Mach-O archive extractor repacks the launcher's native archives; its tests run with the fetcher's.
-    test_step.dependOn(hostTests(b, "zig/tools/extract_macho_archive.zig"));
 
     const tool = hostTool(b, "fetch-toolchain", "zig/tools/fetch_toolchain.zig", .ReleaseSafe);
     const step = b.step("fetch-toolchains", "Download, verify and extract cross-compilation sysroots");

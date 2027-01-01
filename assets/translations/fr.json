@@ -326,6 +326,10 @@
         "label": "Recherche dans la galerie d'artefacts",
         "help": "Ajoute un champ de recherche et un filtre Masquer max à la galerie d'artefacts."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Masquer max des artefacts par défaut",
+        "help": "Commence chaque session avec la case Masquer max de la galerie d'artefacts cochée."
+      },
       "battlelog_search": {
         "label": "Recherche dans les journaux de combat",
         "help": "Ajoute un champ de recherche aux rapports de combat de la boîte de réception."
@@ -346,9 +350,17 @@
         "label": "Filtre Constructible",
         "help": "Ajoute une case Constructible qui masque les coques dont il manque des plans."
       },
+      "ship_can_build_default_on": {
+        "label": "Constructible par défaut",
+        "help": "Commence chaque session avec la case Constructible de la construction de vaisseaux cochée."
+      },
       "officer_hide_max": {
         "label": "Filtre Masquer max des officiers",
         "help": "Ajoute une case Masquer max qui masque les officiers au niveau maximal sur l'écran des officiers."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Masquer max des officiers par défaut",
+        "help": "Commence chaque session avec la case Masquer max de l'écran des officiers cochée."
       },
       "tech_search": {
         "label": "Recherche de technologies interdites et du chaos",
@@ -357,6 +369,10 @@
       "show_player_title": {
         "label": "Afficher les titres de joueur",
         "help": "Affiche la ligne du titre de joueur dans les messages de discussion."
+      },
+      "hide_broadcast_button": {
+        "label": "Masquer le bouton de diffusion",
+        "help": "Masque le bouton de diffusion à l'alliance dans la discussion latérale. La discussion en plein écran le conserve."
       },
       "streamer_mode": {
         "label": "Mode streamer",
@@ -501,6 +517,10 @@
       "fr_scale": {
         "label": "Échelle du décor de planète",
         "help": "Échelle de la planète en arrière-plan du système."
+      },
+      "plain_system_background": {
+        "label": "Fond de système uni",
+        "help": "Remplace les étoiles et les nébuleuses derrière un système par du noir et un grand logo discret du mod."
       },
       "use_haven_winter_theme": {
         "label": "Thème d'hiver du Haven",
@@ -1050,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Enregistrer maintenant",
+      "help": "Écrit une fois dans le fichier de réglages les changements de cette session, y compris ceux faits avec des raccourcis. Les suivants ne sont enregistrés que si « Enregistrer les changements dans le TOML » est activé.",
+      "unsaved": "Non enregistrés : {{count}}",
+      "saved": "Tout est enregistré"
+    },
     "settings_file": {
       "label": "Fichier de réglages",
       "help": "Où le mod lit ses réglages."
