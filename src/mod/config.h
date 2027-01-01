@@ -42,6 +42,7 @@ struct SyncConfig {
   bool        mission_requirements = false;
   bool        missions             = false;
   bool        officers             = false;
+  bool        peace_shield         = false;
   bool        profile              = false;
   bool        research             = false;
   bool        resources            = false;
@@ -72,6 +73,7 @@ constexpr auto SyncOptions = std::to_array<SyncConfig::Option>({
     {"mission_requirements", &SyncConfig::mission_requirements},
     {"missions", &SyncConfig::missions},
     {"officers", &SyncConfig::officers, "officer"},
+    {"peace_shield", &SyncConfig::peace_shield},
     {"profile", &SyncConfig::profile},
     {"research", &SyncConfig::research},
     {"resources", &SyncConfig::resources},
