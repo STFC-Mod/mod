@@ -117,6 +117,8 @@ namespace
       }
       if (auto* protected_cargo = hold->ProtectedCargoProgress())
         out["protected_cargo"] = protected_cargo->CurrentValue();
+      if (auto* unprotected_cargo = hold->UnprotectedCargoProgress())
+        out["protected_cargo_max"] = unprotected_cargo->MinValue();
     }
 
     if (is_mining) {
@@ -150,7 +152,7 @@ namespace
   {
     auto fields = json::object();
     for (const auto* key : {"is_damaged", "is_destroyed", "is_repairing", "repair_due", "travel_due", "hull_damage",
-                            "mining_due", "node_id", "cargo_max"})
+                            "mining_due", "node_id", "cargo_max", "protected_cargo_max"})
       if (const auto it = record.find(key); it != record.end())
         fields[key] = *it;
     if (record.value("is_repairing", false))
