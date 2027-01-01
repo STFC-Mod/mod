@@ -30,6 +30,10 @@
     "windows_notifications": "Notifications Windows"
   },
   "values": {
+    "winter": "Hiver",
+    "borg": "Borg",
+    "bioluminescent": "Bioluminescent",
+    "desert": "Désert",
     "on": "Activé",
     "off": "Désactivé",
     "none": "Aucun",
@@ -502,9 +506,9 @@
         "label": "Échelle du décor de planète",
         "help": "Échelle de la planète en arrière-plan du système."
       },
-      "use_haven_winter_theme": {
-        "label": "Thème d'hiver du Haven",
-        "help": "Couvre le Haven de neige, avec de l'eau gelée, des sapins de Noël et des flocons qui tombent."
+      "haven_theme": {
+        "label": "Thème du Haven",
+        "help": "Choisissez l’aspect d’origine du Haven ou l’un des quatre autres : un hiver avec de la neige et des arbres décorés, un décor borg avec des plaques sombres, des étincelles et des éclairs, une nuit bioluminescente avec des champignons et des lucioles, ou un désert avec des dunes et des tempêtes de sable."
       },
       "galactic_anomaly_timer": {
         "label": "Minuteur d'anomalie galactique",

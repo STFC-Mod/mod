@@ -1,4 +1,8 @@
+#include "haven/bioluminescent_files.h"
+#include "haven/borg_files.h"
 #include "haven/bundle.h"
+#include "haven/desert_files.h"
+#include "haven/footprint.h"
 #include "haven/snow.h"
 #include "haven/texture.h"
 #include "haven/theme_file.h"
@@ -12,6 +16,7 @@
 #include <fstream>
 #include <iostream>
 #include <random>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -130,18 +135,38 @@ void TestModels()
 
 void TestBuiltIn()
 {
-  assert(!HavenWinterFiles().empty());
-  for (const auto& file : HavenWinterFiles()) {
-    if (file.name.ends_with(".mesh")) {
-      const auto model = ReadHavenThemeModel(file.bytes);
-      assert(model && !model->triangles.empty());
-    } else {
-      assert(file.name.ends_with(".dds") && ReadHavenThemeImage(file.bytes));
+  // The features look a file up by its name alone.
+  std::set<std::string_view> names;
+  for (const auto files : {HavenWinterFiles(), HavenBorgFiles(), HavenBioluminescentFiles(), HavenDesertFiles()}) {
+    assert(!files.empty());
+    for (const auto& file : files) {
+      assert(names.insert(file.name).second);
+      if (file.name.ends_with(".mesh")) {
+        const auto model = ReadHavenThemeModel(file.bytes);
+        assert(model && !model->triangles.empty());
+      } else {
+        assert(file.name.ends_with(".dds") && ReadHavenThemeImage(file.bytes));
+      }
     }
   }
 }
 
-// --- Painting snow ---
+void TestBuiltOver()
+{
+  const HavenFootprint roads[] = {{60.0f, 60.0f, 60.0f, 60.0f}, {180.0f, 60.0f, 60.0f, 60.0f}};
+  assert(HavenBuiltOver(roads, {60.0f, 60.0f, 10.0f, 10.0f}));   // on it
+  assert(HavenBuiltOver(roads, {120.0f, 60.0f, 0.0f, 0.0f}));    // where two tiles meet
+  assert(HavenBuiltOver(roads, {250.0f, 60.0f, 50.0f, 50.0f}));  // through its foot
+  assert(!HavenBuiltOver(roads, {280.0f, 60.0f, 50.0f, 50.0f})); // only its branches reach over
+  assert(!HavenBuiltOver(roads, {60.0f, -120.0f, 50.0f, 50.0f}));
+  assert(!HavenBuiltOver({}, {60.0f, 60.0f, 10.0f, 10.0f}));
+  // A building is larger than what it stands on.
+  const HavenFootprint building[] = {{0.0f, 0.0f, 300.0f, 240.0f}};
+  assert(HavenBuiltOver(building, {100.0f, -90.0f, 30.0f, 30.0f}));
+  assert(!HavenBuiltOver(building, {100.0f, -290.0f, 30.0f, 30.0f}));
+}
+
+// --- Painting ---
 
 void TestTextures()
 {
@@ -492,7 +517,7 @@ void TestPainting()
   put("prefab_planetary_3_textures", std::vector<uint8_t>(100));
   put("textures", MakeBundle("unrelated", false));
 
-  HavenSnowPainter painter(cache);
+  HavenPainter painter(cache, HavenCover::kSnow);
   assert((painter.Names() == std::vector<std::string>{"roof_diff", "wall_diff"}));
   assert(painter.Together("roof_diff") == std::vector<std::string>{"roof_diff"});
   // How blue a texel is against its red tells snow from the white below it.
@@ -508,9 +533,24 @@ void TestPainting()
   assert(tint("roof_diff", 3, 12) < 0.02f);
   assert(tint("wall_diff", 3, 3) < 0.02f);
 
+  // The others can be painted too: sand is redder than what it covers, and night darkens what nothing grows on.
+  const auto part = [&](HavenCover cover, const char* name, size_t x, size_t y) {
+    const auto images = HavenPainter(cache, cover).Paint(name);
+    assert(images.size() == 1 && images[0].first == name);
+    const auto& image   = images[0].second;
+    const auto  picture = UnpackHavenTexture(image.width, image.height, image.alpha ? 12 : 10, image.data);
+    return picture->texels[y * picture->size + x];
+  };
+  const auto sand = part(HavenCover::kSand, "roof_diff", 3, 3);
+  assert(sand[0] > sand[2] + 0.2f);
+  // Only where something faces up.
+  assert(part(HavenCover::kSand, "wall_diff", 3, 3)[0] > 0.95f);
+  assert(part(HavenCover::kMoss, "wall_diff", 3, 3)[0] < 0.5f);
+  assert(part(HavenCover::kPlating, "roof_diff", 3, 3)[0] < 0.5f);
+
   assert(FindHavenCaches(cache) == std::vector{cache});
   fs::remove_all(cache);
-  assert(HavenSnowPainter(cache).Names().empty());
+  assert(HavenPainter(cache, HavenCover::kSnow).Names().empty());
   assert(FindHavenCaches(cache).empty() && FindHavenCaches({}).empty());
 
   // Two games beside each other, one of them installed twice.
@@ -530,6 +570,7 @@ int main()
   TestRefused();
   TestModels();
   TestBuiltIn();
+  TestBuiltOver();
   TestTextures();
   TestBundles();
   TestPainting();

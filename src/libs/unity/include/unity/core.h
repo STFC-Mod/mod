@@ -50,6 +50,10 @@ struct Bounds {
   Vector3 center, extents;
 };
 
+struct Color32 {
+  uint8_t r, g, b, a;
+};
+
 // System.TimeSpan: 100 ns ticks.
 struct TimeSpan {
   int64_t ticks;
@@ -260,6 +264,8 @@ struct Transform : il2cpp::Object {
   { return Call<"InverseTransformPoint", Vector3(Vector3)>(position); }
   void SetParent(Transform* parent, bool worldPositionStays)
   { Call<"SetParent">(parent, worldPositionStays); }
+  bool IsChildOf(Transform* parent)
+  { return Call<"IsChildOf", bool>(parent); }
   void SetAsFirstSibling()
   { Call<"SetAsFirstSibling">(); }
   int32_t GetSiblingIndex()
@@ -471,6 +477,31 @@ struct Mesh : Asset {
     return mesh;
   }
 
+  // For a mesh that changes all the time: arrays to fill and set again and again, one value for each corner.
+  static il2cpp::Array<Vector3>* NewVertices(size_t count)
+  {
+    return il2cpp::Array<Vector3>::New(il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Vector3">::Raw(), count);
+  }
+  static il2cpp::Array<Color32>* NewColors(size_t count)
+  {
+    return il2cpp::Array<Color32>::New(il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Color32">::Raw(), count);
+  }
+  static il2cpp::Array<Vector2>* NewUv(size_t count)
+  {
+    return il2cpp::Array<Vector2>::New(il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "Vector2">::Raw(), count);
+  }
+  void MarkDynamic()
+  { Call<"MarkDynamic">(); }
+  // Leaves the bounds alone, by which Unity decides whether the mesh is in view.
+  void SetVertices(il2cpp::Array<Vector3>* values)
+  { Set<"vertices">(values); }
+  void SetColors(il2cpp::Array<Color32>* values)
+  { Set<"colors32">(values); }
+  void SetUv(il2cpp::Array<Vector2>* values)
+  { Set<"uv">(values); }
+  void SetBounds(Bounds value)
+  { Set<"bounds">(value); }
+
 private:
   template <typename T> static il2cpp::Array<T>* Copy(Il2CppClass* element, std::span<const T> values)
   {
@@ -554,8 +585,31 @@ struct Material : il2cpp::Object {
   // Also sets colours.
   void SetVector(Il2CppString* name, Vector4 value)
   { Call<"SetVector", void(Il2CppString*, Vector4)>(name, value); }
+  bool IsKeywordEnabled(Il2CppString* keyword)
+  { return Call<"IsKeywordEnabled", bool(Il2CppString*)>(keyword); }
+  void SetKeyword(Il2CppString* keyword, bool on)
+  {
+    if (on)
+      Call<"EnableKeyword", void(Il2CppString*)>(keyword);
+    else
+      Call<"DisableKeyword", void(Il2CppString*)>(keyword);
+  }
+  // Transparent things are drawn in this order, and those that share a number from far to near.
+  void SetRenderQueue(int32_t value)
+  { Set<"renderQueue">(value); }
   void CopyPropertiesFrom(Material* other)
   { Call<"CopyPropertiesFromMaterial", void(Material*)>(other); }
+};
+
+// The scene's lighting.
+struct RenderSettings {
+  using Class = il2cpp::Class<"UnityEngine.CoreModule", "UnityEngine", "RenderSettings">;
+
+  // How strongly everything mirrors the sky, from 0 to 1.
+  static float ReflectionIntensity()
+  { return Class::Get<"reflectionIntensity", float>(); }
+  static void SetReflectionIntensity(float value)
+  { Class::Set<"reflectionIntensity">(value); }
 };
 
 struct Renderer : Component {
@@ -565,8 +619,13 @@ struct Renderer : Component {
   { return Get<"sharedMaterials", il2cpp::Array<Material*>*>(); }
   void SetSharedMaterial(Material* material)
   { Set<"sharedMaterial">(material); }
+  // In world space.
+  Bounds bounds()
+  { return Get<"bounds", Bounds>(); }
   bool enabled()
   { return Get<"enabled", bool>(); }
+  void SetEnabled(bool value)
+  { Set<"enabled">(value); }
 };
 
 struct MeshRenderer : Renderer {

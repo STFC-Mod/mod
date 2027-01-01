@@ -272,6 +272,8 @@ namespace
 
   // --- Choices ---
 
+  const std::vector<std::string_view> kHavenThemeLabels{"Default", "Winter", "Borg", "Bioluminescent", "Desert"};
+  const std::vector<std::string_view> kHavenThemeValues{"default", "winter", "borg", "bioluminescent", "desert"};
   const std::vector<std::string_view> kHudLabels{"Auto", "Always", "Never"};
   const std::vector<std::string_view> kHudValues{"auto", "always", "never"};
   const std::vector<std::string_view> kOrbitGalaxyLabels{"Game", "Mod"};
@@ -380,8 +382,10 @@ namespace
                "Scale of the ship and officer viewers."),
         NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
                "Scale of the system planet backdrop."),
-        TOGGLE(kInterface, graphics, use_haven_winter_theme, "Haven winter theme", kLive,
-               "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."),
+        CHOICE(kInterface, graphics, haven_theme, "Haven theme", kLive, kHavenThemeLabels, kHavenThemeValues,
+               "Choose the original Haven or one of four others: winter with snow and decorated trees, Borg with dark "
+               "plating, sparks and lightning, a bioluminescent night with mushrooms and fireflies, or a desert with "
+               "dunes and sandstorms."),
 #if _WIN32
         TOGGLE(kInterface, graphics, allow_cursor, "Allow cursor changes", kLive,
                "Let the game replace the mouse cursor."),

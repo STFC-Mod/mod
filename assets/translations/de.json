@@ -30,6 +30,10 @@
     "windows_notifications": "Windows-Benachrichtigungen"
   },
   "values": {
+    "winter": "Winter",
+    "borg": "Borg",
+    "bioluminescent": "Biolumineszent",
+    "desert": "Wüste",
     "on": "Ein",
     "off": "Aus",
     "none": "Keine",
@@ -502,9 +506,9 @@
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
       },
-      "use_haven_winter_theme": {
-        "label": "Winterthema für den Haven",
-        "help": "Bedeckt den Haven mit Schnee, dazu gefrorenes Wasser, Weihnachtsbäume und fallende Schneeflocken."
+      "haven_theme": {
+        "label": "Haven-Design",
+        "help": "Wähle die ursprüngliche Ansicht des Haven oder eine von vier anderen: Winter mit Schnee und geschmückten Bäumen, Borg mit dunklen Platten, Funken und Blitzen, eine biolumineszente Nacht mit Pilzen und Glühwürmchen oder eine Wüste mit Dünen und Sandstürmen."
       },
       "galactic_anomaly_timer": {
         "label": "Timer der galaktischen Anomalie",

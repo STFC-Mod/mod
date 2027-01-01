@@ -109,6 +109,14 @@ enum class NotificationSound : uint8_t {
 // The cue's name as the settings file writes it: "success".
 std::string_view NotificationSoundName(NotificationSound sound);
 
+enum class HavenStyle {
+  kDefault,
+  kWinter,
+  kBorg,
+  kBioluminescent,
+  kDesert,
+};
+
 enum class MissionHudVisibility {
   kAuto,
   kAlways,
@@ -275,8 +283,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
-    // Snow, Christmas trees and ice in the Haven.
-    bool use_haven_winter_theme = true;
+    // The Haven keeps the game's look unless the player selects another.
+    HavenStyle haven_theme = HavenStyle::kDefault;
     // A multiple of the station interior's own zoom-out distance, at least 1.
     float             interior_zoom_scale = 2.0f;
     float             fr_scale            = 2.0f;

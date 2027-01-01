@@ -194,6 +194,27 @@ int main()
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
 
+    const auto* theme = mod_settings::FindRow("mod.graphics.haven_theme");
+    Check(theme && std::get<mod_settings::Choice>(theme->control).labels.size() == 5, "Haven has five looks");
+    write_bytes("[control]\nsave_settings = true\n[graphics]\nhaven_theme = 'default'\n");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 0, "the selector reads Default from TOML");
+    Check(mod_settings::SetChoice(*theme, 1) && Config::Get().graphics.haven_theme == HavenStyle::kWinter,
+          "Winter applies live");
+    Check(Config::Reload() && mod_settings::ChoiceValue(*theme) == 1, "Winter survives a reload");
+    const auto saved_theme = toml::parse_file(path.string());
+    const auto theme_vars  = toml::parse_file((directory / vars_name).string());
+    Check(saved_theme["graphics"]["haven_theme"].value_or(std::string{}) == "winter"
+              && theme_vars["graphics"]["haven_theme"].value_or(std::string{}) == "winter",
+          "the settings and runtime vars agree on the Haven theme");
+    for (const auto style : {HavenStyle::kBorg, HavenStyle::kBioluminescent, HavenStyle::kDesert}) {
+      const auto choice = static_cast<int32_t>(style);
+      Check(mod_settings::SetChoice(*theme, choice) && Config::Get().graphics.haven_theme == style && Config::Reload()
+                && mod_settings::ChoiceValue(*theme) == choice,
+            "every other theme applies live and survives a reload");
+    }
+    Check(mod_settings::SetChoice(*theme, 0) && Config::Get().graphics.haven_theme == HavenStyle::kDefault,
+          "Default restores the original Haven live");
+
     const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
     const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
     write_bytes("[ui]\n");

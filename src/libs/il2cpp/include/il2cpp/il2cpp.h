@@ -752,6 +752,24 @@ template <typename T> T At(List<T>* list, std::integral auto index)
              : T{};
 }
 
+// The first sizeof(T) bytes of element `index` of a value-type array whose element type is not bound, such as a
+// struct the mod only needs the leading field of. The stride comes from the array's own class. False, leaving `out`
+// alone, for a null array, an index out of range, or elements smaller than T.
+template <typename T> bool ReadStructElement(Il2CppObject* array, int64_t index, T& out)
+{
+  static_assert(std::is_trivially_copyable_v<T>);
+  auto* element = array ? il2cpp_class_get_element_class(array->klass) : nullptr;
+  if (!element || !il2cpp_class_is_valuetype(element))
+    return false;
+  uint32_t      alignment = 0;
+  const int32_t size      = il2cpp_class_value_size(element, &alignment);
+  auto*         elements  = reinterpret_cast<Il2CppArraySize*>(array);
+  if (size < static_cast<int32_t>(sizeof(T)) || index < 0 || static_cast<uint64_t>(index) >= elements->max_length)
+    return false;
+  std::memcpy(&out, reinterpret_cast<const char*>(elements->vector) + static_cast<size_t>(size) * index, sizeof(T));
+  return true;
+}
+
 // --- Delegates ---
 
 // Build a delegate of `delegate_class` bound to a static method. With `native`, invocations jump to

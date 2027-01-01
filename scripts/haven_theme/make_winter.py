@@ -148,20 +148,25 @@ def fir(seed, decorated=True):
     return faces
 
 
-def write_model(path, faces):
-    """The magic, the counts, then positions, normals, tangents and UVs as floats, and the triangles as int32."""
-    corners = np.array([corners for corners, _ in faces], float).reshape(-1, 3, 3)
+def write_mesh(path, corners, uv):
+    """The magic, the counts, then positions, normals, tangents and UVs as floats, and the triangles as int32. Takes
+    three corners and their texture coordinates for each flat-shaded triangle."""
     normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
     side = corners[:, 1] - corners[:, 0]
     side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
-    names = list(TREE_COLOURS)
-    uv = np.array([((names.index(colour) + 0.5) / len(names), 0.5) for _, colour in faces], float).reshape(-1, 2)
     count = 3 * len(corners)
     tangents = np.concatenate([side, np.ones((len(side), 1))], axis=1)
-    columns = [corners.reshape(-1, 3), *(np.repeat(column, 3, axis=0) for column in (normals, tangents, uv))]
+    columns = [corners.reshape(-1, 3), *(np.repeat(column, 3, axis=0) for column in (normals, tangents)), uv.reshape(-1, 2)]
     data = b"".join(column.astype("<f4").tobytes() for column in columns)
     path.write_bytes(struct.pack("<4s2i", b"HVM1", count, count) + data + np.arange(count, dtype="<i4").tobytes())
+
+
+def write_model(path, faces):
+    corners = np.array([corners for corners, _ in faces], float).reshape(-1, 3, 3)
+    names = list(TREE_COLOURS)
+    uv = np.array([((names.index(colour) + 0.5) / len(names), 0.5) for _, colour in faces], float).reshape(-1, 2)
+    write_mesh(path, corners, np.repeat(uv, 3, axis=0))
 
 
 def tree_textures(out):
