@@ -89,6 +89,41 @@ struct ChatMessage : il2cpp::Object {
   { return TryCall<"get_IsPrivate", bool()>(); }
   il2cpp::CallResult<bool> TryIsMuted()
   { return TryCall<"get_IsMuted", bool()>(); }
+
+  Il2CppString* SenderId()
+  { return Get<"SenderId", Il2CppString*>(); }
+  Il2CppString* MessageId()
+  { return Get<"MessageId", Il2CppString*>(); }
+  Il2CppString* SenderName()
+  { return Get<"SenderName", Il2CppString*>(); }
+  Il2CppString* SenderAlliance()
+  { return Field<"SenderAlliance", Il2CppString*>(); }
+  Il2CppString* ChannelId()
+  { return Field<"ChannelID", Il2CppString*>(); }
+  // As the server sent it: a localization key or bookmark data for some messages.
+  Il2CppString* RawText()
+  { return Get<"RawText", Il2CppString*>(); }
+  // As the game shows it. Empty until the message is post-processed.
+  Il2CppString* DisplayText()
+  { return Get<"DisplayText", Il2CppString*>(); }
+  int64_t TimeStamp()
+  { return Get<"TimeStamp", int64_t>(); }
+  bool IsPrivate()
+  { return Get<"IsPrivate", bool>(); }
+  bool IsAlliance()
+  { return Get<"IsAlliance", bool>(); }
+  // Sent as an announcement.
+  bool IsBroadcast()
+  { return Get<"IsBroadcast", bool>(); }
+  bool IsGlobal()
+  { return Get<"IsGlobal", bool>(); }
+  bool IsRegional()
+  { return Get<"IsRegionalChannel", bool>(); }
+  bool IsNewbie()
+  { return Get<"IsNewbieChannel", bool>(); }
+  // Written by the game, not a player.
+  bool IsAdmin()
+  { return Get<"IsAdmin", bool>(); }
 };
 
 struct ChatService : il2cpp::Object {

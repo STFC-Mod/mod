@@ -203,6 +203,10 @@ enum class Stream {
   kBattles,
   kBuffs,
   kBuildings,
+  // Chat messages, journals like battles. Each kind has its own option, so a target gets only the kinds it asks for.
+  kChatAlliance,
+  kChatPrivate,
+  kChatPublic,
   kEmerald,
   // The events the platform lists, one record per event config, and the player's own progress in each.
   kEvents,
@@ -251,6 +255,8 @@ using Snapshot = std::map<json, std::shared_ptr<const json>, RecordKeyLess>;
 inline constexpr size_t kRecentBattles = 300;
 // Fleet changes are a journal too, bounded like battles.
 inline constexpr size_t kRecentFleetChanges = 300;
+// Opening a channel loads its history at once, so chat keeps more.
+inline constexpr size_t kRecentChat = 500;
 // Purchase results are a journal as well: each is delivered once, and only the recent ones are kept.
 inline constexpr size_t kRecentStoreOrders = 300;
 
@@ -515,6 +521,14 @@ constexpr int32_t TranslationKeyHash(std::string_view key)
   h ^= h >> 16;
   return static_cast<int32_t>(h);
 }
+// Chat messages as a JSON array, collected on the thread that received them. Each names its `kind`.
+void ProcessChatMessages(const Input& input);
+// Which of a message's channel flags decides its kind, and whether a target wants that kind. Empty when none does, or
+// when the channel is one sync does not know: that must never pass a private message off as another kind.
+struct ChatFlags {
+  bool is_private = false, broadcast = false, alliance = false, regional = false, newbie = false, global = false;
+};
+std::string_view ChatKind(const ChatFlags& flags, const SyncConfig& options);
 // The own alliance's league and level from an AllianceDetails response; needs the own profile to have been read.
 void ProcessAllianceLeague(const Input& input);
 // The local player's own record from a UserProfiles response; needs user_id and level.

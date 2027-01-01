@@ -229,6 +229,50 @@ void AwayAndEmerald()
   Process(EntityGroup::Kind::AllianceGetGameProperties, unclaimed);
   Check(Send(target) == json::parse(R"([{"type":"emerald_chain","level":-1}])"), "no claimed tier is level -1");
 }
+void Chat()
+{
+  const auto wanted = [](const ChatFlags& flags, bool SyncConfig::* option) {
+    SyncConfig options;
+    options.*option = true;
+    return std::string(ChatKind(flags, options));
+  };
+  const ChatFlags everything{true, true, true, true, true, true};
+  Check(wanted(everything, &SyncConfig::chat_private) == "private"
+            && wanted(everything, &SyncConfig::chat_alliance).empty()
+            && wanted(everything, &SyncConfig::chat_public).empty(),
+        "a private message is never sent as another kind");
+  Check(wanted({.broadcast = true, .alliance = true}, &SyncConfig::chat_alliance) == "announcement"
+            && wanted({.alliance = true}, &SyncConfig::chat_alliance) == "alliance"
+            && wanted({.alliance = true}, &SyncConfig::chat_public).empty()
+            && wanted({.regional = true}, &SyncConfig::chat_public) == "veil"
+            && wanted({.newbie = true}, &SyncConfig::chat_public) == "cadet"
+            && wanted({.global = true}, &SyncConfig::chat_public) == "world",
+        "chat kinds");
+  Check(ChatKind({}, Options()).empty(), "an unknown channel is not sent");
+
+  const auto process = [](const json& messages) { ProcessChatMessages({store.Generation(), messages.dump()}); };
+  const auto message = [](const char* kind, const char* id, int64_t at) {
+    return json{{"kind", kind}, {"id", id}, {"channel_id", "c"}, {"at", at}, {"text", "hello"}};
+  };
+  Delivery public_only;
+  auto     options      = Options();
+  options.chat_private  = false;
+  options.chat_alliance = false;
+  public_only.Configure(options);
+  process(json::array({message("private", "1", 1'800'000'000), message("announcement", "2", 1'800'000'000),
+                       message("world", "3", 1'800'000'000'123)}));
+  Check(Send(public_only)
+            == json::parse(R"([{"type":"chat","kind":"world","id":"3","channel_id":"c","at":1800000000,"text":"hello"}])"),
+        "chat wire fixture");
+  Check(!public_only.Next(store, now), "a target gets only the kinds it asks for");
+  auto target = Target();
+  for (int i = 0; i < 3; ++i)
+    Send(target);
+  Check(!target.Next(store, now), "every kind reaches a target that wants all");
+  process(json::array({message("world", "3", 1'800'000'000)}));
+  Check(!target.Next(store, now), "a message loaded again is not uploaded again");
+  ProcessChatMessages({store.Generation(), "not JSON"});
+}
 void MissionRequirements()
 {
   auto                       target = Target();
@@ -3179,6 +3223,7 @@ int main()
   run("presets", Presets);
   run("slot transports", SlotTransports);
   run("away and emerald", AwayAndEmerald);
+  run("chat", Chat);
   run("mission requirements", MissionRequirements);
   run("snapshots", Snapshots);
   run("removals", EmptyAndRemoved);

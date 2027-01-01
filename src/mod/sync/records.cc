@@ -1959,6 +1959,45 @@ void ProcessEventChests(const Input& input)
     Publish(Stream::kEventChests, std::move(chests), input.generation);
 }
 
+// A private message counts as nothing else, whatever other flags it carries.
+std::string_view ChatKind(const ChatFlags& flags, const SyncConfig& options)
+{
+  if (flags.is_private)
+    return options.chat_private ? "private" : "";
+  if (flags.broadcast)
+    return options.chat_alliance ? "announcement" : "";
+  if (flags.alliance)
+    return options.chat_alliance ? "alliance" : "";
+  if (!options.chat_public)
+    return "";
+  return flags.regional ? "veil" : flags.newbie ? "cadet" : flags.global ? "world" : "";
+}
+
+// The game goes through a message again whenever it loads a channel's history, so the record's key is the message.
+void ProcessChatMessages(const Input& input)
+{
+  const auto messages = json::parse(input.bytes, nullptr, false);
+  if (!messages.is_array()) {
+    logging::Error("process", "chat", "the messages do not parse");
+    return;
+  }
+  std::map<Stream, RecordSet> streams;
+  for (const auto& message : messages) {
+    const auto& kind   = message.at("kind").get_ref<const std::string&>();
+    const auto  stream = kind == "private"                              ? Stream::kChatPrivate
+                         : kind == "alliance" || kind == "announcement" ? Stream::kChatAlliance
+                                                                        : Stream::kChatPublic;
+    auto        record = message;
+    // Seconds or milliseconds, by size: milliseconds pass this bound since 1973, seconds not before the year 5138.
+    if (auto& at = record.at("at"); at.get<int64_t>() >= 100'000'000'000)
+      at = at.get<int64_t>() / 1000;
+    streams[stream][message.at("channel_id").get<std::string>() + "\n" + message.at("id").get<std::string>()] =
+        std::move(record);
+  }
+  for (auto& [stream, records] : streams)
+    Publish(stream, std::move(records), input.generation);
+}
+
 // AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
 // The group may describe an alliance the player is looking at, so it counts only when it is the alliance the own
 // profile record lists; before that record has been read, nothing is sent. Nothing resets the record, so after
