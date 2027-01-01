@@ -685,7 +685,7 @@ void RememberOccupiedSlot(MiningSlotData* slot)
 {
   auto* data              = slot ? slot->SlotData() : nullptr;
   occupied_mining_slot    = slot ? slot->ID() : 0;
-  occupied_mining_node    = data ? data->ParentID() : 0;
+  occupied_mining_node    = data ? data->ParentId() : 0;
   occupied_mining_refresh = {};
 }
 
@@ -765,8 +765,8 @@ void ShowOccupiedMining(PreScanTargetWidget* ship)
   auto* data = slot->SlotData();
   mining_info_label.Apply(
       label, occupied_node::MiningLine(occupied_resource_name.empty() ? Translate("Mining") : occupied_resource_name,
-                                       resource->Amount(), data ? data->PerHourRate() : 0, slot->TimeToDepletion(),
-                                       Translate("{{amount}} left")));
+                                       resource->Amount(), data ? static_cast<int64_t>(data->Rate()) : 0,
+                                       slot->TimeToDepletion(), Translate("{{amount}} left")));
 }
 
 void ClearOccupiedInspection()

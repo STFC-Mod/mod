@@ -190,6 +190,9 @@ struct IMiningSlot : il2cpp::Object {
   { return Get<"ResourceId", int64_t>(); }
   double AmountMined()
   { return Get<"AmountMined", double>(); }
+  // Per hour; 0 while the game has no PointData for the slot. MiningSlot.PerHourRate throws then.
+  float Rate()
+  { return Get<"Rate", float>(); }
   unity::DateTime OccupyTimeUtc()
   { return Get<"OccupyTimeUtc", unity::DateTime>(); }
   IMiningNodeParams* PointData()
