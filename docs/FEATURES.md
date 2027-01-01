@@ -19,6 +19,7 @@ Features depend on the game client. A client update can break a hook until the m
 | System zoom | Set the maximum range, entry zoom, keyboard speed, and five presets. Save a preset or the current zoom as the default. |
 | Camera movement | Pan with configurable keys and set momentum falloff. Keyboard panning can be disabled. The camera can also stop following a selected target, so you can pan away from it. |
 | Station interior | Zoom further out inside the station. `graphics.interior_zoom_scale` multiplies the native distance; `1.0` keeps it. |
+| Plain system background | Replace the stars, nebulas and clouds behind a system with black and a large, faint mod logo, so that ships, planets and labels are easier to see. Off by default; turn on **Plain system background** in **Settings → Mod Settings**, or set `plain_system_background = true` in `[graphics]`. |
 | Haven | Extend camera range while keeping road surfaces above the ground. `graphics.haven_zoom = 0.0` uses the native range. |
 | Haven winter theme | Cover the Haven in snow, with frozen water, Christmas trees, falling snowflakes and a snowstorm over locked ground. Set `graphics.use_haven_winter_theme = true`; only you see it. The mod paints the snow on buildings and roads itself while the Haven loads, which can keep the loading screen a few seconds longer. |
 | Fleet labels | Choose native, expanded, compact, or zoom-threshold detail separately for player and non-player fleets. Show the shortcut for selecting each of your ships in place of its dock letter in System View. |
@@ -74,6 +75,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - Hide Galaxy or Veil Chat, and player titles under chat names. Set supported HUD buttons to automatic, always shown, or always hidden.
 - Open alliance side chat once per login, once the station and chat have finished loading, and set side chat's
   starting width. Both are off by default.
+- Hide the alliance broadcast button in side chat. This is on by default; full-screen chat keeps the button.
 - Turn on streamer mode to hide the system name, most of your player ID and the names of bookmarks shared in chat, and
   to keep side chat closed on login. Each has its own `ui.streamer_` setting, on by default. Streamer mode itself is off
   until you turn it on or start the game with `-streamer`.

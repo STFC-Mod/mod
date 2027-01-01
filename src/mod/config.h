@@ -283,6 +283,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
+    // A faint mod logo on black in place of the system view's background, for players who find it hard to see past.
+    bool plain_system_background = false;
     // Snow, Christmas trees and ice in the Haven.
     bool use_haven_winter_theme = true;
     // A multiple of the station interior's own zoom-out distance, at least 1.
@@ -357,6 +359,8 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
+    // The alliance broadcast button beside Send, in side chat only.
+    bool hide_broadcast_button = true;
     // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
     // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
     // the names of bookmarks shared in chat, and side chat opening on login.

@@ -168,6 +168,9 @@ save_settings = false
 # Frame-rate scaling factor
 fr_scale = 2.0
 
+# Replace the stars and nebulas behind a system with black and a large, faint mod logo, so that ships, planets and labels are easier to see.
+plain_system_background = false
+
 # Show the remaining Mirror Space time.
 mirror_space_timer = false
 
@@ -911,6 +914,9 @@ disable_veil_chat = false
 
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Hide the alliance broadcast button in side chat. Full-screen chat keeps it.
+hide_broadcast_button = true
 
 # Hide what tells viewers who and where you are. The streamer_ settings below choose what. Labels change the next time the game draws them. Starting the game with -streamer turns this on whatever the setting says.
 streamer_mode = false

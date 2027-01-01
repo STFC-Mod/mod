@@ -358,6 +358,10 @@
         "label": "Mostra i titoli dei giocatori",
         "help": "Mostra la riga del titolo giocatore nei messaggi della chat."
       },
+      "hide_broadcast_button": {
+        "label": "Nascondi il pulsante di trasmissione",
+        "help": "Nasconde il pulsante di trasmissione all'alleanza nella chat laterale. La chat a schermo intero lo mantiene."
+      },
       "streamer_mode": {
         "label": "Modalità streamer",
         "help": "Nasconde ciò che rivela agli spettatori chi sei e dove ti trovi. Le impostazioni Streamer scelgono che cosa."
@@ -501,6 +505,10 @@
       "fr_scale": {
         "label": "Scala del pianeta di sfondo",
         "help": "Scala del pianeta sullo sfondo del sistema."
+      },
+      "plain_system_background": {
+        "label": "Sfondo del sistema semplice",
+        "help": "Sostituisce le stelle e le nebulose dietro un sistema con il nero e un grande logo tenue della mod."
       },
       "use_haven_winter_theme": {
         "label": "Tema invernale di Haven",

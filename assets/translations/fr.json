@@ -358,6 +358,10 @@
         "label": "Afficher les titres de joueur",
         "help": "Affiche la ligne du titre de joueur dans les messages de discussion."
       },
+      "hide_broadcast_button": {
+        "label": "Masquer le bouton de diffusion",
+        "help": "Masque le bouton de diffusion à l'alliance dans la discussion latérale. La discussion en plein écran le conserve."
+      },
       "streamer_mode": {
         "label": "Mode streamer",
         "help": "Masque ce qui indique aux spectateurs qui et où vous êtes. Les paramètres Streamer choisissent quoi."
@@ -501,6 +505,10 @@
       "fr_scale": {
         "label": "Échelle du décor de planète",
         "help": "Échelle de la planète en arrière-plan du système."
+      },
+      "plain_system_background": {
+        "label": "Fond de système uni",
+        "help": "Remplace les étoiles et les nébuleuses derrière un système par du noir et un grand logo discret du mod."
       },
       "use_haven_winter_theme": {
         "label": "Thème d'hiver du Haven",

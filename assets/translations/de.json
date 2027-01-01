@@ -358,6 +358,10 @@
         "label": "Spielertitel anzeigen",
         "help": "Zeigt die Zeile mit dem Spielertitel in Chatnachrichten."
       },
+      "hide_broadcast_button": {
+        "label": "Rundruf-Schaltfläche ausblenden",
+        "help": "Blendet die Schaltfläche für Allianz-Rundrufe im Seitenchat aus. Im Vollbildchat bleibt sie."
+      },
       "streamer_mode": {
         "label": "Streamer-Modus",
         "help": "Verbirgt, was Zuschauern verrät, wer und wo du bist. Die Streamer-Einstellungen legen fest, was."
@@ -501,6 +505,10 @@
       "fr_scale": {
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
+      },
+      "plain_system_background": {
+        "label": "Schlichter Systemhintergrund",
+        "help": "Ersetzt die Sterne und Nebel hinter einem System durch Schwarz und ein großes, blasses Mod-Logo."
       },
       "use_haven_winter_theme": {
         "label": "Winterthema für den Haven",

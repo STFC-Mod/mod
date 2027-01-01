@@ -397,6 +397,10 @@ struct Camera : il2cpp::Object {
   { Set<"clearFlags">(value); }
   void SetBackgroundColor(Color value)
   { Set<"backgroundColor">(value); }
+  ClearFlags clearFlags()
+  { return Get<"clearFlags", ClearFlags>(); }
+  Color backgroundColor()
+  { return Get<"backgroundColor", Color>(); }
   float farClipPlane()
   { return Get<"farClipPlane", float>(); }
   float nearClipPlane()
@@ -567,6 +571,8 @@ struct Renderer : Component {
   { Set<"sharedMaterial">(material); }
   bool enabled()
   { return Get<"enabled", bool>(); }
+  void SetEnabled(bool value)
+  { Set<"enabled">(value); }
 };
 
 struct MeshRenderer : Renderer {
@@ -584,6 +590,8 @@ struct Canvas : Behaviour {
 
   RenderMode renderMode()
   { return Get<"renderMode", RenderMode>(); }
+  void SetRenderMode(RenderMode value)
+  { Set<"renderMode">(value); }
   Camera* worldCamera()
   { return Get<"worldCamera", Camera*>(); }
   // The top canvas of a nested hierarchy; itself when it is not nested.

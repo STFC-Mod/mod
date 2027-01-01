@@ -252,6 +252,9 @@ std::optional<int32_t> SpeedupPopupJob();
 // Presses the speedup popup's one-click button, which spends the speedups the game picks. True when pressed.
 bool PressOneClickSpeedup();
 
+// system_background.cc
+extern const Feature kPlainSystemBackground;
+
 // toasts.cc
 extern const Feature kToasts;
 // A battle's names as its toast shows them: an NPC or marauder's name from its localization id, and a hull's name.
