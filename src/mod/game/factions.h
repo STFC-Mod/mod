@@ -52,6 +52,22 @@ struct FactionsDataCollection : il2cpp::Object {
   { return Field<"list", il2cpp::List<FactionsData*>*>(); }
 };
 
+struct FactionsManager : MonoSingleton<FactionsManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Factions", "FactionsManager">;
+
+  // What the reputation popup shows, in the order the server sent it.
+  FactionsDataCollection* PrimaryFactionsData()
+  { return Get<"PrimaryFactionsData", FactionsDataCollection*>(); }
+};
+
+struct FactionsStoreViewController : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Factions", "FactionsStoreViewController">;
+};
+
 struct UIManager : MonoSingleton<UIManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.SharedFeatures", "UIManager">;
+
+  // Opens the faction store's reputation popup, which lists `factions` in the order given.
+  void ShowFactionComparisonListViewController(il2cpp::List<FactionsData*>* factions)
+  { Call<"ShowFactionComparisonListViewController">(factions); }
 };

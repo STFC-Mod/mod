@@ -214,20 +214,25 @@ il2cpp::List<FactionsData*>* SortedFactionReputation(FactionsDataCollection* fac
   return sorted;
 }
 
-// The popup takes any IList, so it shows the sorted List as it would the game's ReadOnlyCollection.
-void UIManager_ShowFactionComparisonListViewController_Hook(auto original, UIManager* _this, il2cpp::Object* factions)
+// Opens the popup as the game's handler does, with the sorted List in place of its ReadOnlyCollection; the popup takes
+// any IList. The button calls this handler through a delegate, so the hook always runs. The Windows client inlines
+// ShowFactionComparisonListViewController into it, so a hook on that method never runs there.
+void FactionsStoreViewController_OnComparisonButtonPressed_Hook(auto original, FactionsStoreViewController* _this)
 {
-  il2cpp::Object* sorted = Config::Get().ui.sort_faction_reputation
-                               ? SortedFactionReputation(reinterpret_cast<FactionsDataCollection*>(factions))
-                               : nullptr;
-  original(_this, sorted ? sorted : factions);
+  auto* factions = Config::Get().ui.sort_faction_reputation ? FactionsManager::Instance() : nullptr;
+  auto* ui       = factions ? UIManager::Instance() : nullptr;
+  auto* sorted   = ui ? SortedFactionReputation(factions->PrimaryFactionsData()) : nullptr;
+  if (sorted)
+    ui->ShowFactionComparisonListViewController(sorted);
+  else
+    original(_this);
 }
 
 bool InstallFactionReputation()
 {
   il2cpp::HookSet hooks("FactionReputation");
-  IL2CPP_STAGE(hooks, UIManager::Class::Method("ShowFactionComparisonListViewController", 1),
-               UIManager_ShowFactionComparisonListViewController_Hook);
+  IL2CPP_STAGE(hooks, FactionsStoreViewController::Class::Method("OnComparisonButtonPressed", 0),
+               FactionsStoreViewController_OnComparisonButtonPressed_Hook);
   return hooks.Commit();
 }
 
