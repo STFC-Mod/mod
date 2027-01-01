@@ -11,6 +11,7 @@
 #include "file.h"
 
 #include "game/app.h"
+#include "game/chat.h"
 #include "game/server.h"
 #include "game/ui.h"
 
@@ -151,7 +152,80 @@ namespace
     }
   }
 
+  // --- Chat ---
+
+  // Messages waiting for the next frame, which hands them over as one job: opening a channel can load hundreds, and one
+  // job each would push game responses out of the processing queue.
+  constexpr size_t kPendingChatCapacity = 2000;
+  std::mutex       pending_chat_mutex;
+  json             pending_chat            = json::array();
+  uint64_t         pending_chat_generation = 0;
+
+  void CollectChatMessage(ChatMessage* message)
+  {
+    const auto config = Config::Sync::Get();
+    if (const auto& options = config->options;
+        !options.chat_alliance && !options.chat_private && !options.chat_public)
+      return;
+    // The kind comes first, so that the text of a message no target wants is never read.
+    const auto kind = ChatKind({.is_private = message->IsPrivate(),
+                                .broadcast  = message->IsBroadcast(),
+                                .alliance   = message->IsAlliance(),
+                                .regional   = message->IsRegional(),
+                                .newbie     = message->IsNewbie(),
+                                .global     = message->IsGlobal()},
+                               config->options);
+    // A message being sent has no id yet; it comes by again once the server has given it one.
+    auto id = kind.empty() ? std::string{} : il2cpp::ToUtf8(message->MessageId());
+    if (id.empty())
+      return;
+    auto record = json{{"kind", kind},
+                       {"id", std::move(id)},
+                       {"channel_id", il2cpp::ToUtf8(message->ChannelId())},
+                       {"sender_id", il2cpp::ToUtf8(message->SenderId())},
+                       {"sender_name", il2cpp::ToUtf8(message->SenderName())},
+                       {"sender_alliance", il2cpp::ToUtf8(message->SenderAlliance())},
+                       {"from_game", message->IsAdmin()},
+                       {"at", message->TimeStamp()},
+                       {"text", il2cpp::ToUtf8(message->RawText())},
+                       {"display_text", il2cpp::ToUtf8(message->DisplayText())}};
+    const auto       generation = SessionGeneration();
+    std::scoped_lock lock(pending_chat_mutex);
+    if (generation != pending_chat_generation)
+      pending_chat = json::array();
+    pending_chat_generation = generation;
+    if (pending_chat.size() < kPendingChatCapacity)
+      pending_chat.push_back(std::move(record));
+  }
+
+  void HandOverChat()
+  {
+    auto     messages   = json::array();
+    uint64_t generation = 0;
+    {
+      std::scoped_lock lock(pending_chat_mutex);
+      if (pending_chat.empty())
+        return;
+      messages.swap(pending_chat);
+      generation = pending_chat_generation;
+    }
+    // Text cut inside a character must not lose the whole batch.
+    pending_jobs.Push({ProcessChatMessages,
+                       {.generation = generation,
+                        .bytes      = messages.dump(-1, ' ', false, json::error_handler_t::replace)}});
+  }
+
   // --- Hooks ---
+
+  // ChatService runs this on every chat message: received, sent, and loaded from a channel's history or the local
+  // cache. Its own caller, InvokeMessagePostProcessor, has a language handler SPUD refuses on Windows.
+  void ChatManager_PostProcessMessage_Hook(auto original, ChatManager* _this, ChatMessage* message)
+  {
+    auto owner = il2cpp::GcHandle::Strong(message);
+    original(_this, message);
+    if (owner)
+      CollectChatMessage(owner.Get<ChatMessage>());
+  }
 
   // The parser and game server classes below are only bound as hook targets, so their receivers stay untyped.
 
@@ -247,6 +321,12 @@ namespace
     if (!hooks.Commit())
       return false;
 
+    // A set of its own: without it, sync only lacks chat.
+    il2cpp::HookSet chat_hooks("SyncChat");
+    IL2CPP_STAGE(chat_hooks, ChatManager::Class::Method<void(ChatMessage*)>("PostProcessMessage"),
+                 ChatManager_PostProcessMessage_Hook);
+    chat_hooks.Commit();
+
     std::thread(RunJobs).detach();
     std::thread(RunBattleLogs).detach();
     FollowSettings();
@@ -275,12 +355,13 @@ namespace
       pending_jobs.Push({ProcessEventTextResults, {.generation = *generation}});
   }
 
-  // Frame work: settings changes reach the targets, then fleet state is polled.
+  // Frame work: settings changes reach the targets, then fleet state is polled and collected chat is handed over.
   void SyncFrame()
   {
     FollowSettings();
     UpdateFleetSync();
     LookUpEventTexts();
+    HandOverChat();
   }
 
   // --- Acknowledged battle journals ---

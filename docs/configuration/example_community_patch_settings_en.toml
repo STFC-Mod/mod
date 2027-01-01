@@ -1240,6 +1240,10 @@ verify_ssl = true
 #
 #  <[========================================================================================]>
 
+# A target can also receive chat. These options work only in a target's own section, never in [sync]:
+# chat_public = true    # world, Veil and cadet chat
+# chat_alliance = true  # alliance chat and announcements
+# chat_private = true   # private messages, including what other players wrote to you
 [sync.targets.stfcdata]
 token = ""
 url = "https://sync.stfcdata.de"
