@@ -25,7 +25,6 @@ Preserve upstream licenses and notices when distributing source or binaries.
 | [Zycore](https://github.com/zyantific/zycore-c) | 1.5.0 | MIT | Zydis |
 | [Capstone](https://github.com/capstone-engine/capstone) | 6.0.0-Alpha5 | BSD-3-Clause and component notices | SPUD ARM64 disassembly, on ARM64 builds only |
 | [inifile-cpp](https://github.com/Rookfighter/inifile-cpp) | 7e49789411beba98ca2c98940c40f7ca7e4b23b5 | MIT | macOS loader |
-| [librsync](https://github.com/librsync/librsync) | 2.3.4 | LGPL-2.1-or-later | Launcher delta patches |
 
 ## Vendored sources
 
@@ -38,8 +37,6 @@ Preserve upstream licenses and notices when distributing source or binaries.
 SPUD uses its C++ sources only. Clang reads the hook context register inline, so the MSVC-only MASM helper is not assembled.
 The build consumes IL2CPP headers only.
 
-The macOS launcher extracts 7z updates with Apple's `/usr/bin/tar`, which uses the system libarchive.
-
 ## Generated files and SDKs
 
 The protobuf C++ build selects the sync message roots and their transitive field types from the complete schemas.
@@ -51,7 +48,6 @@ Their upstream source files are unchanged.
 
 macOS links Apple's system libcurl and uses its SDK headers. Its curl and TLS versions follow macOS updates rather than `build.zig.zon`.
 Windows compiles the pinned curl sources with Schannel. Neither platform builds OpenSSL.
-Librsync uses a checked-in configuration header.
 Normal builds need no Perl, CMake, or MASM.
 
 `zig/toolchains.zon` pins the Windows SDK archive separately. Its temporary URL is not committed.

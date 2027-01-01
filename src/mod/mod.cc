@@ -205,10 +205,13 @@ constexpr const Feature* kFeatures[] = {
     &kShopLimits,
     &kSkipRevealSequence,
     &kArtifactExchange,
+    &kFactionReputation,
     // station.cc
     &kDockLetters,
     // streamer.cc
     &kStreamerMode,
+    // system_background.cc
+    &kPlainSystemBackground,
     // toasts.cc
     &kToasts,
     // ui_scale.cc

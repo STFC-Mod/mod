@@ -25,20 +25,24 @@ struct Layout {
 inline constexpr float kSpacing = 118.0f;
 
 // Spreads `count` buttons over quarter circles, from straight up to level with the corner button. A few share one
-// ring; more fill rings of 3, 7 and then up to 10.
-inline Layout Arrange(int count)
+// ring; more fill rings of 4, 7 and then up to 10. The inner of several is wider, so that the last label but one stays
+// clear of the button level with the corner. With `inner`, the first that many have the inner ring to themselves.
+inline Layout Arrange(int count, int inner = 0)
 {
-  constexpr float kFirstRadius = 215.0f, kRingGap = 155.0f, kMargin = 95.0f;
+  constexpr float kFirstRadius = 215.0f, kInnerRadius = 256.0f, kRingGap = 155.0f, kMargin = 95.0f;
   constexpr float kQuarter = std::numbers::pi_v<float> / 2.0f;
   constexpr int   kOneRing = 5;
-  constexpr int   kRings[] = {3, 7, 10};
+  constexpr int   kRings[] = {4, 7, 10};
   Layout          layout;
+  const float     first  = inner == 0 && count > kOneRing ? kInnerRadius : kFirstRadius;
   float           radius = 0.0f;
   for (size_t ring = 0; count > 0; ++ring) {
-    const int   room = count <= kOneRing && ring == 0 ? kOneRing : kRings[std::min(ring, std::size(kRings) - 1)];
+    const int   room = ring == 0 && inner > 0           ? inner
+                       : ring == 0 && count <= kOneRing ? kOneRing
+                                                        : kRings[std::min(ring, std::size(kRings) - 1)];
     const int   here = std::min(count, room);
     const float gaps = static_cast<float>(here - 1);
-    radius           = std::max(ring == 0 ? kFirstRadius : radius + kRingGap, gaps * kSpacing / kQuarter);
+    radius           = std::max(ring == 0 ? first : radius + kRingGap, gaps * kSpacing / kQuarter);
     for (int i = 0; i < here; ++i) {
       const float angle = here == 1 ? kQuarter / 2.0f : kQuarter * (1.0f - static_cast<float>(i) / gaps);
       layout.spots.push_back({radius * std::cos(angle), radius * std::sin(angle)});

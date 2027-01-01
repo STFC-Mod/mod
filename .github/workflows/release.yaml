@@ -3,7 +3,7 @@ name: Create Release
 on:
   push:
     tags:
-      - "v*" # v1.1.10.0 or v1.1.11.beta.1
+      - "v*" # v2.0.2 or v2.0.3.beta.1
 
 permissions:
   contents: write
@@ -87,15 +87,6 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ steps.check_build.outputs.build_run_id }}
 
-      - name: Download macOS installer
-        uses: actions/download-artifact@v8
-        with:
-          name: stfc-community-mod-installer
-          path: stfc-community-mod-installer
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ steps.check_build.outputs.build_run_id }}
-
       - name: Validate Build artifacts
         shell: bash
         run: |
@@ -108,9 +99,6 @@ jobs:
 
           test -f \
             stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst.sha256
-
-          test -f \
-            stfc-community-mod-installer/stfc-community-mod-installer.dmg
 
       # Legacy Windows ZIP.
       #
@@ -181,4 +169,3 @@ jobs:
             stfc-community-mod-windows-x64/stfc-community-mod-windows-x64.tar.zst.sha256
             stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst
             stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst.sha256
-            stfc-community-mod-installer/stfc-community-mod-installer.dmg

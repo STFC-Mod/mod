@@ -2,9 +2,10 @@
 // have been opened, and the focus_search shortcut focuses it like the game's own. Matching ignores case and
 // symbols, and every word must appear, in any order.
 // - [ui] artifact_search: a search box and a "Hide max" checkbox in the Artifact Gallery, left of the sort dropdown.
-//   The checkbox hides artifacts at their maximum level and keeps its state for the session. The filter runs after
-//   the gallery sorts, by trimming the sorted copy of the artifact list that its tiles show, so the sort dropdown
-//   and the gallery's own refreshes keep it.
+//   The checkbox hides artifacts at their maximum level and keeps its state for the session. [ui]
+//   artifact_hide_max_default_on is whether it starts ticked. The filter runs after the gallery sorts, by trimming
+//   the sorted copy of the artifact list that its tiles show, so the sort dropdown and the gallery's own refreshes
+//   keep it.
 // - [ui] battlelog_search: a search box left of the buttons under the Inbox's battle reports, matching each side's
 //   player or NPC, the enemy's alliance tag and name, and each side's ship. The list is regenerated from a filtered
 //   copy each time the tab fills it, and the search stays for the session, so it is kept after reading a report.
@@ -20,6 +21,7 @@
 // - [ui] officer_hide_max: a "Hide max" checkbox beside the Officers screen's search box that hides the officers at
 //   their highest rank and level. The list holds only the others while the game sorts, so the funnel filter and the
 //   sort dropdown keep it, and the checkbox keeps its state for the session.
+// - [ui] ship_can_build_default_on, officer_hide_max_default_on: whether those two checkboxes start ticked.
 // - [ui] tech_search: a search box left of the sort dropdown on the Forbidden Tech and Chaos Tech screen. The grid is
 //   regenerated from a filtered copy each time the screen sorts it.
 // - [ui] store_search: a search box above the card grid of the stores, such as the faction and Alliance Tournaments
@@ -52,6 +54,7 @@
 #include <cstddef>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -78,6 +81,8 @@ il2cpp::GcHandle artifact_hide_max;
 std::string artifact_query;
 // Whether max-level artifacts are hidden, kept across visits to the gallery.
 bool artifact_hide_max_on = false;
+// The artifact_hide_max_default_on setting the checkbox last followed; empty until it has.
+std::optional<bool> artifact_hide_max_default;
 // Building the checkbox failed on this visit, so it is not tried again every frame.
 bool artifact_hide_max_failed = false;
 // The artifact_search setting as the gallery list was last filtered.
@@ -304,6 +309,16 @@ unity::Toggle* CreateModCheckbox(unity::RectTransform* parent, std::string_view 
   return toggle;
 }
 
+// Sets a filter checkbox to its default_on setting the first time it shows in a session, and again whenever that
+// setting changes. Otherwise the player's own clicks stand. `followed` is the setting it last followed.
+void FollowCheckboxDefault(unity::Toggle* toggle, std::optional<bool>& followed, bool default_on)
+{
+  if (followed == default_on)
+    return;
+  followed = default_on;
+  toggle->SetIsOn(default_on);
+}
+
 // Builds the Hide max checkbox under the sort dropdown, in the dropdown's font. Null when built, otherwise what is
 // missing.
 const char* CreateHideMaxCheckbox(ArtifactHallInventoryViewController* gallery)
@@ -397,7 +412,9 @@ void ArtifactSearchFrame()
     PlaceArtifactControls(gallery);
 
   // The checkbox keeps its state while the setting is off, so it comes back as it was.
-  auto*      toggle   = ArtifactHideMax();
+  auto* toggle = ArtifactHideMax();
+  if (toggle)
+    FollowCheckboxDefault(toggle, artifact_hide_max_default, Config::Get().ui.artifact_hide_max_default_on);
   const bool hide_max = toggle ? toggle->isOn() : artifact_hide_max_on;
   auto       text     = enabled && box ? box->text() : std::string();
   // Only a change in the words changes the filter; trailing spaces while typing do not.
@@ -419,6 +436,7 @@ void ResetArtifactSearch()
   artifact_search_shown = false;
   artifact_hide_max.Reset();
   artifact_hide_max_on      = false;
+  artifact_hide_max_default.reset();
   artifact_hide_max_failed  = false;
   artifact_filter_enabled   = true;
   artifact_refresh_pending  = false;
@@ -1112,10 +1130,32 @@ void OfficerPresetsViewController_OnDidBindCanvasContext_Hook(auto original, Off
   }
 }
 
-// Saving a crew or a name fills the list again; the search, and where the list was, stay.
+// Puts the crew just saved in the screen's own list. The game makes a new row for it, but only in the list the scroller
+// holds, which is a copy once there was a search; filtering again would then bring the old crew back.
+void UpdateSavedOfficerPreset(OfficerPresetsViewController* view)
+{
+  auto* context  = view->context();
+  auto* presets  = context ? context->PresetsItemsContext() : nullptr;
+  auto* saved    = context ? context->CurrentCachedItemContext() : nullptr;
+  auto* scroller = view->smartScroller();
+  if (!presets || !saved || !scroller || scroller->data() == static_cast<il2cpp::Object*>(presets))
+    return;
+  const int32_t order = saved->OrderId();
+  auto*         row   = il2cpp::At(presets, order);
+  if (!row || row->SlotId() != saved->SlotId())
+    return;
+  if (auto* updated = OfficerPresetItemContext::GenerateContext(OfficerPresetItemContext::PresentationType::MiddleItem,
+                                                                context, context->CurrentCrew(), saved->SlotId(), order,
+                                                                saved->PresetName()))
+    presets->Set(order, updated);
+}
+
+// Saving a crew fills the list again; the search, and where the list was, stay.
 void OfficerPresetsViewController_OnSaveSlotsSuccess_Hook(auto original, OfficerPresetsViewController* _this,
                                                           bool increase)
 {
+  if (officer_presets_view.Get() == _this)
+    UpdateSavedOfficerPreset(_this);
   original(_this, increase);
   if (officer_presets_view.Get() == _this && Config::Get().ui.officer_preset_search
       && !StripAsciiWhitespace(officer_presets_query).empty())
@@ -1342,6 +1382,8 @@ void ResetStoreSearch()
 // The checkbox on the ship construction list, and whether it is on, kept for the session. Weak: the list owns it.
 il2cpp::GcHandle can_build_toggle;
 bool             can_build_on = false;
+// The ship_can_build_default_on setting the checkbox last followed; empty until it has.
+std::optional<bool> can_build_default;
 // The list the checkbox was added to; a list built again gets its own. Its items, which the checkbox filters.
 il2cpp::GcHandle can_build_list;
 il2cpp::GcHandle can_build_context;
@@ -1491,8 +1533,9 @@ void CanBuildFilterFrame()
     can_build_list   = il2cpp::GcHandle::Weak(list);
     can_build_failed = false;
   }
-  auto* context = list->CanvasContext();
-  if (context != can_build_context.Get<InventorySectionContext>())
+  auto*      context     = list->CanvasContext();
+  const bool new_context = context != can_build_context.Get<InventorySectionContext>();
+  if (new_context)
     can_build_context = il2cpp::GcHandle::Weak(context);
   const bool enabled = Config::Get().ui.ship_can_build;
   auto*      toggle  = CanBuildToggle();
@@ -1511,9 +1554,11 @@ void CanBuildFilterFrame()
     object->SetActive(enabled);
   if (enabled)
     PlaceListCheckbox(list, toggle);
+  FollowCheckboxDefault(toggle, can_build_default, Config::Get().ui.ship_can_build_default_on);
   // Off with the setting, so the list shows every hull; the checkbox keeps its state for when it comes back.
   const bool on      = enabled && toggle->isOn();
-  const bool changed = on != (can_build_on && enabled);
+  // The game sorted a new context before the filter knew it, so a ticked checkbox has yet to apply.
+  const bool changed = on != (can_build_on && enabled) || (on && new_context);
   if (enabled)
     can_build_on = toggle->isOn();
   if (changed && context) {
@@ -1528,6 +1573,7 @@ void ResetCanBuildFilter()
   can_build_list.Reset();
   can_build_context.Reset();
   can_build_on     = false;
+  can_build_default.reset();
   can_build_failed = false;
 }
 
@@ -1536,6 +1582,8 @@ void ResetCanBuildFilter()
 // The checkbox on the Officers screen, and whether it is on, kept for the session. Weak: the list owns it.
 il2cpp::GcHandle officer_hide_max_toggle;
 bool             officer_hide_max_on = false;
+// The officer_hide_max_default_on setting the checkbox last followed; empty until it has.
+std::optional<bool> officer_hide_max_default;
 // The list the checkbox was added to; a list built again gets its own. Its items, which the checkbox filters.
 il2cpp::GcHandle officer_hide_max_list;
 il2cpp::GcHandle officer_hide_max_context;
@@ -1623,7 +1671,8 @@ void OfficerHideMaxFrame()
   }
   auto* section = roster->CanvasContext();
   auto* context = section ? section->As<OfficerInventorySectionContext>() : nullptr;
-  if (context != officer_hide_max_context.Get<OfficerInventorySectionContext>())
+  const bool new_context = context != officer_hide_max_context.Get<OfficerInventorySectionContext>();
+  if (new_context)
     officer_hide_max_context = il2cpp::GcHandle::Weak(context);
   const bool enabled = Config::Get().ui.officer_hide_max;
   auto*      toggle  = OfficerHideMaxToggle();
@@ -1642,9 +1691,11 @@ void OfficerHideMaxFrame()
     object->SetActive(enabled);
   if (enabled)
     PlaceListCheckbox(roster, toggle);
+  FollowCheckboxDefault(toggle, officer_hide_max_default, Config::Get().ui.officer_hide_max_default_on);
   // Off with the setting, so the list shows every officer; the checkbox keeps its state for when it comes back.
   const bool on      = enabled && toggle->isOn();
-  const bool changed = on != (officer_hide_max_on && enabled);
+  // The game sorted a new context before the filter knew it, so a ticked checkbox has yet to apply.
+  const bool changed = on != (officer_hide_max_on && enabled) || (on && new_context);
   if (enabled)
     officer_hide_max_on = toggle->isOn();
   if (changed && context) {
@@ -1659,6 +1710,7 @@ void ResetOfficerHideMax()
   officer_hide_max_list.Reset();
   officer_hide_max_context.Reset();
   officer_hide_max_on     = false;
+  officer_hide_max_default.reset();
   officer_hide_max_failed = false;
 }
 

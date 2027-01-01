@@ -83,9 +83,9 @@ int main()
     Check(Config::Get().patches.uiscalehooks, "generated settings activate default hooks");
     auto       generated = toml::parse_file((directory / config_name).string());
     const auto vars      = toml::parse_file((directory / vars_name).string());
-    Check(!generated["shortcuts"]["cycle_mining_preview"]
-              && vars["shortcuts"]["cycle_mining_preview"].value_or(std::string{}) == "V | MOUSE2",
-          "first-run settings leave the mining shortcut inherited");
+    Check(!generated["shortcuts"]["cycle_mining_preview"] && !vars["shortcuts"]["cycle_mining_preview"],
+          "first-run settings leave the experimental mining shortcut out");
+    generated["control"].as_table()->insert_or_assign("enable_experimental", true);
     generated["shortcuts"].as_table()->insert_or_assign("action_view", "F9");
     {
       std::ofstream file(directory / config_name);
@@ -193,6 +193,23 @@ int main()
     write_bytes(initial + "mirror_space_timer = false\n");
     Check(Config::Reload() && !Config::Get().graphics.mirror_space_timer,
           "a newly added explicit false takes precedence over a temporary true");
+
+    const auto* galaxy    = mod_settings::FindRow("mod.ui.orbit_galaxy_button");
+    const auto  galaxy_is = [](OrbitGalaxyButton choice) { return Config::Get().ui.orbit_galaxy_button == choice; };
+    write_bytes("[ui]\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "orbit Galaxy defaults to the game's button");
+    Check(galaxy && mod_settings::SetChoice(*galaxy, 1) && galaxy_is(OrbitGalaxyButton::kMod),
+          "orbit Galaxy can switch to the mod's shortcut live");
+    write_bytes("[ui]\norbit_galaxy_button = \"Mod\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "file can select the mod's Galaxy shortcut");
+    write_bytes("[ui]\norbit_galaxy_button = \"other\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "an unknown Galaxy choice uses the default");
+    write_bytes("[ui]\norbit_galaxy_shortcut = false\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the old Galaxy switch still selects the game");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kMod), "the old Galaxy switch still selects the mod");
+    write_bytes("[ui]\norbit_galaxy_shortcut = true\norbit_galaxy_button = \"game\"\n");
+    Check(Config::Reload() && galaxy_is(OrbitGalaxyButton::kGame), "the new Galaxy choice overrides the old switch");
 
     const auto* protection = mod_settings::FindRow("mod.control.primary_protects_queue");
     Check(protection != nullptr, "queue protection is available in Mod Settings");
@@ -321,6 +338,41 @@ int main()
               && Config::SettingText("ui", "pinned_ships") == "Centurion" && !ReadConfigText(path).contains("Centurion")
               && Config::SetSaveSettings(true),
           "an unsaved text is shown too");
+    // Saving once writes every change of the session, and nothing after it.
+    const auto*       save_now = mod_settings::FindRow("mod.info.Save now");
+    const auto*       button   = save_now ? std::get_if<mod_settings::Button>(&save_now->control) : nullptr;
+    const std::string once     = "# mine\n[control]\nsave_settings = false\n[graphics]\nui_scale = 1.0 # scale\n";
+    write_bytes(once);
+    Check(button && Config::Reload() && Config::SaveChanges(), "the session's earlier changes are out of the way");
+    write_bytes(once);
+    Check(Config::Reload() && Config::UnsavedChanges() == 0 && !button->ready()
+              && button->text() == "All changes saved",
+          "nothing to save without changes");
+    Check(Config::SaveChanges() && ReadConfigText(path) == once, "saving without changes leaves the file alone");
+    Config::Get().graphics.ui_scale = 1.1f;
+    Config::KeepForSession("graphics", "ui_scale", toml::value<double>(FloatPrecision(1.1f)));
+    Check(SetTimer(true) && Config::UnsavedChanges() == 2 && button->ready() && button->text() == "Unsaved changes: 2"
+              && ReadConfigText(path) == once,
+          "changes from rows and shortcuts wait to be saved");
+    Check(set_scale(1.0) && Config::UnsavedChanges() == 1 && set_scale(1.1), "a value put back is not a change");
+    Check(button->press() && Config::UnsavedChanges() == 0 && !Config::Get().control.save_settings
+              && Config::Get().graphics.mirror_space_timer && Config::Get().graphics.ui_scale == 1.1f,
+          "saving once keeps the values and leaves saving off");
+    const auto saved_once = ReadConfigText(path);
+    Check(saved_once.starts_with("# mine\n[control]\nsave_settings = false\n")
+              && saved_once.contains("ui_scale = 1.1 # scale") && saved_once.contains("mirror_space_timer = true"),
+          "saving once writes every change and keeps the rest of the file");
+    Check(SetTimer(false) && ReadConfigText(path) == saved_once && Config::UnsavedChanges() == 1,
+          "a change after saving once is unsaved again");
+    write_bytes("ui = 42\n" + once);
+    Check(Config::Reload() && SetTimer(true) && set_hud("always") && !Config::SaveChanges()
+              && Config::UnsavedChanges() == 1 && ReadConfigText(path).contains("mirror_space_timer = true"),
+          "a setting the file cannot take stays unsaved without holding back the others");
+    write_bytes("[broken");
+    Check(!Config::SaveChanges() && Config::UnsavedChanges() == 1 && ReadConfigText(path) == "[broken",
+          "a broken file is left alone and the changes stay");
+    write_bytes("[ui]\nhud_missions = \"never\"\n");
+    Check(Config::Reload() && Config::UnsavedChanges() == 0, "the file's own new value replaces the change");
     // Every row of the in-game pages can be changed and put back.
     write_bytes("[control]\nsave_settings = true\nenable_experimental = true\n");
     Check(Config::Reload(), "the settings are read again");
@@ -358,9 +410,9 @@ int main()
     Check(Config::SetSaveSettings(false) && mod_settings::SetKeys(hotkeys_off, {}) && Config::Reload()
               && mod_settings::KeysText(hotkeys_off) == "None" && ReadConfigText(path).contains("\"F4\""),
           "an unsaved shortcut lasts for the session without touching the file");
-    const auto& lookup = *mod_settings::FindRow("mod.shortcuts.show_lookup");
-    Check(mod_settings::KeysText(lookup) == "Off" && !mod_settings::KeysOff(lookup).empty()
-              && mod_settings::IsDefault(lookup) && !mod_settings::SetKeys(lookup, Shortcut::ParseChords("F4"))
+    const auto& mining = *mod_settings::FindRow("mod.shortcuts.cycle_mining_preview");
+    Check(mod_settings::KeysText(mining) == "Off" && !mod_settings::KeysOff(mining).empty()
+              && mod_settings::IsDefault(mining) && !mod_settings::SetKeys(mining, Shortcut::ParseChords("F4"))
               && Config::SetSaveSettings(true),
           "a shortcut whose group is off cannot be changed");
     write_bytes("[graphics]\nui_scale = \"big\"\n");

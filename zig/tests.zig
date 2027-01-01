@@ -27,7 +27,6 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
     const test_il2cpp = b.step("test-il2cpp", "Build and run the IL2CPP boundary tests (native targets only)");
     const test_mod = b.step("test-mod", "Build and run the settings and shortcut tests (native targets only)");
     const test_sync = b.step("test-sync", "Run sync record and delivery regression tests without the game");
-    const test_launcher = b.step("test-launcher", "Run launcher delta and archive tests (Linux/macOS targets)");
     const test_spud = b.step("test-spud", "Run the x64 trampoline relocation test (native x86_64 targets only)");
     const flags = ctx.cxxFlags("c++23", &.{});
     const mod_flags = ctx.cxxFlags("c++23", &.{"-Wno-deprecated-literal-operator"});
@@ -66,6 +65,13 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         module.addIncludePath(b.path("src/mod"));
         module.addCSourceFile(.{ .file = b.path("tests/orbit_layout.cc"), .flags = flags });
         addFixture(ctx, build_tests, test_mod, "orbit-layout-tests", module);
+    }
+
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/faction_order.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "faction-order-tests", module);
     }
 
     // The Haven's winter theme: its files, those built into the mod, and painting snow from the game's bundles.
@@ -192,29 +198,6 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
             .flags = mod_flags,
         });
         addFixture(ctx, build_tests, test_sync, "sync-logic-tests", module);
-    }
-
-    // Launcher deltas in C++, plus the Swift archive code when the host can run swiftc.
-    if (ctx.isLinux() or ctx.isMacos()) {
-        const module = ctx.createModule(true);
-        deps.rsync(ctx).linkInto(module);
-        module.addCSourceFiles(.{
-            .files = &.{ "tests/launcher_rsync.cc", "src/launcher/macos/rsync.cc" },
-            .flags = flags,
-        });
-        addFixture(ctx, build_tests, test_launcher, "launcher-rsync-tests", module);
-        if (builtin.os.tag == .macos and ctx.isMacos()) {
-            const compile = b.addSystemCommand(&.{ "xcrun", "swiftc", "-parse-as-library", "-o" });
-            const exe = compile.addOutputFileArg("launcher-archive-tests");
-            compile.addFileArg(b.path("src/launcher/macos/UpdaterFileOperations.swift"));
-            compile.addFileArg(b.path("tests/launcher_archive.swift"));
-            const run = std.Build.Step.Run.create(b, "launcher-archive-tests");
-            run.addFileArg(exe);
-            run.addDirectoryArg(b.path("tests/fixtures/launcher"));
-            test_launcher.dependOn(&run.step);
-        }
-    } else {
-        test_launcher.dependOn(&b.addFail("The launcher rsync tests require a Linux or macOS target").step);
     }
 
     // A prologue where two RIP-relative instructions expand ahead of a relative call, detoured and run. ARM64

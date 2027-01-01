@@ -124,6 +124,8 @@ bool SelectShipShortcuts();
 void RetireFleetReplay();
 // Discards deferred fleet actions and selection double taps at the reload boundary.
 void ResetFleetShortcuts();
+// Turns the action queue on or off, for this session.
+void ToggleActionQueue();
 // Select current and the queue switch. True when the key was used.
 bool FleetShortcuts();
 // The actions on the selected fleet and the open viewer. True when the key must not reach the game.
@@ -242,12 +244,16 @@ extern const Feature kGiftsAutoOpen;
 extern const Feature kShopLimits;
 extern const Feature kSkipRevealSequence;
 extern const Feature kArtifactExchange;
+extern const Feature kFactionReputation;
 // The primary action presses the speedup popup's one-click button. True when the key must not reach the game.
 bool SpeedupShortcuts();
 // The id of the job the shown speedup popup is for, when it has its one-click button.
 std::optional<int32_t> SpeedupPopupJob();
 // Presses the speedup popup's one-click button, which spends the speedups the game picks. True when pressed.
 bool PressOneClickSpeedup();
+
+// system_background.cc
+extern const Feature kPlainSystemBackground;
 
 // toasts.cc
 extern const Feature kToasts;

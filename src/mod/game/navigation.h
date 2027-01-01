@@ -155,8 +155,21 @@ struct NavigationViewData : il2cpp::Object {
   { return Get<"ViewingAddress", NodeAddress*>(); }
 };
 
+struct NavigationCamera : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationCamera">;
+
+  NavigationZoom* NavZoomCamera()
+  { return Get<"NavZoomCamera", NavigationZoom*>(); }
+};
+
+struct SolarSystemView;
 struct NavigationManager : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationManager">;
+
+  SolarSystemView* SolarSystem()
+  { return Get<"SolarSystem", SolarSystemView*>(); }
+  ::NavigationCamera* NavigationCamera()
+  { return Get<"NavigationCamera", ::NavigationCamera*>(); }
 
   void HideInteraction()
   { Call<"HideInteraction">(); }
@@ -166,6 +179,19 @@ struct NavigationManager : il2cpp::Object {
   { return Call<"CanSelectPoi", bool(int64_t)>(id); }
   bool SelectPoi(int64_t id)
   { return Call<"SelectPoi", bool(int64_t)>(id); }
+};
+
+// The player's own station. A plain MonoBehaviour with its own static Instance, not a MonoSingleton.
+struct StarbaseManager : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Starbase", "StarbaseManager">;
+
+  static StarbaseManager* Instance()
+  { return Class::Get<"Instance", StarbaseManager*>(); }
+  // An empty address until the station's data has loaded. GetStarbaseCoordinates throws until then.
+  NodeAddress* GetStarbaseAddress()
+  { return Call<"GetStarbaseAddress", NodeAddress*>(); }
+  unity::Vector3 GetStarbaseCoordinates()
+  { return Call<"GetStarbaseCoordinates", unity::Vector3>(); }
 };
 
 // A plain MonoBehaviour with its own static Instance, not a MonoSingleton.
@@ -180,6 +206,24 @@ struct NavigationSectionManager : unity::Behaviour {
   { return Class::Get<"Instance", NavigationSectionManager*>(); }
   static void ChangeNavigationSection(SectionID sectionId, int64_t systemId = -1)
   { Class::Call<"ChangeNavigationSection">(sectionId, systemId); }
+
+  // Shows the player's station in its system, from any view, as the game's own home button does when the galaxy on
+  // screen is not the player's. Already there, it moves the camera to the station. False before the station has loaded.
+  static bool ViewHome()
+  {
+    auto* starbase = StarbaseManager::Instance();
+    auto* address  = unity::Alive(starbase) ? starbase->GetStarbaseAddress() : nullptr;
+    if (!address || address->System() == 0)
+      return false;
+    const auto system = il2cpp::GcHandle::Strong(address->FilterByDepth(NodeDepth::SolarSystem));
+    if (!system)
+      return false;
+    const il2cpp::Nullable<unity::Vector3> position{true, starbase->GetStarbaseCoordinates()};
+    const il2cpp::Nullable<ZoomLevels>     zoom{};
+    // The flags: zoom by ratio, and show the system's info panel.
+    Class::Call<"ChangeNavigationSection">(system.Get<NodeAddress>(), position, false, false, zoom);
+    return true;
+  }
 
   // Closes whatever interaction menu is open in space before the mod acts on a fleet.
   static void HideInteraction()
@@ -251,12 +295,54 @@ struct NavigationInteractionUIViewController : il2cpp::Object {
   }
 };
 
+// One of the flat pictures a system's background is layered from.
+struct FlatRenderable : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Rendering", "FlatRenderable">;
+
+  unity::MeshRenderer* meshRenderer()
+  { return Field<"MeshRenderer", unity::MeshRenderer*>(); }
+};
+
+// Shows a system's stars, background, midground and foreground with a fixed pool of pictures, turning on the
+// GameObjects of as many as the system needs.
+struct FlatRenderableLoader : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Rendering", "FlatRenderableLoader">;
+
+  il2cpp::Array<FlatRenderable*>* pool()
+  { return Field<"_pool", il2cpp::Array<FlatRenderable*>*>(); }
+};
+
+// The older kind of system background, a generated nebula and star field.
+struct Backdrop : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Universe", "Backdrop">;
+};
+
+// The objects of one system.
+struct PopulatedSystemData : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "PopulatedSystemData">;
+
+  // Null in a system with the layered background.
+  ::Backdrop* Backdrop()
+  { return Get<"Backdrop", ::Backdrop*>(); }
+};
+
 struct PlanetViewUtils : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "PlanetViewUtils">;
 
   // The planet's 2D sprite, a Component. Calling this also runs any detour on get_FlatRenderable.
   unity::Component* FlatRenderable()
   { return static_cast<unity::Component*>(Get<"FlatRenderable", Il2CppObject*>()); }
+  // The system on screen.
+  PopulatedSystemData* populatedSystem()
+  { return Field<"_popData", PopulatedSystemData*>(); }
+};
+
+// The system view. The game turns its GameObject off in the galaxy view.
+struct SolarSystemView : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "SolarSystemView">;
+
+  ::PlanetViewUtils* PlanetViewUtil()
+  { return Get<"PlanetViewUtil", ::PlanetViewUtils*>(); }
 };
 
 struct CoordinateSearchContext : il2cpp::Object {

@@ -32,10 +32,10 @@ zig build mods build-tests -Dtarget=x86_64-windows-msvc
 Native logic tests need no game:
 
 ```sh
-zig build test-il2cpp test-mod test-sync test-spud test-launcher
+zig build test-il2cpp test-mod test-sync test-spud
 ```
 
-`test-spud` is x64-only; `test-launcher` requires Linux or macOS.
+`test-spud` is x64-only.
 See [contributor checks](CONTRIBUTING.md#run-checks-before-submitting) for coverage and SDK requirements.
 Outputs use `zig-out`, generated sources use `.zig-cache`, and SDKs use `.cache/toolchain`.
 
@@ -58,8 +58,7 @@ Outputs use `zig-out`, generated sources use `.zig-cache`, and SDKs use `.cache/
 | `src/mod/translations.h`, `translations.cc` | The mod's texts in the game's language |
 | `assets/translations/` | Those texts, one JSON file per game language |
 | `src/platform/` | Windows proxy DLL, macOS dylib entry point, and macOS loader |
-| `src/launcher/macos/` | Swift launcher for updates, entitlements, and game launch |
-| `tests/` | Controlled-runtime, mod, sync, detour, and launcher tests |
+| `tests/` | Controlled-runtime, mod, sync, and detour tests |
 | `zig/`, `third_party/` | Build logic and vendored dependencies |
 | `docs/`, `scripts/` | User guides, example settings, and release or verification tools |
 
@@ -134,7 +133,8 @@ When changing settings:
 
 1. Add section members in `config.h`, named after TOML keys and initialized to their defaults.
 2. Read them with `r.Read(section, key, member)` in `Config::Read`.
-3. Update only the [English example](docs/configuration/example_community_patch_settings_en.toml). Update translations only when requested.
+3. Add the setting to the config site in `../config`, then run `pnpm examples:mod` there. It writes the
+   [example settings](docs/configuration/) in every language; do not edit them by hand.
 4. Run `zig build test-mod`; it checks agreement between the reader and English example.
 
 The unsuffixed example is a pointer to translations. Do not change it for new settings.

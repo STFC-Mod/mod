@@ -49,6 +49,8 @@
     "always": "Sempre",
     "never": "Mai",
     "native": "Originale",
+    "game": "Gioco",
+    "mod": "Mod",
     "expanded": "Esteso",
     "compact": "Compatto",
     "threshold": "Soglia",
@@ -126,6 +128,10 @@
         "label": "Menu orbitale sinistro",
         "help": "Sostituisce i pulsanti Alleanza e Posta con uno solo che apre un anello di scorciatoie."
       },
+      "orbit_galaxy_button": {
+        "label": "Pulsante Galassia del menu orbitale",
+        "help": "Gioco funziona come il pulsante Galassia del gioco. Mod funziona come la scorciatoia Galassia (G)."
+      },
       "orbit_menu_right": {
         "label": "Menu orbitale destro",
         "help": "Sostituisce i pulsanti di sistema, galassia e stazione con uno solo che apre un anello di viste."
@@ -141,6 +147,10 @@
       "new_cosmetics_first": {
         "label": "Prima i cosmetici nuovi",
         "help": "Elenca per primi avatar, cornici e titoli giocatore nuovi nella schermata di scelta dell'avatar."
+      },
+      "sort_faction_reputation": {
+        "label": "Ordina la reputazione delle fazioni",
+        "help": "Elenca per primi Federazione, Klingon e Romulani nella finestra della reputazione del negozio fazioni, poi le fazioni in corso, poi quelle completate per nome."
       },
       "auto_confirm_instant_warp": {
         "label": "Risposta automatica curvatura istantanea",
@@ -316,6 +326,10 @@
         "label": "Ricerca nella galleria artefatti",
         "help": "Aggiunge una casella di ricerca e il filtro Nascondi max alla galleria artefatti."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Nascondi max artefatti attivo",
+        "help": "Inizia ogni sessione con la casella Nascondi max della galleria artefatti selezionata."
+      },
       "battlelog_search": {
         "label": "Ricerca nei registri di battaglia",
         "help": "Aggiunge una casella di ricerca ai rapporti di battaglia nella posta."
@@ -336,9 +350,17 @@
         "label": "Filtro Costruibile",
         "help": "Aggiunge una casella Costruibile che nasconde gli scafi senza tutti i progetti."
       },
+      "ship_can_build_default_on": {
+        "label": "Costruibile attivo",
+        "help": "Inizia ogni sessione con la casella Costruibile della costruzione navi selezionata."
+      },
       "officer_hide_max": {
         "label": "Filtro Nascondi max per gli ufficiali",
         "help": "Aggiunge una casella Nascondi max che nasconde gli ufficiali al massimo nella schermata Ufficiali."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Nascondi max ufficiali attivo",
+        "help": "Inizia ogni sessione con la casella Nascondi max della schermata Ufficiali selezionata."
       },
       "tech_search": {
         "label": "Ricerca tecnologie proibite e del caos",
@@ -347,6 +369,10 @@
       "show_player_title": {
         "label": "Mostra i titoli dei giocatori",
         "help": "Mostra la riga del titolo giocatore nei messaggi della chat."
+      },
+      "hide_broadcast_button": {
+        "label": "Nascondi il pulsante di trasmissione",
+        "help": "Nasconde il pulsante di trasmissione all'alleanza nella chat laterale. La chat a schermo intero lo mantiene."
       },
       "streamer_mode": {
         "label": "Modalità streamer",
@@ -491,6 +517,10 @@
       "fr_scale": {
         "label": "Scala del pianeta di sfondo",
         "help": "Scala del pianeta sullo sfondo del sistema."
+      },
+      "plain_system_background": {
+        "label": "Sfondo del sistema semplice",
+        "help": "Sostituisce le stelle e le nebulose dietro un sistema con il nero e un grande logo tenue della mod."
       },
       "use_haven_winter_theme": {
         "label": "Tema invernale di Haven",
@@ -1040,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Salva ora",
+      "help": "Scrive una volta nel file delle impostazioni le modifiche di questa sessione, anche quelle fatte con le scorciatoie. Le modifiche successive si salvano solo se «Salva le modifiche nel TOML» è attivo.",
+      "unsaved": "Non salvate: {{count}}",
+      "saved": "Tutto salvato"
+    },
     "settings_file": {
       "label": "File delle impostazioni",
       "help": "Da dove la mod legge le sue impostazioni."
@@ -1052,6 +1088,7 @@
   },
   "details": {
     "restart": "{{name}} (riavvio)",
+    "experimental": "Questa impostazione è sperimentale e non ha ancora effetto. Imposta enable_experimental = true sotto [control] nel file delle impostazioni per usarla.",
     "default": "Predefinito: {{value}}",
     "at_once": "Ha effetto subito.",
     "when_reopened": "Ha effetto alla prossima apertura della schermata interessata.",
@@ -1139,12 +1176,15 @@
     "commanders": "COMANDANTI",
     "coordinates": "COORDINATE",
     "settings": "IMPOSTAZIONI",
+    "home": "BASE",
     "system": "SISTEMA",
     "galaxy": "GALASSIA",
     "exterior": "ESTERNO",
     "interior": "INTERNO",
     "haven": "HAVEN",
-    "off": "NO"
+    "off": "NO",
+    "on": "SÌ",
+    "attack_queue": "CODA ATTACCHI"
   },
   "tips": {
     "customize": "Lo sapevi? Puoi personalizzare zoom preimpostati, scorciatoie e scala dell'interfaccia nel file delle impostazioni della mod della comunità, secondo il tuo stile di gioco.",

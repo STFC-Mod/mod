@@ -49,6 +49,8 @@
     "always": "항상",
     "never": "안 함",
     "native": "게임 기본",
+    "game": "게임",
+    "mod": "모드",
     "expanded": "자세히",
     "compact": "간단히",
     "threshold": "기준값",
@@ -126,6 +128,10 @@
         "label": "왼쪽 궤도 메뉴",
         "help": "동맹과 받은 편지함 버튼을 바로가기 고리를 여는 버튼 하나로 바꿉니다."
       },
+      "orbit_galaxy_button": {
+        "label": "궤도 메뉴의 은하 버튼",
+        "help": "게임은 게임 자체의 은하 버튼처럼, 모드는 은하 단축키(G)처럼 작동합니다."
+      },
       "orbit_menu_right": {
         "label": "오른쪽 궤도 메뉴",
         "help": "항성계, 은하, 스테이션 버튼을 보기 고리를 여는 버튼 하나로 바꿉니다."
@@ -141,6 +147,10 @@
       "new_cosmetics_first": {
         "label": "새 꾸미기 먼저",
         "help": "아바타 선택 화면에서 새 아바타, 테두리, 플레이어 칭호를 먼저 보여 줍니다."
+      },
+      "sort_faction_reputation": {
+        "label": "세력 평판 정렬",
+        "help": "세력 상점의 평판 창에서 연방, 클링온, 로뮬란을 먼저, 그다음 진행 중인 세력, 마지막으로 완료한 세력을 이름순으로 보여 줍니다."
       },
       "auto_confirm_instant_warp": {
         "label": "즉시 워프 자동 응답",
@@ -316,6 +326,10 @@
         "label": "유물 갤러리 검색",
         "help": "유물 갤러리에 검색창과 최대 숨기기 필터를 추가합니다."
       },
+      "artifact_hide_max_default_on": {
+        "label": "유물 최대 숨기기 기본으로 켜기",
+        "help": "세션을 시작할 때 유물 갤러리의 최대 숨기기를 켭니다."
+      },
       "battlelog_search": {
         "label": "전투 기록 검색",
         "help": "받은 편지함의 전투 보고서에 검색창을 추가합니다."
@@ -336,9 +350,17 @@
         "label": "건조 가능 필터",
         "help": "설계도가 모자란 함선을 숨기는 건조 가능 확인란을 추가합니다."
       },
+      "ship_can_build_default_on": {
+        "label": "건조 가능 기본으로 켜기",
+        "help": "세션을 시작할 때 함선 건조의 건조 가능을 켭니다."
+      },
       "officer_hide_max": {
         "label": "장교 최대 숨기기 필터",
         "help": "장교 화면에 완전히 강화한 장교를 숨기는 최대 숨기기 확인란을 추가합니다."
+      },
+      "officer_hide_max_default_on": {
+        "label": "장교 최대 숨기기 기본으로 켜기",
+        "help": "세션을 시작할 때 장교 화면의 최대 숨기기를 켭니다."
       },
       "tech_search": {
         "label": "금지된 기술과 카오스 테크 검색",
@@ -347,6 +369,10 @@
       "show_player_title": {
         "label": "플레이어 칭호 표시",
         "help": "채팅 메시지에 플레이어 칭호 줄을 표시합니다."
+      },
+      "hide_broadcast_button": {
+        "label": "전체 공지 버튼 숨기기",
+        "help": "측면 채팅에서 동맹 전체 공지 버튼을 숨깁니다. 전체 화면 채팅에는 그대로 표시됩니다."
       },
       "streamer_mode": {
         "label": "스트리머 모드",
@@ -491,6 +517,10 @@
       "fr_scale": {
         "label": "배경 행성 크기",
         "help": "항성계 배경에 있는 행성의 크기입니다."
+      },
+      "plain_system_background": {
+        "label": "단순한 항성계 배경",
+        "help": "항성계 뒤의 별과 성운을 검은 배경과 크고 흐릿한 모드 로고로 바꿉니다."
       },
       "use_haven_winter_theme": {
         "label": "헤이븐 겨울 테마",
@@ -1040,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "지금 저장",
+      "help": "단축키로 바꾼 내용을 포함해 이번 세션의 변경 사항을 설정 파일에 한 번 기록합니다. 이후 변경 사항은 '변경 사항을 TOML에 저장'이 켜져 있을 때만 저장됩니다.",
+      "unsaved": "저장 안 된 변경: {{count}}",
+      "saved": "모두 저장됨"
+    },
     "settings_file": {
       "label": "설정 파일",
       "help": "모드가 설정을 읽는 위치입니다."
@@ -1052,6 +1088,7 @@
   },
   "details": {
     "restart": "{{name}} (다시 시작 필요)",
+    "experimental": "이 설정은 실험용이며 아직 적용되지 않습니다. 사용하려면 설정 파일의 [control] 아래에 enable_experimental = true를 적으세요.",
     "default": "기본값: {{value}}",
     "at_once": "바로 적용됩니다.",
     "when_reopened": "해당 화면을 다음에 열 때 적용됩니다.",
@@ -1139,12 +1176,15 @@
     "commanders": "사령관",
     "coordinates": "좌표",
     "settings": "설정",
+    "home": "홈",
     "system": "항성계",
     "galaxy": "은하",
     "exterior": "외부",
     "interior": "내부",
     "haven": "헤이븐",
-    "off": "끔"
+    "off": "끔",
+    "on": "켬",
+    "attack_queue": "공격 대기열"
   },
   "tips": {
     "customize": "알고 계셨나요? 커뮤니티 모드 설정 파일에서 줌 프리셋, 단축키, 인터페이스 크기를 내 방식에 맞게 바꿀 수 있습니다.",

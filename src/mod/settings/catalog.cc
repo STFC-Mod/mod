@@ -65,6 +65,13 @@ namespace
     return row;
   }
 
+  // The row of a setting that needs [control] enable_experimental.
+  Row Experimental(Row row)
+  {
+    row.experimental = true;
+    return row;
+  }
+
   // The row with its typed values kept between `minimum` and `maximum`.
   Row Limited(Row row, double minimum, double maximum = kAnyNumber)
   {
@@ -267,6 +274,8 @@ namespace
 
   const std::vector<std::string_view> kHudLabels{"Auto", "Always", "Never"};
   const std::vector<std::string_view> kHudValues{"auto", "always", "never"};
+  const std::vector<std::string_view> kOrbitGalaxyLabels{"Game", "Mod"};
+  const std::vector<std::string_view> kOrbitGalaxyValues{"game", "mod"};
   const std::vector<std::string_view> kLabelDetailLabels{"Native", "Expanded", "Compact", "Threshold"};
   const std::vector<std::string_view> kLabelDetailValues{"native", "expanded", "compact", "threshold"};
   const std::vector<std::string_view> kSoundLabels{"Off",   "Default", "Info", "Success", "Warning",
@@ -285,6 +294,14 @@ namespace
     std::vector<Row> rows{
         TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
                "Write the changes made here to the settings file. When off, changes last for this session."),
+        Row{kRootTitle,
+            {},
+            {},
+            "Save now",
+            "Write this session's changes to the settings file once, including those made with shortcuts. "
+            "Later changes are only saved if Save changes to TOML is on.",
+            Timing::kLive,
+            Button{"SAVE", UnsavedText, [] { return Config::UnsavedChanges() != 0; }, Config::SaveChanges}},
 
         // Controls
         TOGGLE(kControls, control, hotkeys_enabled, "Enable mod shortcuts", kLive,
@@ -350,8 +367,8 @@ namespace
         Limited(NUMBER(kCamera, graphics, system_pan_momentum_falloff, "Pan glide", kLive, "", 0.0f, 0.99f, 0.01f,
                        "How much panning speed is kept after letting go. Higher values glide longer."),
                 0.0, 0.99),
-        TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
-               "Keep the system camera free when selecting a target."),
+        Experimental(TOGGLE(kCamera, graphics, disable_target_camera_lock, "Keep the camera free on select", kLive,
+                            "Keep the system camera free when selecting a target.")),
         NUMBER(kCamera, graphics, haven_zoom, "Haven zoom-out distance", kLive, "", 0.0f, 6000.0f, 250.0f,
                "The farthest Haven zoom. Zero keeps the game's."),
         Limited(NUMBER(kCamera, graphics, interior_zoom_scale, "Station interior zoom-out", kLive, "x", 1.0f, 4.0f,
@@ -371,6 +388,8 @@ namespace
                "Scale of the ship and officer viewers."),
         NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
                "Scale of the system planet backdrop."),
+        TOGGLE(kInterface, graphics, plain_system_background, "Plain system background", kLive,
+               "Replace the stars and nebulas behind a system with black and a large, faint mod logo."),
         TOGGLE(kInterface, graphics, use_haven_winter_theme, "Haven winter theme", kLive,
                "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."),
 #if _WIN32
@@ -382,12 +401,18 @@ namespace
                "Replace the Alliance and Inbox buttons with one button that opens a ring of shortcuts."),
         TOGGLE(kInterface, ui, orbit_menu_right, "Right orbit menu", kLive,
                "Replace the system, galaxy and station buttons with one button that opens a ring of views."),
+        CHOICE(kInterface, ui, orbit_galaxy_button, "Orbit menu Galaxy button", kLive, kOrbitGalaxyLabels,
+               kOrbitGalaxyValues,
+               "Game works like the game's own Galaxy button. Mod works like the Galaxy shortcut (G)."),
         TOGGLE(kInterface, ui, only_show_first_popup, "Show only the first popup", kLive,
                "Show the first popup advert and suppress the rest."),
         TOGGLE(kInterface, ui, focus_search, "Search-focus shortcut", kLive,
                "Allow the shortcut that focuses the search box on supported screens."),
         TOGGLE(kInterface, ui, new_cosmetics_first, "New cosmetics first", kReopen,
                "List new avatars, frames and player titles first on the avatar selection screen."),
+        TOGGLE(kInterface, ui, sort_faction_reputation, "Sort faction reputation", kReopen,
+               "List Federation, Klingon and Romulan first in the faction store's reputation popup, then factions "
+               "still in progress, then completed ones by name."),
 
         // Map & Travel
         TOGGLE(kTravel, graphics, galactic_anomaly_timer, "Galactic Anomaly timer", kLive,
@@ -427,10 +452,10 @@ namespace
         TOGGLE(kPreviews, ui, show_station_cargo, "Station cargo", kLive, "Show cargo for stations."),
         TOGGLE(kPreviews, ui, show_hostile_cargo, "Hostile cargo", kLive, "Show cargo for hostiles."),
         TOGGLE(kPreviews, ui, show_armada_cargo, "Armada cargo", kLive, "Show cargo for Armada targets."),
-        TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,
-               "Start inspecting another player's occupied mining node when player cargo opens."),
-        TOGGLE(kPreviews, ui, mining_preview_cargo_first, "Mining preview starts with cargo", kLive,
-               "Start with cargo, then ship strength, then the mining card. Off swaps the first two."),
+        Experimental(TOGGLE(kPreviews, ui, mining_preview_auto_open, "Inspect occupied mining nodes", kLive,
+                            "Start inspecting another player's occupied mining node when player cargo opens.")),
+        Experimental(TOGGLE(kPreviews, ui, mining_preview_cargo_first, "Mining preview starts with cargo", kLive,
+                            "Start with cargo, then ship strength, then the mining card. Off swaps the first two.")),
         TOGGLE(kPreviews, ui, highlight_opc_fleets, "Highlight over-capacity fleets", kLive,
                "Highlight your deployed ships when their cargo exceeds the protected capacity."),
         TOGGLE(kPreviews, ui, fleet_hud_opc_eta, "Protected cargo time", kLive,
@@ -506,6 +531,8 @@ namespace
         // Search & Filters
         TOGGLE(kSearch, ui, artifact_search, "Artifact Gallery search", kReopen,
                "Add a search box and a Hide max filter to the Artifact Gallery."),
+        TOGGLE(kSearch, ui, artifact_hide_max_default_on, "Artifact Hide max on by default", kReopen,
+               "Start each session with the Artifact Gallery's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, battlelog_search, "Battle log search", kReopen,
                "Add a search box to the Inbox's battle reports."),
         TOGGLE(kSearch, ui, officer_preset_search, "Officer Presets search", kReopen,
@@ -514,13 +541,19 @@ namespace
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
                "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, ship_can_build_default_on, "Can build on by default", kReopen,
+               "Start each session with ship construction's Can build checkbox ticked."),
         TOGGLE(kSearch, ui, officer_hide_max, "Officers Hide max filter", kReopen,
                "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."),
+        TOGGLE(kSearch, ui, officer_hide_max_default_on, "Officers Hide max on by default", kReopen,
+               "Start each session with the Officers screen's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
                "Add a search box to Forbidden Tech and Chaos Tech."),
 
         // Chat
         TOGGLE(kChat, ui, show_player_title, "Show player titles", kReopen, "Show player title rows in chat messages."),
+        TOGGLE(kChat, ui, hide_broadcast_button, "Hide broadcast button", kReopen,
+               "Hide the alliance broadcast button in side chat. Full-screen chat keeps it."),
         TOGGLE(kChat, ui, streamer_mode, "Streamer mode", kReopen,
                "Hide what tells viewers who and where you are. The Streamer settings choose what."),
         TOGGLE(kChat, ui, streamer_hide_system, "Streamer: hide system name", kReopen,
@@ -636,13 +669,6 @@ namespace
 #undef CHOICE
 #undef MOD_FIELD
 
-  // The value as TOML stores it: a float setting keeps the shortest text that reads back as the same float.
-  double FloatPrecision(double value)
-  {
-    char       text[32];
-    const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
-    return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
-  }
 } // namespace
 
 std::span<const Page> Pages()
@@ -688,7 +714,7 @@ const Row* FindRow(std::string_view id)
 
 bool RowMatches(const Row& row, std::string_view query)
 {
-  return !row.section.empty()
+  return (!row.section.empty() || std::holds_alternative<Button>(row.control))
          && SearchMatches(std::format("{} {} {}.{} {} {} {} {} {}", row.label, row.page, row.section, row.key, row.help,
                                       KeysText(row), Translate(row.label), Translate(row.page), Translate(row.help)),
                           query);
@@ -744,7 +770,7 @@ std::string_view KeysOff(const Row& row)
   const auto& control = Config::Get().control;
   const auto* keys    = std::get_if<Keys>(&row.control);
   const auto  tier    = keys ? Shortcut::SettingOf(keys->action).tier : Shortcut::Tier::kAlways;
-  if (tier != Shortcut::Tier::kAlways && !control.hotkeys_extended)
+  if (tier == Shortcut::Tier::kExtended && !control.hotkeys_extended)
     return Translate("This shortcut is off. Turn on Extended shortcut actions on the Controls page to use it.");
   if (tier == Shortcut::Tier::kExperimental && !control.enable_experimental)
     return Translate("This shortcut is experimental and off. Set enable_experimental = true under [control] in the "
@@ -905,6 +931,13 @@ bool ResetRow(const Row& row)
   return SetText(row, DefaultSettingText(row));
 }
 
+std::string UnsavedText()
+{
+  const auto count = Config::UnsavedChanges();
+  return count == 0 ? std::string(Translate("All changes saved"))
+                    : Translate("Unsaved changes: {{count}}", {{"count", std::to_string(count)}});
+}
+
 std::string RowDetails(const Row& row)
 {
   if (row.section.empty())
@@ -914,9 +947,14 @@ std::string RowDetails(const Row& row)
     timing = "Takes effect when the screen it changes is next opened.";
   else if (row.timing == Timing::kRestart)
     timing = "Takes effect after a restart of the game.";
+  std::string help(Translate(row.help));
+  if (row.experimental && !Config::Get().control.enable_experimental)
+    help += std::format("\n\n{}", Translate("This setting is experimental and has no effect yet. Set "
+                                            "enable_experimental = true under [control] in the settings file to use "
+                                            "it."));
   return std::format(
-      "{}\n\n{}\n{}\n{} {}", Translate(row.help), Translate("Default: {{value}}", {{"value", DefaultLabel(row)}}),
-      Translate(timing), Translate("On the {{page}} page.", {{"page", Translate(row.page)}}),
+      "{}\n\n{}\n{}\n{} {}", help, Translate("Default: {{value}}", {{"value", DefaultLabel(row)}}), Translate(timing),
+      Translate("On the {{page}} page.", {{"page", Translate(row.page)}}),
       Translate("In the settings file: {{setting}}", {{"setting", std::format("[{}] {}", row.section, row.key)}}));
 }
 

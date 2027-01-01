@@ -45,7 +45,7 @@ int main(int argc, char** argv)
   ini::IniFile settings(settings_stream);
 
   auto install_dir = settings["General"]["152033..GAME_PATH"].as<std::string>();
-  // The Xsolla launcher sometimes writes the path with a doubled leading slash; the Swift launcher strips it too.
+  // The Xsolla launcher sometimes writes the path with a doubled leading slash.
   if (install_dir.starts_with("//"))
     install_dir.erase(0, 1);
   if (install_dir.empty())

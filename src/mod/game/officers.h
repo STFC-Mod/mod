@@ -182,10 +182,24 @@ struct OfficerManager : MonoSingleton<OfficerManager> {
 
 // --- Officer Presets ---
 
+struct OfficerPresetsViewContext;
+
 // One row of the Officer Presets screen: a saved crew, an empty slot, or the row that offers more slots.
 struct OfficerPresetItemContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.OfficerPresets", "OfficerPresetItemContext">;
 
+  // Where the row is drawn among the others.
+  enum class PresentationType : int32_t { FirstItem = 0, MiddleItem = 1, LastItem = 2 };
+
+  // A new row for `officers`, as the screen makes one after it saves a crew.
+  static OfficerPresetItemContext* GenerateContext(PresentationType type, OfficerPresetsViewContext* view,
+                                                   il2cpp::Array<Officer*>* officers, int64_t slotId, int32_t orderId,
+                                                   Il2CppString* name)
+  { return Class::Call<"GenerateContext", OfficerPresetItemContext*>(type, view, officers, slotId, orderId, name); }
+
+  // The row's place among all of them; -1 for the row that offers more.
+  int32_t OrderId()
+  { return Field<"OrderId", int32_t>(); }
   // The server's id of the row's slot; -1 for the row that offers more.
   int64_t SlotId()
   { return Field<"SlotId", int64_t>(); }
@@ -206,6 +220,12 @@ struct OfficerPresetsViewContext : il2cpp::Object {
   // Every row, in the order the screen shows them.
   il2cpp::List<OfficerPresetItemContext*>* PresetsItemsContext()
   { return Field<"PresetsItemsContext", il2cpp::List<OfficerPresetItemContext*>*>(); }
+  // The crew on the ship being assigned, which SAVE puts in a preset.
+  il2cpp::Array<Officer*>* CurrentCrew()
+  { return Field<"CurrentCrew", il2cpp::Array<Officer*>*>(); }
+  // The row last applied, saved or renamed.
+  OfficerPresetItemContext* CurrentCachedItemContext()
+  { return Field<"CurrentCachedItemContext", OfficerPresetItemContext*>(); }
 };
 
 // The presets list: a SmartScroller, which is a BaseListContainer.

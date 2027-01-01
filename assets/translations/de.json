@@ -49,6 +49,8 @@
     "always": "Immer",
     "never": "Nie",
     "native": "Wie im Spiel",
+    "game": "Spiel",
+    "mod": "Mod",
     "expanded": "Ausführlich",
     "compact": "Kompakt",
     "threshold": "Schwelle",
@@ -126,6 +128,10 @@
         "label": "Linkes Orbitmenü",
         "help": "Ersetzt die Schaltflächen für Allianz und Posteingang durch eine, die einen Ring aus Kürzeln öffnet."
       },
+      "orbit_galaxy_button": {
+        "label": "Galaxie-Schaltfläche im Orbitmenü",
+        "help": "Spiel: wie die Galaxie-Schaltfläche des Spiels. Mod: wie das Galaxie-Kürzel (G)."
+      },
       "orbit_menu_right": {
         "label": "Rechtes Orbitmenü",
         "help": "Ersetzt die Schaltflächen für System, Galaxie und Station durch eine, die einen Ring aus Ansichten öffnet."
@@ -141,6 +147,10 @@
       "new_cosmetics_first": {
         "label": "Neue Kosmetik zuerst",
         "help": "Führt neue Avatare, Rahmen und Spielertitel bei der Avatarauswahl zuerst auf."
+      },
+      "sort_faction_reputation": {
+        "label": "Fraktionsruf sortieren",
+        "help": "Führt im Ruf-Fenster des Fraktionsladens zuerst Föderation, Klingonen und Romulaner auf, dann noch nicht abgeschlossene Fraktionen, dann abgeschlossene nach Namen."
       },
       "auto_confirm_instant_warp": {
         "label": "Sofortwarp automatisch bestätigen",
@@ -316,6 +326,10 @@
         "label": "Suche in der Artefaktgalerie",
         "help": "Ergänzt die Artefaktgalerie um ein Suchfeld und den Filter Max ausblenden."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Artefakte: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden in der Artefaktgalerie ist zu Beginn jeder Sitzung angehakt."
+      },
       "battlelog_search": {
         "label": "Suche in Kampfprotokollen",
         "help": "Ergänzt die Kampfberichte im Posteingang um ein Suchfeld."
@@ -336,9 +350,17 @@
         "label": "Filter Baubar",
         "help": "Ergänzt ein Kästchen Baubar, das Schiffe ohne vollständige Baupläne ausblendet."
       },
+      "ship_can_build_default_on": {
+        "label": "Baubar ab Start an",
+        "help": "Das Kästchen Baubar im Schiffsbau ist zu Beginn jeder Sitzung angehakt."
+      },
       "officer_hide_max": {
         "label": "Offiziersfilter Max ausblenden",
         "help": "Ergänzt ein Kästchen Max ausblenden, das voll ausgebaute Offiziere auf dem Offiziersbildschirm ausblendet."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Offiziere: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden auf dem Offiziersbildschirm ist zu Beginn jeder Sitzung angehakt."
       },
       "tech_search": {
         "label": "Suche in verbotener und Chaostechnologie",
@@ -347,6 +369,10 @@
       "show_player_title": {
         "label": "Spielertitel anzeigen",
         "help": "Zeigt die Zeile mit dem Spielertitel in Chatnachrichten."
+      },
+      "hide_broadcast_button": {
+        "label": "Rundruf-Schaltfläche ausblenden",
+        "help": "Blendet die Schaltfläche für Allianz-Rundrufe im Seitenchat aus. Im Vollbildchat bleibt sie."
       },
       "streamer_mode": {
         "label": "Streamer-Modus",
@@ -491,6 +517,10 @@
       "fr_scale": {
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
+      },
+      "plain_system_background": {
+        "label": "Schlichter Systemhintergrund",
+        "help": "Ersetzt die Sterne und Nebel hinter einem System durch Schwarz und ein großes, blasses Mod-Logo."
       },
       "use_haven_winter_theme": {
         "label": "Winterthema für den Haven",
@@ -1040,6 +1070,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Jetzt speichern",
+      "help": "Schreibt die Änderungen dieser Sitzung einmalig in die Einstellungsdatei, auch die per Tastenkürzel. Spätere Änderungen werden nur gespeichert, wenn „Änderungen in TOML speichern“ an ist.",
+      "unsaved": "Nicht gespeichert: {{count}}",
+      "saved": "Alles gespeichert"
+    },
     "settings_file": {
       "label": "Einstellungsdatei",
       "help": "Wo die Mod ihre Einstellungen liest."
@@ -1052,6 +1088,7 @@
   },
   "details": {
     "restart": "{{name}} (Neustart)",
+    "experimental": "Diese Einstellung ist experimentell und hat noch keine Wirkung. Setze enable_experimental = true unter [control] in der Einstellungsdatei, um sie zu nutzen.",
     "default": "Standard: {{value}}",
     "at_once": "Wirkt sofort.",
     "when_reopened": "Wirkt, wenn der betroffene Bildschirm das nächste Mal geöffnet wird.",
@@ -1139,12 +1176,15 @@
     "commanders": "KOMMANDANTEN",
     "coordinates": "KOORDINATEN",
     "settings": "EINSTELLUNGEN",
+    "home": "BASIS",
     "system": "SYSTEM",
     "galaxy": "GALAXIE",
     "exterior": "AUSSEN",
     "interior": "INNEN",
     "haven": "HAVEN",
-    "off": "AUS"
+    "off": "AUS",
+    "on": "EIN",
+    "attack_queue": "ANGRIFFS-WARTESCHLANGE"
   },
   "tips": {
     "customize": "Schon gewusst? In der Einstellungsdatei der Community Mod kannst du Zoom-Voreinstellungen, Kürzel und die Größe der Oberfläche an deinen Spielstil anpassen.",

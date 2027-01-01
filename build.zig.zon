@@ -49,10 +49,6 @@
             .url = "https://github.com/Rookfighter/inifile-cpp/archive/7e49789411beba98ca2c98940c40f7ca7e4b23b5.tar.gz",
             .hash = "N-V-__8AACEjAQCdTAwUfweX68VRRFPW3PBPuD1N83eAD7Qu",
         },
-        .librsync = .{
-            .url = "https://github.com/librsync/librsync/archive/refs/tags/v2.3.4.tar.gz",
-            .hash = "N-V-__8AAPZ5CwCIAxNBNInePykgTCHaNsTQ1-uP5Yv3tTvm",
-        },
         .zycore = .{
             .url = "https://github.com/zyantific/zycore-c/archive/refs/tags/v1.5.0.tar.gz",
             .hash = "N-V-__8AAOV4BwAQKJ-oHUpZyjV4gxIQJ58HDu3MsYzRq5FP",

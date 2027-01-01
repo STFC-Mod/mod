@@ -121,6 +121,12 @@ enum class InstantWarpConfirmation {
   kJump,
 };
 
+// Whose Galaxy action the right orbit menu's Galaxy button runs.
+enum class OrbitGalaxyButton {
+  kGame,
+  kMod,
+};
+
 enum class FleetLabelDetail {
   kNative,
   kExpanded,
@@ -132,6 +138,9 @@ struct FleetLabelProfile {
   FleetLabelDetail detail         = FleetLabelDetail::kNative;
   float            zoom_threshold = 0.5f;
 };
+
+// `value` as the shortest decimal that reads back as the same float, as float settings are written to TOML.
+double FloatPrecision(double value);
 
 // Ship names from a comma list, each split by ShipNameWords, or every ship for "*".
 // The banner types [ui] disabled_banner_types and notify_banner_types can name, each with its ToastState.
@@ -164,6 +173,11 @@ public:
   // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
   // value for that key changes. Game thread.
   static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
+  // How many settings have a value for this session that the settings file does not have. Game thread.
+  static size_t UnsavedChanges();
+  // Writes those values to the settings file once, whatever save_settings is. False when any could not be written,
+  // which then stays for the session. Game thread.
+  static bool SaveChanges();
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.
@@ -192,6 +206,7 @@ public:
     bool dailyfactionbulkclaimhooks = true;
     bool doubleclickassignshiphooks = true;
     bool exocompsearchhooks         = true;
+    bool factionreputationhooks     = true;
     bool storesearchhooks           = true;
     bool streamermodehooks          = true;
     bool canbuildfilterhooks        = true;
@@ -254,7 +269,9 @@ public:
     // Milliseconds within which pressing a ship's number again flies the camera to it.
     int select_timer = 500;
     // The repair shortcut also takes a repair's free speedup and spends speedups down to the free time.
-    bool repair_speedups     = true;
+    bool repair_speedups = true;
+    // Needed by features that are not complete yet: graphics.disable_target_camera_lock and the occupied-node mining
+    // preview. Their own settings are read as usual and only take effect with this on.
     bool enable_experimental = false;
   } control;
 
@@ -266,6 +283,8 @@ public:
     // The farthest system zoom; presets and zoom shortcuts are in the same unit.
     float zoom       = 5000.0f;
     float haven_zoom = 4000.0f;
+    // A faint mod logo on black in place of the system view's background, for players who find it hard to see past.
+    bool plain_system_background = false;
     // Snow, Christmas trees and ice in the Haven.
     bool use_haven_winter_theme = true;
     // A multiple of the station interior's own zoom-out distance, at least 1.
@@ -340,6 +359,8 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
+    // The alliance broadcast button beside Send, in side chat only.
+    bool hide_broadcast_button = true;
     // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
     // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
     // the names of bookmarks shared in chat, and side chat opening on login.
@@ -376,6 +397,8 @@ public:
     bool focus_search      = true;
     // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
     bool artifact_search = true;
+    // Whether that Hide max checkbox starts ticked each session.
+    bool artifact_hide_max_default_on = false;
     // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
     bool battlelog_search = true;
     // Adds a search box to Officer Presets that filters them by preset, synergy group and officer names.
@@ -386,17 +409,26 @@ public:
     bool store_search = true;
     // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
     bool ship_can_build = true;
+    // Whether the Can build checkbox starts ticked each session.
+    bool ship_can_build_default_on = false;
     // Adds a "Hide max" checkbox to the Officers screen that hides the officers at their highest rank and level.
     bool officer_hide_max = true;
+    // Whether the Officers screen's Hide max checkbox starts ticked each session.
+    bool officer_hide_max_default_on = false;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
     bool orbit_menu_left  = true;
     bool orbit_menu_right = true;
+    // The right menu's Galaxy button works like the game's own button, or like the mod's shortcut (G).
+    OrbitGalaxyButton orbit_galaxy_button = OrbitGalaxyButton::kGame;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.
     bool new_cosmetics_first = true;
+    // Lists the faction store's reputation popup by the Federation, Klingons and Romulans, then the incomplete
+    // factions in tab order, then the complete ones by name.
+    bool sort_faction_reputation = true;
     // Restores the Below Deck Ability officer sort option.
     bool officer_sort = true;
     // Adds reset buttons to Assign Officers: one under the info button clears the crew, one beside the name filter
