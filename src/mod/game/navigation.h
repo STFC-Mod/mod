@@ -158,6 +158,8 @@ struct NavigationViewData : il2cpp::Object {
 struct NavigationManager : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Navigation", "NavigationManager">;
 
+  void ClearPoiToSelect()
+  { Call<"ClearPoiToSelect">(); }
   void HideInteraction()
   { Call<"HideInteraction">(); }
   NavigationViewData* ViewData()
@@ -226,6 +228,12 @@ struct NavigationInteractionUIContext : il2cpp::Object {
 
   POI* Poi()
   { return Field<"Poi", POI*>(); }
+  void ClearPOI()
+  { Call<"ClearPOI">(); }
+  void ClearTreeNode()
+  { Call<"ClearTreeNode">(); }
+  il2cpp::Object* TreeNode()
+  { return Get<"TreeNode", il2cpp::Object*>(); }
   std::string UserId()
   { return il2cpp::ToUtf8(Field<"UserId", Il2CppString*>()); }
   // Seconds the selected ship would take, as the card's button shows them.
@@ -246,6 +254,8 @@ struct ObjectViewerBaseWidget;
 struct ParentObjectViewerLoadAndShow : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.ObjectViewer", "ParentObjectViewerLoadAndShow">;
 
+  void HideAndReset()
+  { Call<"HideAndReset">(); }
   ObjectViewerBaseWidget* activeViewer()
   { return Field<"_activeViewer", ObjectViewerBaseWidget*>(); }
   POI* activePOI()
@@ -259,6 +269,9 @@ struct NavigationInteractionUIViewController : il2cpp::Object {
   { return Get<"CanvasContext", NavigationInteractionUIContext*>(); }
   ParentObjectViewerLoadAndShow* objectViewerLoadAndShow()
   { return Field<"_objectViewerLoadAndShow", ParentObjectViewerLoadAndShow*>(); }
+
+  void ClearPreviousPOI()
+  { Call<"ClearPreviousPOI">(); }
 
   bool IsSetCourseVisible()
   {

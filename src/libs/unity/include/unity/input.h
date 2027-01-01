@@ -436,6 +436,8 @@ namespace Key
   bool Pressed(KeyCode key);
   // Went down this frame.
   bool Down(KeyCode key);
+  // Hide this press from later Down reads this frame. Unity still receives the pointer event.
+  void ConsumeDown(KeyCode key);
   // Any of Ctrl, Alt, AltGr, Shift, Cmd, or Win is held.
   bool IsModified();
 

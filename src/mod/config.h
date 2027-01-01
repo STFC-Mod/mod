@@ -404,6 +404,11 @@ public:
     bool orbit_menu_right = true;
     // The right menu's Galaxy button works like the game's own button, or like the mod's shortcut (G).
     OrbitGalaxyButton orbit_galaxy_button = OrbitGalaxyButton::kGame;
+    // Restore System from the ring independently of Galaxy and right-click navigation.
+    bool orbit_system_restore_view        = false;
+    bool orbit_right_click_restore_view = false;
+    // Shift+right-click alternates station views. This picks the first view when away from the station.
+    bool orbit_station_interior_first = false;
     // Abbreviated cargo values use cargo_significant_decimals.
     bool format_cargo_values = true;
     // Lists the avatars, frames and player titles that show the game's "new" marker first on the selection screen.

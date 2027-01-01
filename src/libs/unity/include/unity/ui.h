@@ -180,6 +180,11 @@ struct EventSystem : Behaviour {
 };
 
 struct PointerEventData : il2cpp::Object {
+  enum class InputButton : int32_t { Left, Right, Middle };
+
+  InputButton button()
+  { return Get<"button", InputButton>(); }
+
   using Class = il2cpp::Class<"UnityEngine.UI", "UnityEngine.EventSystems", "PointerEventData">;
 };
 

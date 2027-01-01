@@ -122,6 +122,8 @@ bool TargetViewerShown();
 bool SelectShipShortcuts();
 // Drop expired retry state even when another shortcut consumes this frame.
 void RetireFleetReplay();
+// Drop the map target and deferred presses before an Orbit view change. Keep the player's fleet selected.
+void ClearOrbitTarget();
 // Discards deferred fleet actions and selection double taps at the reload boundary.
 void ResetFleetShortcuts();
 // Turns the action queue on or off, for this session.
@@ -191,6 +193,15 @@ extern const Feature kLoadingTips;
 // missions.cc
 extern const Feature kMissionHud;
 extern const Feature kDailyClaimFilter;
+
+namespace unity
+{
+struct Button;
+}
+
+// Shared by LowerDecks and OrbitMenus.
+bool InstallButtonPointerClick();
+bool QueueOrbitRightClick(unity::Button* button);
 
 // officers.cc
 extern const Feature kOfficerSort;

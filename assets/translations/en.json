@@ -132,6 +132,18 @@
         "label": "Orbit menu Galaxy button",
         "help": "Game works like the game's own Galaxy button. Mod works like the Galaxy shortcut (G)."
       },
+      "orbit_system_restore_view": {
+        "label": "Restore last System view from Orbit menu",
+        "help": "Restore the last System view (H) when choosing System from the Orbit menu."
+      },
+      "orbit_right_click_restore_view": {
+        "label": "Restore last view on Orbit right-click",
+        "help": "Restore the last Galaxy (G) or System (H) view when right-clicking the bottom-right Orbit button."
+      },
+      "orbit_station_interior_first": {
+        "label": "Orbit Shift+right-click: Interior first",
+        "help": "Shift+right-click switches station views. Enable to open Interior first from System or Galaxy."
+      },
       "orbit_menu_right": {
         "label": "Right orbit menu",
         "help": "Replace the system, galaxy and station buttons with one button that opens a ring of views."

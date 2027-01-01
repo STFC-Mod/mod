@@ -1054,6 +1054,17 @@ orbit_menu_right = true
 #   "mod"  = the same as the mod's Galaxy shortcut (G): return to your last Galaxy view
 orbit_galaxy_button = "game"
 
+# Restore the last System view (H) when choosing System from the Orbit menu.
+orbit_system_restore_view = false
+
+# Right-click opens Galaxy from System and System from every other screen, including Haven.
+# Restore the last Galaxy (G) or System (H) view when right-clicking the bottom-right Orbit button.
+orbit_right_click_restore_view = false
+
+# Shift+right-click the bottom-right Orbit button to switch between Exterior and Interior.
+# From other views, open Exterior first (false) or Interior first (true).
+orbit_station_interior_first = false
+
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
 

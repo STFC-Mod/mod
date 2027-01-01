@@ -1033,6 +1033,9 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
     u.orbit_galaxy_button = *shortcut ? OrbitGalaxyButton::kMod : OrbitGalaxyButton::kGame;
   }
   r.Choose("ui", "orbit_galaxy_button", u.orbit_galaxy_button, kOrbitGalaxyButton);
+  r.Read("ui", "orbit_system_restore_view", u.orbit_system_restore_view);
+  r.Read("ui", "orbit_right_click_restore_view", u.orbit_right_click_restore_view);
+  r.Read("ui", "orbit_station_interior_first", u.orbit_station_interior_first);
   r.ReadRenamed("ui", "format_cargo_values", "cargo_format", u.format_cargo_values);
   r.Read("ui", "new_cosmetics_first", u.new_cosmetics_first);
   r.Read("ui", "sort_faction_reputation", u.sort_faction_reputation);
