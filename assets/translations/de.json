@@ -228,6 +228,22 @@
         "label": "Sammelabholung automatisch öffnen",
         "help": "Öffnet die Leiste zur Sammelabholung von Geschenken automatisch."
       },
+      "auto_bulk_claim_button": {
+        "label": "Schaltfläche „Alle abholen“",
+        "help": "Zeigt im linken Orbitmenü eine Schaltfläche, die die automatische Sammelabholung startet. Sie ist grün, wenn es etwas abzuholen gibt, und erscheint, sobald eine der Abholungen darunter eingeschaltet ist."
+      },
+      "auto_claim_all_factions": {
+        "label": "Fraktionsladen automatisch abholen",
+        "help": "Die automatische Sammelabholung umfasst die Läden aller Fraktionen. Abgeholt werden nur Angebote, die in der Sammelauswahl des Spiels gespeichert sind."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Raffinerien automatisch abholen",
+        "help": "Die automatische Sammelabholung umfasst alle Raffineriebereiche. Das verbraucht Ressourcen für die in der Sammelauswahl des Spiels gespeicherten Raffinierungen."
+      },
+      "auto_claim_all_stores": {
+        "label": "Andere Läden automatisch abholen",
+        "help": "Die automatische Sammelabholung umfasst die gespeicherten Angebote der Läden für Allianz, Truhen, Geschenke, Verbrauchsgüter und Außenteams sowie das Unabhängige Archiv und die tägliche Syndikatsbelohnung."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Tägliche Sammelabholung ab Start an",
         "help": "Schaltet Alle abholen bei den Tageszielen ein, wenn der Bildschirm in einer Sitzung zum ersten Mal öffnet."
@@ -933,6 +949,10 @@
       "label": "Gewähltes Schiff verwalten",
       "help": "Öffnet die Schiffsverwaltung für das gewählte Schiff."
     },
+    "auto_bulk_claim": {
+      "label": "Automatische Sammelabholung starten",
+      "help": "Holt im Hintergrund einmal alles aus den Laden- und Raffineriebereichen ab, die in den Mod-Einstellungen eingeschaltet sind."
+    },
     "focus_search": {
       "label": "Zum Suchfeld springen",
       "help": "Beginnt die Eingabe im Suchfeld des Bildschirms."
@@ -1125,6 +1145,7 @@
     "contributors": "MITWIRKENDE"
   },
   "screens": {
+    "claim_all": "ALLE ABHOLEN",
     "search": "Suchen",
     "hide_max": "Max ausblenden",
     "can_build": "Baubar",

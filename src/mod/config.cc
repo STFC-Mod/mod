@@ -805,6 +805,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"artifactexchangehooks", &Patches::artifactexchangehooks},
       {"artifactsearchhooks", &Patches::artifactsearchhooks},
       {"audioeventhooks", &Patches::audioeventhooks},
+      {"autobulkclaimhooks", &Patches::autobulkclaimhooks},
       {"battlelogsearchhooks", &Patches::battlelogsearchhooks},
       {"bufffixhooks", &Patches::bufffixhooks},
       {"cargoformathooks", &Patches::cargoformathooks},
@@ -813,6 +814,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"chattitledisplayhooks", &Patches::chattitledisplayhooks},
       {"cosmeticsorthooks", &Patches::cosmeticsorthooks},
       {"dailyfactionbulkclaimhooks", &Patches::dailyfactionbulkclaimhooks},
+      {"factionstorebulkclaimhooks", &Patches::factionstorebulkclaimhooks},
       {"doubleclickassignshiphooks", &Patches::doubleclickassignshiphooks},
       {"exocompsearchhooks", &Patches::exocompsearchhooks},
       {"factionreputationhooks", &Patches::factionreputationhooks},
@@ -1001,6 +1003,10 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "streamer_hide_bookmarks", u.streamer_hide_bookmarks);
   r.Read("ui", "streamer_keep_chat_closed", u.streamer_keep_chat_closed);
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
+  r.Read("ui", "auto_bulk_claim_button", u.auto_bulk_claim_button);
+  r.Read("ui", "auto_claim_all_factions", u.auto_claim_all_factions);
+  r.Read("ui", "auto_claim_all_refinery", u.auto_claim_all_refinery);
+  r.Read("ui", "auto_claim_all_stores", u.auto_claim_all_stores);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);
   r.Choose("ui", "auto_confirm_instant_warp", u.auto_confirm_instant_warp, kInstantWarp);

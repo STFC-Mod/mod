@@ -71,6 +71,7 @@ Actions depend on the selected ship and target.
 | Toggle Kir'Shara queue | `CTRL-Q` | `toggle_queue` |
 | Clear the queue | `CTRL-C` | `action_queue_clear` |
 | Cycle instant-warp confirmation | `ALT-I` | `toggle_instant_warp` |
+| Run the Auto Bulk Claims pass | `SHIFT-A` | `auto_bulk_claim` |
 
 The Kir'Shara queue requires the artifact.
 Enable **Protect queue from primary action** in Mod Settings or set

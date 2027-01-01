@@ -228,6 +228,22 @@
         "label": "Automatically open bulk claims",
         "help": "Open the bulk gift claim drawer automatically."
       },
+      "auto_bulk_claim_button": {
+        "label": "Claim All button",
+        "help": "Show a button in the left orbit menu that runs Auto Bulk Claims. It is green when there is something to claim, and appears once one of the claims below is on."
+      },
+      "auto_claim_all_factions": {
+        "label": "Auto-claim the Faction Store",
+        "help": "Auto Bulk Claims includes every faction's store. Only offers saved in the game's bulk selection are claimed."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Auto-claim refineries",
+        "help": "Auto Bulk Claims includes every refinery section. This spends resources on the refines saved in the game's bulk selection."
+      },
+      "auto_claim_all_stores": {
+        "label": "Auto-claim other stores",
+        "help": "Auto Bulk Claims includes the saved offers of the alliance, chest, gift, consumable and Away Team stores, plus the Independent Archive and the daily Syndicate reward."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Daily bulk claims on by default",
         "help": "Turn the Daily Goals Claim All toggle on the first time the screen opens each session."
@@ -933,6 +949,10 @@
       "label": "Manage selected ship",
       "help": "Open Manage Ships for the selected ship."
     },
+    "auto_bulk_claim": {
+      "label": "Run Auto Bulk Claims",
+      "help": "Run one background claim pass over the store and refinery sections switched on in Mod Settings."
+    },
     "focus_search": {
       "label": "Focus search",
       "help": "Start typing in the search box on the screen."
@@ -1125,6 +1145,7 @@
     "contributors": "CONTRIBUTORS"
   },
   "screens": {
+    "claim_all": "CLAIM ALL",
     "search": "Search",
     "hide_max": "Hide max",
     "can_build": "Can build",

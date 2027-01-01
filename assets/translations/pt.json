@@ -228,6 +228,22 @@
         "label": "Abrir resgates em massa",
         "help": "Abre sozinho o painel de resgate de presentes em massa."
       },
+      "auto_bulk_claim_button": {
+        "label": "Botão Resgatar tudo",
+        "help": "Mostra no menu orbital esquerdo um botão que executa os resgates automáticos em massa. Fica verde quando há algo a resgatar e aparece quando um dos resgates abaixo está ativado."
+      },
+      "auto_claim_all_factions": {
+        "label": "Resgatar a loja das facções",
+        "help": "Os resgates automáticos em massa incluem as lojas de todas as facções. Só são resgatadas as ofertas salvas na seleção em massa do jogo."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Resgatar as refinarias",
+        "help": "Os resgates automáticos em massa incluem todas as seções da refinaria. Gasta recursos nos refinos salvos na seleção em massa do jogo."
+      },
+      "auto_claim_all_stores": {
+        "label": "Resgatar as outras lojas",
+        "help": "Os resgates automáticos em massa incluem as ofertas salvas das lojas de aliança, baús, presentes, consumíveis e equipes avançadas, além do Arquivo Independente e da recompensa diária do Sindicato."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Resgate diário em massa ativado",
         "help": "Liga Resgatar tudo nas Metas diárias na primeira vez que a tela abre em cada sessão."
@@ -933,6 +949,10 @@
       "label": "Gerenciar a nave selecionada",
       "help": "Abre a gestão de naves para a nave selecionada."
     },
+    "auto_bulk_claim": {
+      "label": "Executar os resgates automáticos em massa",
+      "help": "Resgata uma vez, em segundo plano, as seções de loja e refinaria ativadas nas configurações do mod."
+    },
     "focus_search": {
       "label": "Ir para a busca",
       "help": "Começa a digitar na caixa de busca da tela."
@@ -1125,6 +1145,7 @@
     "contributors": "COLABORADORES"
   },
   "screens": {
+    "claim_all": "RESGATAR TUDO",
     "search": "Buscar",
     "hide_max": "Ocultar máx.",
     "can_build": "Construível",

@@ -121,6 +121,8 @@ namespace
       {Action::kShowShields, kScreens, "Open shields", "Open the peace shields."},
       {Action::kShowShipConstruction, kScreens, "Open ship construction", "Open the shipyard's Build Ship screen."},
       {Action::kShowShips, kScreens, "Manage selected ship", "Open Manage Ships for the selected ship."},
+      {Action::kAutoBulkClaim, kScreens, "Run Auto Bulk Claims",
+       "Run one background claim pass over the store and refinery sections switched on in Mod Settings."},
 
       {Action::kFocusSearch, kInterface, "Focus search", "Start typing in the search box on the screen."},
       {Action::kToggleShortcutHints, kInterface, "Show or hide shortcut hints",

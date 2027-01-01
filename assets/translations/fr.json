@@ -228,6 +228,22 @@
         "label": "Ouvrir les récupérations groupées",
         "help": "Ouvre automatiquement le volet de récupération groupée des cadeaux."
       },
+      "auto_bulk_claim_button": {
+        "label": "Bouton Tout récupérer",
+        "help": "Affiche dans le menu orbital gauche un bouton qui lance les récupérations groupées automatiques. Il est vert quand il y a quelque chose à récupérer et apparaît dès qu'une des récupérations ci-dessous est activée."
+      },
+      "auto_claim_all_factions": {
+        "label": "Récupérer la boutique des factions",
+        "help": "Les récupérations groupées automatiques incluent les boutiques de toutes les factions. Seules les offres enregistrées dans la sélection groupée du jeu sont récupérées."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Récupérer les raffineries",
+        "help": "Les récupérations groupées automatiques incluent toutes les sections de la raffinerie. Cela dépense des ressources pour les raffinages enregistrés dans la sélection groupée du jeu."
+      },
+      "auto_claim_all_stores": {
+        "label": "Récupérer les autres boutiques",
+        "help": "Les récupérations groupées automatiques incluent les offres enregistrées des boutiques d'alliance, de coffres, de cadeaux, de consommables et d'équipes au sol, ainsi que les Archives indépendantes et la récompense quotidienne du Syndicat."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Récupération quotidienne groupée par défaut",
         "help": "Active Tout récupérer dans les objectifs quotidiens à la première ouverture de l'écran de chaque session."
@@ -933,6 +949,10 @@
       "label": "Gérer le vaisseau sélectionné",
       "help": "Ouvre la gestion des vaisseaux pour le vaisseau sélectionné."
     },
+    "auto_bulk_claim": {
+      "label": "Lancer les récupérations groupées automatiques",
+      "help": "Récupère une fois en arrière-plan les sections de boutique et de raffinerie activées dans les réglages du mod."
+    },
     "focus_search": {
       "label": "Aller à la recherche",
       "help": "Commence la saisie dans le champ de recherche de l'écran."
@@ -1125,6 +1145,7 @@
     "contributors": "CONTRIBUTEURS"
   },
   "screens": {
+    "claim_all": "TOUT RÉCUPÉRER",
     "search": "Rechercher",
     "hide_max": "Masquer max",
     "can_build": "Constructible",

@@ -228,6 +228,22 @@
         "label": "Abrir los cobros en bloque",
         "help": "Abre automáticamente el panel de cobro de regalos en bloque."
       },
+      "auto_bulk_claim_button": {
+        "label": "Botón Cobrar todo",
+        "help": "Muestra en el menú orbital izquierdo un botón que inicia los cobros automáticos en bloque. Está en verde cuando hay algo que cobrar y aparece al activar uno de los cobros de abajo."
+      },
+      "auto_claim_all_factions": {
+        "label": "Cobrar la tienda de facciones",
+        "help": "Los cobros automáticos en bloque incluyen las tiendas de todas las facciones. Solo se cobran las ofertas guardadas en la selección en bloque del juego."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Cobrar las refinerías",
+        "help": "Los cobros automáticos en bloque incluyen todas las secciones de la refinería. Gasta recursos en los refinados guardados en la selección en bloque del juego."
+      },
+      "auto_claim_all_stores": {
+        "label": "Cobrar las demás tiendas",
+        "help": "Los cobros automáticos en bloque incluyen las ofertas guardadas de las tiendas de alianza, cofres, regalos, consumibles y equipos de desembarco, además del Archivo Independiente y la recompensa diaria del Sindicato."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Cobro diario en bloque activado",
         "help": "Activa Cobrar todo en Objetivos diarios la primera vez que se abre la pantalla en cada sesión."
@@ -933,6 +949,10 @@
       "label": "Gestionar la nave elegida",
       "help": "Abre la gestión de naves para la nave elegida."
     },
+    "auto_bulk_claim": {
+      "label": "Iniciar los cobros automáticos en bloque",
+      "help": "Cobra una vez en segundo plano las secciones de tienda y refinería activadas en los ajustes del mod."
+    },
     "focus_search": {
       "label": "Ir a la búsqueda",
       "help": "Empieza a escribir en el cuadro de búsqueda de la pantalla."
@@ -1125,6 +1145,7 @@
     "contributors": "COLABORADORES"
   },
   "screens": {
+    "claim_all": "COBRAR TODO",
     "search": "Buscar",
     "hide_max": "Ocultar máx.",
     "can_build": "Construible",

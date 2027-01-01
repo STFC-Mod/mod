@@ -463,6 +463,19 @@ namespace
         // Claims & Confirmations
         TOGGLE(kClaims, ui, auto_open_bulk_claim_flyout, "Automatically open bulk claims", kLive,
                "Open the bulk gift claim drawer automatically."),
+        TOGGLE(
+            kClaims, ui, auto_bulk_claim_button, "Claim All button", kLive,
+            "Show a button in the left orbit menu that runs Auto Bulk Claims. It is green when there is something to "
+            "claim, and appears once one of the claims below is on."),
+        TOGGLE(kClaims, ui, auto_claim_all_factions, "Auto-claim the Faction Store", kLive,
+               "Auto Bulk Claims includes every faction's store. Only offers saved in the game's bulk selection are "
+               "claimed."),
+        TOGGLE(kClaims, ui, auto_claim_all_refinery, "Auto-claim refineries", kLive,
+               "Auto Bulk Claims includes every refinery section. This spends resources on the refines saved in the "
+               "game's bulk selection."),
+        TOGGLE(kClaims, ui, auto_claim_all_stores, "Auto-claim other stores", kLive,
+               "Auto Bulk Claims includes the saved offers of the alliance, chest, gift, consumable and Away Team "
+               "stores, plus the Independent Archive and the daily Syndicate reward."),
         TOGGLE(kClaims, ui, daily_bulk_claim_toggle_default_on, "Daily bulk claims on by default", kLive,
                "Turn the Daily Goals Claim All toggle on the first time the screen opens each session."),
         Faction(kClaims, "federation", "Claim Federation dailies"),

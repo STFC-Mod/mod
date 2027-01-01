@@ -228,6 +228,22 @@
         "label": "Apri le riscossioni in blocco",
         "help": "Apre da solo il pannello di riscossione in blocco dei regali."
       },
+      "auto_bulk_claim_button": {
+        "label": "Pulsante Riscuoti tutto",
+        "help": "Mostra nel menu orbitale sinistro un pulsante che avvia le riscossioni automatiche in blocco. È verde quando c'è qualcosa da riscuotere e compare quando è attiva una delle riscossioni qui sotto."
+      },
+      "auto_claim_all_factions": {
+        "label": "Riscuoti il negozio delle fazioni",
+        "help": "Le riscossioni automatiche in blocco includono i negozi di tutte le fazioni. Si riscuotono solo le offerte salvate nella selezione in blocco del gioco."
+      },
+      "auto_claim_all_refinery": {
+        "label": "Riscuoti le raffinerie",
+        "help": "Le riscossioni automatiche in blocco includono tutte le sezioni della raffineria. Spende risorse per le raffinazioni salvate nella selezione in blocco del gioco."
+      },
+      "auto_claim_all_stores": {
+        "label": "Riscuoti gli altri negozi",
+        "help": "Le riscossioni automatiche in blocco includono le offerte salvate dei negozi di alleanza, forzieri, regali, consumabili e squadre di sbarco, più l'Archivio indipendente e la ricompensa giornaliera del Sindacato."
+      },
       "daily_bulk_claim_toggle_default_on": {
         "label": "Riscossione giornaliera in blocco attiva",
         "help": "Attiva Riscuoti tutto negli Obiettivi giornalieri alla prima apertura della schermata in ogni sessione."
@@ -933,6 +949,10 @@
       "label": "Gestisci la nave scelta",
       "help": "Apre la gestione delle navi per la nave scelta."
     },
+    "auto_bulk_claim": {
+      "label": "Avvia le riscossioni automatiche in blocco",
+      "help": "Riscuote una volta in background le sezioni di negozio e raffineria attive nelle impostazioni mod."
+    },
     "focus_search": {
       "label": "Vai alla ricerca",
       "help": "Inizia a scrivere nella casella di ricerca della schermata."
@@ -1125,6 +1145,7 @@
     "contributors": "COLLABORATORI"
   },
   "screens": {
+    "claim_all": "RISCUOTI TUTTO",
     "search": "Cerca",
     "hide_max": "Nascondi max",
     "can_build": "Costruibile",

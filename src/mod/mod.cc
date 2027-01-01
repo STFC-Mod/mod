@@ -19,6 +19,7 @@
 #include <spdlog/spdlog.h>
 #include <unity/input.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -122,6 +123,11 @@ constexpr const Feature* kFeatures[] = {
     // buffs.cc
     &kOutOfDockPower,
     &kBuffCrashGuard,
+    // bulk_claims.cc
+    &kFactionStoreBulkClaim,
+    &kBulkClaimAvailability,
+    &kBulkSelectionKeeper,
+    &kAutoBulkClaims,
     // camera.cc
     &kZoom,
     &kPan,
@@ -223,6 +229,8 @@ constexpr const Feature* kFeatures[] = {
     &kSync,
 };
 
+// Every installed feature, in install order.
+std::vector<const Feature*> installed_features;
 // The installed features with frame work, in install order.
 std::vector<const Feature*>           frame_features;
 std::vector<const Feature*>           reset_features;
@@ -361,6 +369,7 @@ void InstallFeatures(const Config& config)
       continue;
     }
     spdlog::info(" + Patching {:>2} of {} ({})", i + 1, total, feature.name);
+    installed_features.push_back(&feature);
     if (feature.frame)
       frame_features.push_back(&feature);
     if (feature.reset)
@@ -426,6 +435,9 @@ std::string ModVersion()
 
 bool ModReloading()
 { return reload_gate.suspended; }
+
+bool FeatureInstalled(const Feature& feature)
+{ return std::ranges::contains(installed_features, &feature); }
 
 void StartMod()
 {

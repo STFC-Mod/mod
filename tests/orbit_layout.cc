@@ -40,4 +40,8 @@ int main()
   // The label of the inner ring's last button but one ends above the button level with the corner.
   const auto nine = orbit::Arrange(9);
   assert(nine.spots[2].y - 88.0f / 2.0f - 40.0f >= nine.spots[3].y + 88.0f / 2.0f - 0.1f);
+  // With Claim All the left menu has ten, and its first four still share the inner ring.
+  const auto ten = orbit::Arrange(10);
+  assert(std::abs(Radius(ten.spots[0]) - Radius(ten.spots[3])) < 0.1f);
+  assert(Radius(ten.spots[4]) - Radius(ten.spots[3]) > 128.0f);
 }

@@ -14,6 +14,7 @@
 
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
+#include <spdlog/spdlog.h>
 #include <unity/tracker.h>
 
 #include <algorithm>
@@ -110,8 +111,22 @@ void BundleDataWidget_OnActionButtonPressedCallback_Hook(auto original, BundleDa
 
 // --- Reveal sequence ---
 
-bool ShopSceneManager_ShouldShowRevealSequence_Hook(auto original, il2cpp::Object* _this, bool ignore)
-{ return original(_this, ignore) && !Config::Get().ui.always_skip_reveal_sequence; }
+bool ShopSceneManager_ShouldShowRevealSequence_Hook(auto original, ShopSceneManager* _this, bool ignore)
+{
+  // One detour per game method: the Auto Bulk Claims pass shares this hook so its claims stay silent.
+  return original(_this, ignore) && !Config::Get().ui.always_skip_reveal_sequence && !BulkClaimSuppressesPresentation();
+}
+
+// The chest summary screen, which the Auto Bulk Claims pass skips so it does not interrupt play. Manual claims keep
+// it.
+bool ShopSceneManager_ShouldSkipChestSummary_Hook(auto original, ShopSceneManager* _this, il2cpp::Object* data)
+{
+  if (BulkClaimSuppressesPresentation()) {
+    spdlog::debug("[AutoBulkClaims] skipping the chest summary for a background claim");
+    return true;
+  }
+  return original(_this, data);
+}
 
 // --- First popup only ---
 
@@ -131,7 +146,7 @@ void InterstitialViewController_AboutToShow_Hook(auto original, InterstitialView
     original(_this);
 }
 
-void ShopSceneManager_ShowPlcOfferPopup_Hook(auto original, il2cpp::Object* _this)
+void ShopSceneManager_ShowPlcOfferPopup_Hook(auto original, ShopSceneManager* _this)
 {
   if (!SuppressPopup())
     original(_this);
@@ -255,9 +270,11 @@ bool InstallShopLimits()
 bool InstallSkipRevealSequence()
 {
   il2cpp::HookSet hooks("SkipRevealSequence");
-  IL2CPP_STAGE(hooks, ShopSceneManager::Method("ShouldShowRevealSequence"),
+  IL2CPP_STAGE(hooks, ShopSceneManager::Class::Method("ShouldShowRevealSequence"),
                ShopSceneManager_ShouldShowRevealSequence_Hook);
-  IL2CPP_STAGE(hooks, ShopSceneManager::Method("ShowPlcOfferPopup", 0), ShopSceneManager_ShowPlcOfferPopup_Hook);
+  IL2CPP_STAGE(hooks, ShopSceneManager::Class::Method("ShouldSkipChestSummary", 1),
+               ShopSceneManager_ShouldSkipChestSummary_Hook);
+  IL2CPP_STAGE(hooks, ShopSceneManager::Class::Method("ShowPlcOfferPopup", 0), ShopSceneManager_ShowPlcOfferPopup_Hook);
   IL2CPP_STAGE(hooks, InterstitialViewController::Class::Method("AboutToShow", 0),
                InterstitialViewController_AboutToShow_Hook);
   return hooks.Commit();

@@ -327,3 +327,13 @@ struct AspectRatioConstraintHandler {
   static void* unityWndProc()
   { return reinterpret_cast<void*>(Class::Field<"_unityWndProc", intptr_t>()); }
 };
+
+// The player's saved preferences.
+struct PersistentPrefsManager : MonoSingleton<PersistentPrefsManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.PersistentPrefs", "PersistentPrefsManager">;
+
+  il2cpp::List<Il2CppString*>* GetStringList(Il2CppString* key)
+  { return Call<"GetStringList", il2cpp::List<Il2CppString*>*(Il2CppString*, bool)>(key, true); }
+  void SetStringList(Il2CppString* key, il2cpp::List<Il2CppString*>* value)
+  { Call<"SetStringList">(key, value, true); }
+};
