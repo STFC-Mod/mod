@@ -39,6 +39,8 @@ struct Officer : il2cpp::Object {
   { return Get<"Level", int32_t>(); }
   int32_t CurrentRank()
   { return Get<"CurrentRank", int32_t>(); }
+  bool IsLocked()
+  { return Get<"IsLocked", bool>(); }
   // At the officer's highest rank and level.
   bool IsMaxed()
   { return Call<"IsMaxed", bool>(); }

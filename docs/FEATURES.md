@@ -57,6 +57,7 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 | Kir'Shara fixes | Keep a queue moving when its target vanishes mid-course or the watchdog prunes it, and keep it from being cleared when moving another ship briefly misreports the fleet's position. `control.kirshara_fixes = false` turns all three off. |
 | Instant warp | Show the confirmation, use regular warp, or jump automatically. Ship-name filters can override the choice. |
 | Target previews | Show cargo by target type, toggle cargo view, and close viewers with Escape. Locate and recall can remain enabled while previews are open. |
+| Raid preview | On an enemy station's rewards panel, show what one raid with your Amalgam or Reaver would take instead of the chest. It counts equipped tech, research, the Amalgam skin and active boosts, and B'Etor, Harper and Toryn at your ranks. Each ship shows once you have built it; without either, the game's panel stays. |
 | Cargo numbers | Choose decimal places for abbreviated totals. Supported Windows clients can skip the count-up animation. |
 | Mining protection | Highlight your deployed ships when their cargo exceeds protected capacity. The mining HUD shows an estimate, `SAFE` when the remaining node fits, or `OPC` after exceeding protection. Configure highlighting and estimates separately under `[ui]`. |
 | Ship assignment | Select adjacent ships with arrow keys, double-click to assign, and pin named ships while preserving sort order. Shift+click a ship tile to pin or unpin it; only the `pinned_ships` line of the settings file changes. |

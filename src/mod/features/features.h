@@ -204,6 +204,9 @@ extern const Feature kOrbitMenus;
 // proto_schemas.cc
 extern const Feature kProtoSchemas;
 
+// raid_preview.cc
+extern const Feature kRaidPreview;
+
 // screens.cc: shortcut helpers only, so no descriptor.
 // Presses a button a screen shortcut opened a screen for, once the screen is up. True when one was pressed.
 bool PressAwaitedButton();
