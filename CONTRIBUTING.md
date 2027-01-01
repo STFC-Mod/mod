@@ -15,35 +15,26 @@ cd stfc-mod
 
 ### macOS
 
-Install Xcode and its command-line tools. Then build the mod, loader, and Swift launcher:
+Install Xcode and its command-line tools. Then build the mod and loader:
 
 ```sh
 zig build -Dtarget=aarch64-macos.14.6
-zig build launcher -Dtarget=aarch64-macos.14.6
 ```
 
 For Intel, replace `aarch64` with `x86_64`.
 Both targets require macOS 14.6 or later. `macos_min` in `zig/ctx.zig` holds that version for the build.
-The Swift launcher and app assets require a macOS host with Xcode.
 The C++ mod and loader can be cross-compiled with a supplied SDK.
 
-To package a universal app and disk image on macOS:
-
-```sh
-scripts/package-mac-app.sh release
-scripts/create-mac-dmg.sh "zig-out/universal/release/STFC Community Mod.app"
-```
-
-`scripts/assemble-mac-app.sh` builds the signed bundle from per-architecture install prefixes.
-The packaging script, the development helper, and CI all package through it.
-
-To build only the universal mod and loader, on any host with a macOS SDK:
+To build the universal mod and loader, on any host with a macOS SDK:
 
 ```sh
 zig build macos-universal -Doptimize=ReleaseFast
 ```
 
-The development helper builds one architecture and runs, debugs, or lists crash reports:
+The launcher players use has [its own repository](https://github.com/STFC-Mod/launcher) and downloads the mod library from the releases here.
+The loader starts the installed game with a local build, without that launcher.
+
+The development helper builds the mod and loader and runs, debugs, or lists crash reports:
 
 ```sh
 scripts/mac-build-test-debug.sh build -m debug
@@ -71,7 +62,6 @@ For cross-compilation, provision the [SDK archive](#provision-sdks) first.
 | Windows proxy DLL | `zig-out/bin/version.dll` |
 | macOS loader | `zig-out/bin/stfc-community-mod-loader` |
 | macOS dylib | `zig-out/lib/libstfc-community-mod.dylib` |
-| Swift launcher app | `zig-out/macOSLauncher.app` |
 | Generated protobuf code and embedded images | `.zig-cache` |
 
 On Windows, copy `version.dll` beside the game's `prime.exe`.
@@ -83,7 +73,6 @@ To reset build outputs, remove `.zig-cache` and `zig-out`. Keep `.cache/toolchai
 The default developer build is `ReleaseFast` with debug symbols (`releasedbg`). Use `-Doptimize=Debug` for an
 unoptimized debug build. Production packages also pass `-Dstrip=true`.
 Windows release builds enable link-time optimization. Disable it with `-Dlto=false`.
-The Swift launcher compiles as one module and links after the native archives are ready.
 Zig reads the first eight characters of Git HEAD into the mod's build version. Beta/dev versions
 (`VERSION_PATCH != 0`) include this SHA in the startup log; stable versions keep the plain version number.
 Source archives without Git use the value in `src/mod/version.h`, which CI can stamp before packaging.
@@ -129,7 +118,6 @@ Choose the relevant native tests:
 | `zig build test-mod` | Settings parsing and reload, shortcuts, text helpers, English example settings, and the action queue decisions |
 | `zig build test-sync` | Wire fixtures, retries, removals, target changes, session isolation, and concurrent updates |
 | `zig build test-spud` | x64 trampoline relocation, including RIP-relative instructions before a call |
-| `zig build test-launcher` | Real rsync deltas, corrupt patches, missing inputs, and output errors on Linux or macOS; 7z extraction fixtures on macOS |
 
 These tests need no game or platform SDK, so they all run on Linux; CI runs them there and on both macOS
 architectures. Tests must run on a matching operating system and architecture.
@@ -296,11 +284,11 @@ zig fetch --save=NAME IMMUTABLE_URL
 
 Review source and configuration changes, then build supported targets.
 macOS uses Apple's system libcurl; Windows builds pinned curl with Schannel. Neither builds OpenSSL.
-Librsync uses checked-in configuration files. Normal builds need no Perl or CMake.
+Normal builds need no Perl or CMake.
 
 Windows builds take their identity from `-Dstfc_source_state_id`, `-Dstfc_base_commit`, `-Dstfc_build_invocation_id`
 and `-Dstfc_build_channel`, as in `-Dstfc_build_channel=local`.
 Values accept 1 to 160 ASCII letters, digits, or `._:+/-`.
 They form the `stfc-identity-v1` marker in the DLL version resource, which CI checks with `scripts/verify-windows-binary.py --identity`.
 Keep CI artifact names compatible with the upstream Windows attestation and macOS release jobs.
-See [Windows DLL verification](docs/WINDOWS_DLL_PROVENANCE.md) and [launcher version generation](docs/VERSION_SUBSTITUTION.md).
+See [Windows DLL verification](docs/WINDOWS_DLL_PROVENANCE.md).

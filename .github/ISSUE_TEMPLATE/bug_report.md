@@ -22,7 +22,7 @@ assignees: ''
 <!-- Tick the checks relevant to your platform. -->
 
 - [ ] Windows: `version.dll` is beside the running game's `prime.exe`, not in the official launcher's folder; I checked **Properties > General > Unblock** on the DLL.
-- [ ] macOS: I started the game through **STFC Community Mod** and accepted any entitlement repair prompt.
+- [ ] macOS: I started the game through **STFC Community Mod Launcher**.
 - [ ] Wine: the `version` DLL override is set to **native, then builtin** (`n,b`).
 
 ## Platform and versions
