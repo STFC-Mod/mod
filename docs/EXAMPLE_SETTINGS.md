@@ -7,7 +7,8 @@
 Choose an example in your preferred language and save a copy as `community_patch_settings.toml`
 in your [settings folder](INSTALL.md#change-settings). Back up an existing settings file before replacing it.
 
-The English example tracks the current code. Translations may lag behind; setting names remain the same in every language.
+The examples are generated from the [config site](https://modconfig.pages.dev/) and list the same settings in every language.
+A comment without a translation is in English.
 
 | Language | Example settings |
 | --- | --- |

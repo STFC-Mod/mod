@@ -133,7 +133,8 @@ When changing settings:
 
 1. Add section members in `config.h`, named after TOML keys and initialized to their defaults.
 2. Read them with `r.Read(section, key, member)` in `Config::Read`.
-3. Update only the [English example](docs/configuration/example_community_patch_settings_en.toml). Update translations only when requested.
+3. Add the setting to the config site in `../config`, then run `pnpm examples:mod` there. It writes the
+   [example settings](docs/configuration/) in every language; do not edit them by hand.
 4. Run `zig build test-mod`; it checks agreement between the reader and English example.
 
 The unsuffixed example is a pointer to translations. Do not change it for new settings.
