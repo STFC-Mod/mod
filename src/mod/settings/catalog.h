@@ -144,6 +144,9 @@ std::string_view KeysOff(const Row& row);
 // Why no shortcut works at the moment; empty when they do.
 std::string_view ShortcutsOff();
 
+// How many changes are not in the settings file: "Unsaved changes: 3", or "All changes saved".
+std::string UnsavedText();
+
 // Changes a row's setting as the player asked, saving it when [control] save_settings is on. False, with nothing
 // changed, when the settings file cannot take the value. Game thread.
 bool SetToggle(const Row& row, bool value);
