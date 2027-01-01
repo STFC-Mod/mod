@@ -67,6 +67,14 @@ namespace
     return widened;
   }
 
+  json Rewards(const google::protobuf::RepeatedPtrField<pb::InventoryItem>& items)
+  {
+    auto rewards = json::array();
+    for (const auto& item : items)
+      rewards.push_back({{"item_type", item.type()}, {"refid", item.commonparams().refid()}, {"count", item.count()}});
+    return rewards;
+  }
+
   json AwayAssignment(const pb::AwayAssignmentInstance& instance)
   {
     // Protobuf maps are unordered; both lists go out in key order.
@@ -94,6 +102,9 @@ namespace
             {"success_chance", instance.parameters().successchance()},
             {"critical_success_chance", instance.parameters().criticalsuccesschance()},
             {"max_critical_success_chance", instance.maxcriticalsuccesschance()},
+            {"reward_multiplier", ShortNumber(instance.parameters().rewardmultiplier())},
+            {"rewards", Rewards(instance.parameters().rewards())},
+            {"critical_rewards", Rewards(instance.parameters().criticalrewards())},
             {"key_stat", instance.keystat()},
             {"max_assignable_officers", instance.maxassignableofficerscount()},
             {"attack_weight", instance.attackweight()},
