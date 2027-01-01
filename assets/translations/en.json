@@ -953,6 +953,10 @@
       "label": "Manage selected ship",
       "help": "Open Manage Ships for the selected ship."
     },
+    "tier_up_ship": {
+      "label": "Tier up ship",
+      "help": "Tier the ship up one step per press: open the tier-up, start it, then finish it with speedups. It never spends Latinum."
+    },
     "focus_search": {
       "label": "Focus search",
       "help": "Start typing in the search box on the screen."

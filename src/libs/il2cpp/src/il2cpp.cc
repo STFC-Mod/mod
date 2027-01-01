@@ -462,6 +462,16 @@ namespace detail
   }
 } // namespace detail
 
+Il2CppObject* NewForParameter(const Method& method, uint32_t index)
+{
+  const auto* info = method.Info();
+  if (!info || index >= info->parameters_count)
+    return nullptr;
+  const auto* type  = info->parameters[index];
+  auto*       klass = type ? il2cpp_class_from_type(type) : nullptr;
+  return klass ? il2cpp_object_new(klass) : nullptr;
+}
+
 Il2CppObject* NewDelegate(Il2CppClass* delegate_class, Method target, Il2CppMethodPointer native)
 {
   const auto* info = target.Info();

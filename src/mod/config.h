@@ -243,6 +243,7 @@ public:
     bool queueaddressguardhooks     = true;
     bool revealconfirmhooks         = true;
     bool shiptechindicatorhooks     = true;
+    bool shipupgradehooks           = true;
     bool syncpatches                = true;
     bool tempcrashfixes             = true;
     bool testpatches                = true;

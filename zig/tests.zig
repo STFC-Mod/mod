@@ -60,6 +60,14 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "fleet-opc-sample-tests", module);
     }
 
+    // The steps of the tier-up shortcut, header-only.
+    {
+        const module = ctx.createModule(true);
+        module.addIncludePath(b.path("src/mod"));
+        module.addCSourceFile(.{ .file = b.path("tests/ship_tier_up_steps.cc"), .flags = flags });
+        addFixture(ctx, build_tests, test_mod, "ship-tier-up-steps-tests", module);
+    }
+
     {
         const module = ctx.createModule(true);
         module.addIncludePath(b.path("src/mod"));
