@@ -338,6 +338,41 @@ int main()
               && Config::SettingText("ui", "pinned_ships") == "Centurion" && !ReadConfigText(path).contains("Centurion")
               && Config::SetSaveSettings(true),
           "an unsaved text is shown too");
+    // Saving once writes every change of the session, and nothing after it.
+    const auto*       save_now = mod_settings::FindRow("mod.info.Save now");
+    const auto*       button   = save_now ? std::get_if<mod_settings::Button>(&save_now->control) : nullptr;
+    const std::string once     = "# mine\n[control]\nsave_settings = false\n[graphics]\nui_scale = 1.0 # scale\n";
+    write_bytes(once);
+    Check(button && Config::Reload() && Config::SaveChanges(), "the session's earlier changes are out of the way");
+    write_bytes(once);
+    Check(Config::Reload() && Config::UnsavedChanges() == 0 && !button->ready()
+              && button->text() == "All changes saved",
+          "nothing to save without changes");
+    Check(Config::SaveChanges() && ReadConfigText(path) == once, "saving without changes leaves the file alone");
+    Config::Get().graphics.ui_scale = 1.1f;
+    Config::KeepForSession("graphics", "ui_scale", toml::value<double>(FloatPrecision(1.1f)));
+    Check(SetTimer(true) && Config::UnsavedChanges() == 2 && button->ready() && button->text() == "Unsaved changes: 2"
+              && ReadConfigText(path) == once,
+          "changes from rows and shortcuts wait to be saved");
+    Check(set_scale(1.0) && Config::UnsavedChanges() == 1 && set_scale(1.1), "a value put back is not a change");
+    Check(button->press() && Config::UnsavedChanges() == 0 && !Config::Get().control.save_settings
+              && Config::Get().graphics.mirror_space_timer && Config::Get().graphics.ui_scale == 1.1f,
+          "saving once keeps the values and leaves saving off");
+    const auto saved_once = ReadConfigText(path);
+    Check(saved_once.starts_with("# mine\n[control]\nsave_settings = false\n")
+              && saved_once.contains("ui_scale = 1.1 # scale") && saved_once.contains("mirror_space_timer = true"),
+          "saving once writes every change and keeps the rest of the file");
+    Check(SetTimer(false) && ReadConfigText(path) == saved_once && Config::UnsavedChanges() == 1,
+          "a change after saving once is unsaved again");
+    write_bytes("ui = 42\n" + once);
+    Check(Config::Reload() && SetTimer(true) && set_hud("always") && !Config::SaveChanges()
+              && Config::UnsavedChanges() == 1 && ReadConfigText(path).contains("mirror_space_timer = true"),
+          "a setting the file cannot take stays unsaved without holding back the others");
+    write_bytes("[broken");
+    Check(!Config::SaveChanges() && Config::UnsavedChanges() == 1 && ReadConfigText(path) == "[broken",
+          "a broken file is left alone and the changes stay");
+    write_bytes("[ui]\nhud_missions = \"never\"\n");
+    Check(Config::Reload() && Config::UnsavedChanges() == 0, "the file's own new value replaces the change");
     // Every row of the in-game pages can be changed and put back.
     write_bytes("[control]\nsave_settings = true\nenable_experimental = true\n");
     Check(Config::Reload(), "the settings are read again");

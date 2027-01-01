@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Guardar ahora",
+      "help": "Escribe una vez en el archivo de ajustes los cambios de esta sesión, también los hechos con atajos. Los cambios posteriores solo se guardan si «Guardar los cambios en TOML» está activado.",
+      "unsaved": "Sin guardar: {{count}}",
+      "saved": "Todo guardado"
+    },
     "settings_file": {
       "label": "Archivo de ajustes",
       "help": "De dónde lee el mod sus ajustes."

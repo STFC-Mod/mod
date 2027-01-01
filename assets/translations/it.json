@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Salva ora",
+      "help": "Scrive una volta nel file delle impostazioni le modifiche di questa sessione, anche quelle fatte con le scorciatoie. Le modifiche successive si salvano solo se «Salva le modifiche nel TOML» è attivo.",
+      "unsaved": "Non salvate: {{count}}",
+      "saved": "Tutto salvato"
+    },
     "settings_file": {
       "label": "File delle impostazioni",
       "help": "Da dove la mod legge le sue impostazioni."
