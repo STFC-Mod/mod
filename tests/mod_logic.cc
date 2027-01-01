@@ -918,6 +918,11 @@ void ModSettingsCatalog()
       Check(row.section.empty(), "Info rows name no setting");
       continue;
     }
+    if (const auto* button = std::get_if<Button>(&row.control)) {
+      Check(row.section.empty() && !button->label.empty() && !button->ready(),
+            "a button names no setting and has nothing to do without changes");
+      continue;
+    }
     if (const auto* keys = std::get_if<Keys>(&row.control)) {
       Check(row.key == Shortcut::SettingOf(keys->action).key, "a shortcut row names its own setting");
       continue;
@@ -1004,6 +1009,9 @@ void ModSettingsCatalog()
 #endif
   Check(finds("ZOOM preset", "system_zoom_preset_1") && finds("graphics.ui_scale", "ui_scale"),
         "search takes any case and the full TOML name");
+  Check(std::ranges::any_of(SearchRows("save now"),
+                            [](const Row* row) { return std::holds_alternative<Button>(row->control); }),
+        "a button is found by its name");
   Check(SearchRows("  ").empty() && SearchRows("-").empty() && SearchRows("zoom zzz").empty(),
         "a search needs words, and all of them");
   Check(std::ranges::is_sorted(SearchRows("zoom")), "found settings stay in display order");
@@ -1130,6 +1138,8 @@ void Translations()
       listed(number->zero, "every name for zero can be translated");
     if (const auto* text = std::get_if<Text>(&row.control))
       listed(text->blank, "every name for a blank setting can be translated");
+    if (const auto* button = std::get_if<Button>(&row.control))
+      listed(button->label, "every button can be translated");
   }
   for (size_t language = 0; language < translations::kLanguages.size(); ++language) {
     translations::Use(language);
