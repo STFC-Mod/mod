@@ -25,7 +25,7 @@ int main()
   assert(orbit::Arrange(0).spots.empty());
   for (int count = 1; count <= 20; ++count)
     CheckLayout(count, orbit::Arrange(count));
-  // Home alone below ops 51, and with Haven from there on, inside the ring of the other four views.
+  // Home alone below ops 61, and with Haven from there on, inside the ring of the other four views.
   for (int inner = 1; inner <= 2; ++inner) {
     const auto views = orbit::Arrange(inner + 4, inner);
     CheckLayout(inner + 4, views);
