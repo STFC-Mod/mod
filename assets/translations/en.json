@@ -156,6 +156,10 @@
         "label": "Smart Warp",
         "help": "Check up to two alternate approaches when warping or recalling. Switch only if warp and impulse together save at least 3 seconds."
       },
+      "sort_faction_reputation": {
+        "label": "Sort faction reputation",
+        "help": "List Federation, Klingon and Romulan first in the faction store's reputation popup, then factions still in progress, then completed ones by name."
+      },
       "auto_confirm_instant_warp": {
         "label": "Instant warp auto-confirm",
         "help": "Answer the instant-warp prompt automatically with regular warp or instant jump."
