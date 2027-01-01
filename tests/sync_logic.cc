@@ -1281,7 +1281,9 @@ void StoreBundles()
 {
   auto target   = Target();
   auto response = StoreResponse();
-  ProcessStoreBundles({store.Generation(), response.SerializeAsString()});
+  Input named{.generation = store.Generation(), .bytes = response.SerializeAsString()};
+  named.offer_names = {{41, "Test Exchange"}, {50, "Test Refine"}};
+  ProcessStoreBundles(named);
   ProcessStoreOffers({store.Generation(), response.SerializeAsString()});
   const auto uploads = Drain(target);
   Check(uploads.size() == 2 && uploads.contains("store_bundle") && uploads.contains("store_offer"),
@@ -1317,15 +1319,18 @@ void StoreBundles()
                                                          {"qty":2,"res":[{"rid":600,"amount":3700}]}])")
             && factions[1].at("static") == json::parse(R"([{"id":601,"kind":"resource","qty":115}])"),
         "the faction store keeps bundles without a consumable, and each price");
+  Check(!factions[0].contains("name") && factions[1].at("name") == "Test Exchange",
+        "an offer has the name the game gave, and none without one");
   const auto& latinum = by_category.at("refining_latinum").at("bundles");
-  Check(latinum.size() == 1 && latinum[0].at("bid") == 50, "every section of the refinery is sent");
+  Check(latinum.size() == 1 && latinum[0].at("bid") == 50 && latinum[0].at("name") == "Test Refine",
+        "every section of the refinery is sent, with names");
   const auto& offers = uploads.at("store_offer");
   Check(offers.size() == 1
             && offers[0] == json::parse(R"({"type":"store_offer","category":"factions","offers":[{"bid":40,"cid":500,
         "cost":[],"req":[],"valid_count":2,"same_remaining_count":0}]})"),
         "store offers are unchanged");
 
-  ProcessStoreBundles({store.Generation(), response.SerializeAsString()});
+  ProcessStoreBundles(named);
   Check(Drain(target).empty(), "an unchanged snapshot sends nothing");
 
   // A response with only one category changes only that category and deletes no other.

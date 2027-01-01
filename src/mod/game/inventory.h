@@ -9,6 +9,8 @@
 #include <unity/core.h>
 
 #include <cstdint>
+#include <string>
+#include <string_view>
 
 struct InterstitialViewController : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Interstitial", "InterstitialViewController">;
@@ -113,6 +115,14 @@ struct Bundle : il2cpp::Object {
   { return Get<"BundleType", Type>(); }
 };
 
+// Digit.Prime.Shop.BundleType's own lookup, from the text a response carries (such as "virtual") to the type.
+struct BundleTypes {
+  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.Prime.Shop", "BundleType">;
+
+  static Bundle::Type FromKey(std::string_view key)
+  { return {Class::Call<"KeyToValue", int32_t>(il2cpp::NewString(key))}; }
+};
+
 // A store card's data: the offer, and the bucket it came from.
 struct BundleContext : il2cpp::Object {
   using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.Shop", "BundleContext">;
@@ -187,6 +197,16 @@ struct BundleDataLocaleSettings : il2cpp::Object {
   { return Class::Get<"SharedSettings", BundleDataLocaleSettings*>(); }
   LocaleTextContext* GetNameContext(Bundle::Type bundle_type)
   { return Call<"GetNameContext", LocaleTextContext*>(bundle_type); }
+  // An offer's name in the game's language, or empty when the texts are not loaded yet.
+  static std::string Name(Bundle::Type bundle_type, int64_t bundle_id)
+  {
+    auto* settings = SharedSettings();
+    auto* context  = settings ? settings->GetNameContext(bundle_type) : nullptr;
+    return context ? LocaleUtilities::Localize(
+                         context->Identifier(), context->Category(),
+                         reinterpret_cast<Il2CppObject*>(il2cpp::NewString(std::to_string(bundle_id))))
+                   : std::string{};
+  }
 };
 
 // Digit.Client.Serialization.OverridableBool: the serialized flag and the runtime override.

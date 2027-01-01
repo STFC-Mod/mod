@@ -1134,8 +1134,11 @@ void ProcessStoreBundles(const Input& input)
   for (auto& [category, bundles] : found) {
     std::ranges::stable_sort(bundles, {}, [](const content::Bundle* bundle) { return bundle->bundleid(); });
     auto snapshot = json::array();
-    for (const auto* bundle : bundles)
-      snapshot.push_back(StoreBundle(*bundle));
+    for (const auto* bundle : bundles) {
+      auto& entry = snapshot.emplace_back(StoreBundle(*bundle));
+      if (const auto name = input.offer_names.find(bundle->bundleid()); name != input.offer_names.end())
+        entry["name"] = name->second;
+    }
     records[std::string(category)] = {{"category", category}, {"bundles", std::move(snapshot)}};
   }
   if (!records.empty())
