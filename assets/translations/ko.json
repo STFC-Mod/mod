@@ -897,6 +897,10 @@
       "label": "함대 사령관 열기",
       "help": "함대 사령관을 엽니다."
     },
+    "show_fleetpresets": {
+      "label": "함대 프리셋 열기",
+      "help": "함대 프리셋을 엽니다."
+    },
     "show_gifts": {
       "label": "선물 열기",
       "help": "상점의 선물을 엽니다."

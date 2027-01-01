@@ -897,6 +897,10 @@
       "label": "Ouvrir les commandants de flotte",
       "help": "Ouvre les commandants de flotte."
     },
+    "show_fleetpresets": {
+      "label": "Ouvrir les préréglages de flotte",
+      "help": "Ouvre les préréglages de flotte."
+    },
     "show_gifts": {
       "label": "Ouvrir les cadeaux",
       "help": "Ouvre les cadeaux de la boutique."

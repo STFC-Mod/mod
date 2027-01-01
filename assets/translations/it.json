@@ -897,6 +897,10 @@
       "label": "Apri i comandanti di flotta",
       "help": "Apre i comandanti di flotta."
     },
+    "show_fleetpresets": {
+      "label": "Apri i preset flotta",
+      "help": "Apre i preset flotta."
+    },
     "show_gifts": {
       "label": "Apri i regali",
       "help": "Apre i regali nel negozio."

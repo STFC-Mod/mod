@@ -581,6 +581,14 @@ struct FleetsManager : MonoSingleton<FleetsManager> {
   { Call<"RequestViewFleet">(fleetData, showSystemInfo); }
 };
 
+struct FleetPresetsManager : MonoSingleton<FleetPresetsManager> {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Prime.FleetManagement", "FleetPresetsManager">;
+
+  // Whether the player's level is high enough for Fleet Presets.
+  bool Unlocked()
+  { return Get<"FleetPresetFeatureUnlocked", bool>(); }
+};
+
 struct DeploymentManager : MonoSingleton<DeploymentManager> {
   using Class = il2cpp::Class<"Assembly-CSharp", "", "DeploymentManager">;
 

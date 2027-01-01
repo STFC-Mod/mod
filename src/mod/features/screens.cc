@@ -18,6 +18,7 @@
 #include <unity/tracker.h>
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <optional>
 
@@ -84,6 +85,44 @@ bool OpenManageShips()
   return true;
 }
 
+// --- Fleet Presets ---
+
+// Fleet Presets has no ship or officer pictures of its own. They come with these two screens, which the player passes
+// through on the game's own way there.
+constexpr std::array kFleetPresetsPictures{SectionID::ShipManagement_Selection, SectionID::Officer_Assignment};
+
+// The loaders of those screens, while Fleet Presets waits for them.
+std::array<il2cpp::GcHandle, kFleetPresetsPictures.size()> fleet_presets_pictures;
+
+void LoadFleetPresetsPictures()
+{
+  if (auto* memory = SectionDirectorMemoryManager::Instance()) {
+    for (const auto section : kFleetPresetsPictures)
+      memory->PreloadSectionIfSafe(section);
+  }
+  for (auto* director : il2cpp::Items(unity::FindObjectsOfTypeAll<SectionDirectorLoadAndShow>())) {
+    if (const auto at = std::ranges::find(kFleetPresetsPictures, director->MySectionId());
+        at != kFleetPresetsPictures.end())
+      fleet_presets_pictures[at - kFleetPresetsPictures.begin()] = il2cpp::GcHandle::Weak(director->loadAndShow());
+  }
+}
+
+// A screen that failed to load, or is gone, is not worth waiting for.
+bool FleetPresetsPicturesLoaded()
+{
+  return std::ranges::all_of(fleet_presets_pictures, [](const il2cpp::GcHandle& handle) {
+    auto* screen = handle.Get<GenericLoadAndShowUI>();
+    return !unity::Alive(screen) || screen->IsLoaded() || screen->HasFailedLoad();
+  });
+}
+
+void OpenFleetPresets()
+{
+  for (auto* loader : il2cpp::Items(unity::FindObjectsOfTypeAll<LocalizationLoader>()))
+    loader->ReloadDatabases();
+  Hub::GotoSection(SectionID::FleetPresets_Main);
+}
+
 // --- Swap and preset buttons ---
 
 // Ship Swap and Officer Swap live on the Manage Ships screen, and Officer Presets on the officer assignment screen
@@ -91,8 +130,9 @@ bool OpenManageShips()
 // frames is a few seconds at the game's frame rate.
 constexpr int kButtonWaitFrames = 300;
 
-// kOfficerAssignment waits on Manage Ships for Officer Swap, on the way to Officer Presets.
-enum class ButtonStage { kShipSwap, kOfficerSwap, kOfficerAssignment, kOfficerPresets };
+// kOfficerAssignment waits on Manage Ships for Officer Swap, on the way to Officer Presets. kFleetPresets waits for
+// pictures instead of a button.
+enum class ButtonStage { kShipSwap, kOfficerSwap, kOfficerAssignment, kOfficerPresets, kFleetPresets };
 
 struct ButtonWait {
   ButtonStage stage;
@@ -164,6 +204,21 @@ void ShowOfficerPresets()
     pending_button = ButtonWait{ButtonStage::kOfficerAssignment};
 }
 
+// The game hides its Fleet Presets button until the player's level unlocks them.
+void ShowFleetPresets()
+{
+  auto* manager = FleetPresetsManager::Instance();
+  if (!manager || !manager->Unlocked()) {
+    spdlog::warn("[Hotkeys] Fleet Presets are not unlocked yet");
+    return;
+  }
+  LoadFleetPresetsPictures();
+  if (FleetPresetsPicturesLoaded())
+    OpenFleetPresets();
+  else
+    pending_button = ButtonWait{ButtonStage::kFleetPresets};
+}
+
 // --- Shortcut table ---
 
 struct ScreenShortcut {
@@ -180,6 +235,7 @@ constexpr ScreenShortcut kScreens[] = {
     {Action::kShowLookup, ShowCoordinateSearch},
     {Action::kShowRefinery, Goto<SectionID::Shop_Refining_List>},
     {Action::kShowFactions, Goto<SectionID::Shop_MainFactions>},
+    {Action::kShowFleetPresets, ShowFleetPresets},
     {Action::kShowStationExterior, Goto<SectionID::Starbase_Exterior>},
     {Action::kNativeShortcutGalaxy, Native<"OnGalaxyAction">},
     {Action::kShowGalaxy, GotoNavigation<SectionID::Navigation_Galaxy>},
@@ -334,6 +390,15 @@ bool PressAwaitedButton()
       break;
     case ButtonStage::kOfficerPresets:
       pressed = PressOfficerPresetsButton();
+      break;
+    case ButtonStage::kFleetPresets:
+      pressed = FleetPresetsPicturesLoaded();
+      if (!pressed && pending_button->frames == 1) {
+        spdlog::warn("[Hotkeys] timed out waiting for the ship and officer pictures");
+        pressed = true;
+      }
+      if (pressed)
+        OpenFleetPresets();
       break;
   }
   if (pressed) {

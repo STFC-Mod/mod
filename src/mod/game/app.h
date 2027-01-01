@@ -124,6 +124,7 @@ enum class SectionID : int32_t {
   SlideShow                                = 1207462958,
   OnScreen_Self                            = 1233999840,
   Research_TreeView                        = 1240388999,
+  FleetPresets_Main                        = 1246072338,
   Achievement_List_Buckets                 = 1302142040,
   Alliance_Members                         = 1346039057,
   ShipCosmetics_Management                 = 1381234810,
@@ -183,6 +184,44 @@ struct SectionManager : il2cpp::Object {
   {
     return Call<"TriggerSectionChange", bool>(nextSectionID, args, forcedSectionChange, isGoBackStep, allowSameSection);
   }
+};
+
+// Loads a screen's prefab, and shows it.
+struct GenericLoadAndShowUI : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "GenericLoadAndShowUI">;
+
+  bool IsLoaded()
+  { return Get<"IsLoaded", bool>(); }
+  bool HasFailedLoad()
+  { return Get<"HasFailedLoad", bool>(); }
+};
+
+// Runs one section whose screen is a prefab.
+struct SectionDirectorLoadAndShow : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Sections", "SectionDirectorLoadAndShow">;
+
+  SectionID MySectionId()
+  { return Get<"MySectionId", SectionID>(); }
+  GenericLoadAndShowUI* loadAndShow()
+  { return Field<"_loadAndShow", GenericLoadAndShowUI*>(); }
+};
+
+struct SectionDirectorMemoryManager : il2cpp::Object {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.Sections", "SectionDirectorMemoryManager">;
+
+  static SectionDirectorMemoryManager* Instance()
+  { return Class::Get<"Instance", SectionDirectorMemoryManager*>(); }
+  // Starts loading a section's prefab without opening it. Does nothing when it is loaded or loading.
+  bool PreloadSectionIfSafe(SectionID section)
+  { return Call<"PreloadSectionIfSafe", bool>(section); }
+};
+
+// Registers the picture databases that a screen's prefab lists, when that screen first opens.
+struct LocalizationLoader : unity::Behaviour {
+  using Class = il2cpp::Class<"Assembly-CSharp", "Digit.Client.UI", "LocalizationLoader">;
+
+  void ReloadDatabases()
+  { Call<"ReloadDatabases">(); }
 };
 
 // Unity singletons expose a static Instance on their MonoSingleton`1<T> base.
