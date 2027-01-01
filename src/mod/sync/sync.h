@@ -199,6 +199,11 @@ private:
 // streams because the wire protocol keeps them apart.
 enum class Stream {
   kAlliance,
+  // The own alliance's members with their ranks, one record, and what the game says about each rank.
+  kAllianceRoster,
+  kAllianceRanks,
+  // What the game says each of those members did: one record, since a target compares the members.
+  kAllianceActivity,
   kAway,
   kBattles,
   kBuffs,
@@ -467,6 +472,8 @@ void ProcessEventNotifications(const Input& input);
 // Chest contents from the platform's tournament bundles, sent once an event that names them is listed, whichever
 // arrives first.
 void ProcessEventChests(const Input& input);
+// The alliance game tasks each of the own alliance's members took and completed.
+void ProcessAllianceGame(const Input& input);
 // The platform's dynamic translations are only news here: when the `event` or `buckets` section changed, the texts of
 // the listed events are looked up again.
 void ProcessTranslationNews(const Input& input);

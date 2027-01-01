@@ -1607,6 +1607,163 @@ void AllianceLeague()
   league(AllianceBytes(55, 4, 45));
   Check(!Drain(target).contains("alliance_league"), "an own profile without an alliance sends nothing");
 }
+void AllianceActivity()
+{
+  auto       target  = Target();
+  const auto profile = [](int64_t alliance) {
+    game::UserProfilesResponse profiles;
+    for (const auto* player : {"me", "other", "stranger"}) {
+      auto* one = profiles.add_userprofiles();
+      one->set_userid(player);
+      one->set_allianceid(alliance);
+      one->set_level(30);
+      one->set_militarymight(1000);
+    }
+    ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
+  };
+  const auto members = [](const std::vector<const char*>& players) {
+    game::AllianceMembersResponse response;
+    for (const auto* player : players)
+      (*response.mutable_members())[player].set_rank(1);
+    ProcessorFor(EntityGroup::Kind::AllianceMembers)({store.Generation(), response.SerializeAsString(), "me"});
+  };
+  const auto activity = [](const std::map<std::string, int64_t>& numbers) {
+    game::AllianceMembersActivityResponse response;
+    for (const auto& [player, number] : numbers)
+      (*response.mutable_membersactivity())[player] = number;
+    ProcessorFor(EntityGroup::Kind::AllianceMemberActivity)({store.Generation(), response.SerializeAsString(), "me"});
+  };
+  const auto stored = [] {
+    const auto record = store.Find(Stream::kAllianceActivity, "alliance_activity");
+    return record ? record->at("members") : json();
+  };
+
+  activity({{"me", 5}, {"other", 6}});
+  Check(stored().is_null(), "activity waits for the own alliance and its members");
+  profile(55);
+  Check(stored().is_null(), "activity waits for the members");
+  members({"me", "other"});
+  Check(stored()
+            == json::parse(R"([{"uid":"me","activity":5,"level":30,"power":1000},)"
+                           R"({"uid":"other","activity":6,"level":30,"power":1000}])"),
+        "only members are listed, with what is known");
+  activity({{"stranger", 9}, {"other", 9}});
+  Check(stored()[1].at("activity") == 6, "another alliance's activity is ignored");
+
+  game::AllianceMembersContributionResponse contributions;
+  (*contributions.mutable_memberscontribution())["me"]    = 70;
+  (*contributions.mutable_memberscontribution())["other"] = 0;
+  ProcessorFor(EntityGroup::Kind::AllianceContributions)({store.Generation(), contributions.SerializeAsString(), "me"});
+  Check(stored()[0].at("contribution") == 70 && stored()[1].at("contribution") == 0, "a zero contribution is sent");
+
+  Digit::PrimePlatform::Models::AllianceGameStateResponse game_state;
+  auto&                                                   mine = (*game_state.mutable_memberinformation())["me"];
+  mine.set_numagassignedtasks(4);
+  mine.set_numagcompletedtasks(3);
+  auto& other = (*game_state.mutable_memberinformation())["account"];
+  other.set_accountid("other");
+  other.set_numagassignedtasks(2);
+  ProcessAllianceGame({store.Generation(), game_state.SerializeAsString()});
+  Check(stored()[0].at("tasks_done") == 3 && stored()[1].at("tasks_taken") == 2 && stored()[1].at("tasks_done") == 0,
+        "alliance game tasks, by either id");
+  const auto read = store.Find(Stream::kAllianceActivity, "alliance_activity")->at("read");
+  Check(read.size() == 4 && read.contains("activity") && read.contains("contribution") && read.contains("tasks")
+            && read.contains("profile"),
+        "each kind says when it was read");
+
+  const auto sent = Drain(target).at("alliance_activity");
+  Check(sent.size() == 1 && sent[0].at("alliance_id") == 55 && sent.dump().find("stranger") == std::string::npos,
+        "one record, without anybody outside the alliance");
+  auto options              = Options();
+  options.alliance_activity = false;
+  Delivery without;
+  without.Configure(options);
+  Check(!Drain(without).contains("alliance_activity"), "a target that did not ask gets no activity");
+
+  profile(77);
+  members({"me", "new"});
+  Check(!stored()[0].contains("contribution"), "nothing of the old alliance is said about the new one");
+}
+
+void AllianceMembers()
+{
+  auto       target  = Target();
+  const auto members = [](const std::map<std::string, int64_t>& ranks) {
+    game::AllianceMembersResponse response;
+    for (const auto& [player, rank] : ranks)
+      (*response.mutable_members())[player].set_rank(rank);
+    ProcessorFor(EntityGroup::Kind::AllianceMembers)({store.Generation(), response.SerializeAsString(), "me"});
+  };
+  const auto change = [](int64_t alliance, const char* player, int64_t rank) {
+    game::AllianceRankChangeResponse response;
+    response.set_allianceid(alliance);
+    response.set_memberuserid(player);
+    response.set_newrankid(rank);
+    Process(EntityGroup::Kind::AllianceRankChange, response);
+  };
+  const auto profile = [](int64_t alliance) {
+    game::UserProfilesResponse profiles;
+    auto*                      own = profiles.add_userprofiles();
+    own->set_userid("me");
+    own->set_allianceid(alliance);
+    ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
+  };
+  const auto sent = [&] {
+    auto all = Drain(target);
+    return all.contains("alliance_roster") ? all.at("alliance_roster") : json::array();
+  };
+
+  members({{"me", 3}, {"other", 1}});
+  Check(sent().empty(), "the member list waits until the own alliance is known");
+  profile(55);
+  Check(sent()
+            == json::parse(R"([{"type":"alliance_roster","alliance_id":55,)"
+                           R"("members":[{"uid":"me","rank":3,"name":null},{"uid":"other","rank":1,"name":null}]}])"),
+        "the member list is player ids and ranks");
+  game::UserProfilesResponse names;
+  for (const auto* player : {"other", "stranger"}) {
+    auto* profile = names.add_userprofiles();
+    profile->set_userid(player);
+    profile->set_name(std::string("Captain ") + player);
+  }
+  ProcessOwnProfile({store.Generation(), names.SerializeAsString(), "me", 10});
+  const auto named = sent();
+  Check(named[0].at("members")[1].at("name") == "Captain other", "a name is added when the profile arrives");
+  Check(named.dump().find("stranger") == std::string::npos, "a player outside the alliance is not named");
+  members({{"stranger", 5}});
+  Check(sent().empty(), "another alliance's member list is not sent");
+  change(66, "other", 4);
+  change(55, "stranger", 4);
+  change(55, "other", 0);
+  Check(sent().empty(), "a change for another alliance, an unknown player or no rank is ignored");
+  change(55, "other", 4);
+  Check(sent()[0].at("members")[1].at("rank") == 4, "a promotion corrects the list");
+  members({{"me", 3}});
+  Check(sent()[0].at("members").size() == 1, "somebody who left is not in the next list");
+  profile(77);
+  Check(sent().empty(), "the old alliance's list is not sent as the new one's");
+  members({{"me", 1}, {"new", 5}});
+  Check(sent()[0].at("alliance_id") == 77, "the new alliance's list is sent");
+
+  game::StaticSyncAllianceRankSpecsResponse ranks;
+  auto&                                     rank = (*ranks.mutable_alliancerankspecs())[5];
+  rank.set_ranklevel(1);
+  rank.set_sortingindex(2);
+  rank.set_permissions(6);
+  rank.mutable_idrefs()->set_locaid(12);
+  Process(EntityGroup::Kind::AllianceRankSpecs, ranks);
+  Check(Drain(target).at("alliance_rank")
+            == json::parse(R"([{"type":"alliance_rank","id":5,"level":1,"sort":2,"permissions":6,"loca_id":12}])"),
+        "a rank is its order, permissions and name id");
+
+  auto options             = Options();
+  options.alliance_members = false;
+  Delivery without;
+  without.Configure(options);
+  const auto other = Drain(without);
+  Check(!other.contains("alliance_roster") && !other.contains("alliance_rank"),
+        "a target that did not ask gets no members");
+}
 game::TerritoriesStaticDataResponse TerritoryStatic(const std::vector<int64_t>& ids)
 {
   game::TerritoriesStaticDataResponse response;
@@ -3220,6 +3377,8 @@ int main()
   run("store orders", StoreOrders);
   run("store order lists", StoreOrderLists);
   run("alliance league", AllianceLeague);
+  run("alliance members", AllianceMembers);
+  run("alliance activity", AllianceActivity);
   run("territories", Territories);
   run("event shapes", EventShapes);
   run("event dedupe", EventDedupe);

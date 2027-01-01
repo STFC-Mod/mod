@@ -72,8 +72,10 @@ namespace
     const auto bytes = group->Span();
     Input      input{.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}};
     // A map response can be another player's Haven, and a profiles response lists other players; the processors keep
-    // only the local player's.
-    if (type == EntityGroup::Kind::PlanetaryMapResponse || own_profile) {
+    // only the local player's. A member list can be another alliance's; the player is in their own.
+    if (type == EntityGroup::Kind::PlanetaryMapResponse || type == EntityGroup::Kind::AllianceMembers
+        || type == EntityGroup::Kind::AllianceMemberActivity || type == EntityGroup::Kind::AllianceContributions
+        || own_profile) {
       auto* manager = UserProfileManager::Instance();
       if (auto* profile = manager ? manager->GetLocalUserProfile() : nullptr) {
         input.user_id = il2cpp::ToUtf8(profile->UserId());
@@ -107,7 +109,8 @@ namespace
   }
 
   // Platform responses (store offers among them) pass through the same registry code as game server responses. Only
-  // the store and event groups are read from them, and only while a target wants a stream that reads them: unlike the
+  // the store, event and alliance game groups are read from them, and only while a target wants a stream that reads
+  // them: unlike the
   // categories above, a target that turns them on waits for the next store or events refresh. Each processor runs
   // only for its own options, and a target receives only the streams it enables. Store bundles are also kept while
   // only the order stream is on, because orders are resolved against the last snapshot. Event rankings, which list
@@ -122,10 +125,11 @@ namespace
       const auto kind = entity_group->Type();
       const bool order_kind =
           kind == PlatformEntityGroup::Kind::OrderVirtualGood || kind == PlatformEntityGroup::Kind::OrdersVirtualGood;
+      const bool game_kind       = kind == PlatformEntityGroup::Kind::AllianceGameState && options.alliance_activity;
       const auto event_processor = EventProcessor(kind);
       if (event_processor && !options.events)
         continue;
-      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind || event_processor
+      auto* group = kind == PlatformEntityGroup::Kind::StoreOffers || order_kind || game_kind || event_processor
                         ? entity_group->Group()
                         : nullptr;
       if (!group)
@@ -136,6 +140,10 @@ namespace
       };
       if (event_processor) {
         push(event_processor);
+        continue;
+      }
+      if (game_kind) {
+        push(ProcessAllianceGame);
         continue;
       }
       if (order_kind) {
