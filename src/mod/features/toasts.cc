@@ -9,6 +9,7 @@
 #include "mod.h"
 #include "translations.h"
 
+#include "game/fleet.h"
 #include "game/server.h"
 #include "game/ui.h"
 
@@ -386,20 +387,8 @@ std::string BattleHullName(BattleResultHeader* header, int64_t hull_id)
   if (!hull)
     return fmt::format("Hull#{}", hull_id);
 
-  // An unknown id localizes to the identifier itself, which counts as no name.
-  const auto localized = [](Il2CppObject* id, const std::string& id_text) {
-    auto name = LocaleUtilities::Localize("ship_name_{0}", "ships", id);
-    return name == "ship_name_" + id_text ? std::string{} : name;
-  };
-  if (auto* ids = hull->idRefs()) {
-    if (const auto loca_id = ids->locaId())
-      if (auto name = localized(il2cpp::Box(loca_id), std::to_string(loca_id)); !name.empty())
-        return name;
-    if (auto* loca_string = ids->locaStringId(); loca_string && loca_string->length)
-      if (auto name = localized(reinterpret_cast<Il2CppObject*>(loca_string), il2cpp::ToUtf8(loca_string));
-          !name.empty())
-        return name;
-  }
+  if (auto name = HullDisplayName(hull); !name.empty())
+    return name;
   auto* key = hull->name();
   return key ? toast_text::HullKeyName(il2cpp::ToUtf8(key)) : fmt::format("Hull#{}", hull_id);
 }

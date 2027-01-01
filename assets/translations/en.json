@@ -280,7 +280,7 @@
       },
       "pinned_ships": {
         "label": "Pinned ships",
-        "help": "Ship names, separated by commas, always listed first in the fleet management dock."
+        "help": "Ships always listed first in the fleet management dock, in the order you choose."
       },
       "show_dock_letters": {
         "label": "Dock letters on the station",
@@ -1117,6 +1117,22 @@
     "unused_patches": "The mod's shortcuts are not in use: hotkeyhooks is off under [patches] in the settings file.",
     "unused_game": "The mod's shortcuts are not in use: the game's own shortcuts are, as set on the Controls page.",
     "unused_off": "The mod's shortcuts are turned off at the moment."
+  },
+  "pinned_ships": {
+    "search": "Search your ships",
+    "hint": "Click a ship, or press Enter, to add it to your pinned ships.",
+    "level_tier": "Level {{level}}, Tier {{tier}}",
+    "by_name": "Pinned by name",
+    "unknown": "Ship {{id}}",
+    "loading": "Loading",
+    "not_owned": "Not owned",
+    "none": "No pinned ships.",
+    "count": "{{count}} pinned, in dock order",
+    "summary": "{{count}} pinned",
+    "not_loaded": "Your ships are not loaded yet. Open the ship dock once, then reopen this.",
+    "all_pinned": "Every ship is pinned.",
+    "no_match": "No unpinned ship matches.",
+    "not_saved": "The pins could not be saved. Check that the mod's files can be written, then try again."
   },
   "about": {
     "version": "Version {{version}}",

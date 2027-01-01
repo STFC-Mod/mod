@@ -1,8 +1,8 @@
 #pragma once
 
-// Where the mod's settings, runtime vars, log, and acknowledged-battle record live, and the command-line flags that
-// change them. `-ccm <path>` selects a profile: every file is named after it instead of the defaults. `-streamer` turns
-// on [ui] streamer_mode whatever the settings say.
+// Where the mod's settings, runtime vars, log, acknowledged-battle record and pinned ships live, and the command-line
+// flags that change them. `-ccm <path>` selects a profile: every file is named after it instead of the defaults.
+// `-streamer` turns on [ui] streamer_mode whatever the settings say.
 
 #include <filesystem>
 #include <string>
@@ -19,6 +19,8 @@ const std::string& Vars();
 const std::string& Log();
 // The battle journals each sync target has acknowledged; deleting it makes the next login replay them all.
 const std::string& BattleAcks();
+// The ships the player pinned in game, by ID.
+const std::string& PinnedShips();
 // The settings file name used without -ccm, for messages that point users at it.
 const std::string& DefaultConfig();
 

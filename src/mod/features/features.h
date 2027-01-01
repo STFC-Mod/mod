@@ -4,7 +4,9 @@
 // from the shortcut dispatch in hotkeys.cc. Grouped by the file that defines them.
 
 #include "config.h"
+#include "features/pinned_ship_order.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -109,6 +111,24 @@ extern const Feature kAssignOnEnter;
 extern const Feature kDockSelection;
 // Select a fleet bar slot in ship management. True when the management screen consumes the shortcut.
 bool SelectManagedDock(int32_t index);
+// For the Pinned ships editor of Mod Settings. Each change re-sorts any ship management screen, and is saved with
+// [control] save_settings, or else lasts for this session; false when it could not be saved.
+// One pin in pin order: a ship pinned by ID, with its name, level and tier while the player owns it, or an entry of
+// [ui] pinned_ships, with id 0.
+using PinnedShipEntry = pinned_ship_order::ShipChoice;
+// Every ship the player owns; empty until the game has loaded them.
+std::vector<pinned_ship_order::ShipChoice> OwnedShipsForPinning();
+std::vector<PinnedShipEntry>               PinnedShipEntries(const std::vector<pinned_ship_order::ShipChoice>& owned);
+// The ships that are pinned, by ID or by a name that claimed them in the last sort.
+std::vector<int64_t> ShipsTakenByPins();
+// Pins the ship last.
+bool PinShipById(int64_t id);
+bool UnpinShipEntry(const PinnedShipEntry& entry);
+// Moves a ship pinned by ID `delta` places.
+bool MovePinnedShip(int64_t id, int delta);
+// Whether any ship is pinned, by ID or by name, and unpinning them all, for the default of the pinned_ships setting.
+bool HasPinnedShips();
+bool ClearPinnedShips();
 
 // fleet_actions.cc
 extern const Feature kQueueSwitch;
@@ -238,6 +258,8 @@ extern const Feature kShortcutsEntry;
 
 // ship_tech_indicators.cc
 extern const Feature kShipTechIndicators;
+// The artwork ids of the Forbidden Tech and the Chaos Tech on a ship, 0 without one.
+std::array<int64_t, 2> ShipTechArt(int64_t ship_id);
 
 // shop.cc
 extern const Feature kGiftsAutoOpen;

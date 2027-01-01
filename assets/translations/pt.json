@@ -280,7 +280,7 @@
       },
       "pinned_ships": {
         "label": "Naves fixadas",
-        "help": "Nomes de naves, separados por vírgulas, sempre listadas primeiro na doca de gestão da frota."
+        "help": "Naves sempre listadas primeiro na doca de gestão da frota, na ordem que você escolher."
       },
       "show_dock_letters": {
         "label": "Letras das docas na estação",
@@ -1117,6 +1117,22 @@
     "unused_patches": "Os atalhos do mod não estão em uso: hotkeyhooks está desligado em [patches] no arquivo de configurações.",
     "unused_game": "Os atalhos do mod não estão em uso: valem os do jogo, conforme a página Controles.",
     "unused_off": "Os atalhos do mod estão desligados no momento."
+  },
+  "pinned_ships": {
+    "search": "Buscar nas suas naves",
+    "hint": "Clique em uma nave, ou pressione Enter, para fixá-la.",
+    "level_tier": "Nível {{level}}, grau {{tier}}",
+    "by_name": "Fixada pelo nome",
+    "unknown": "Nave {{id}}",
+    "loading": "Carregando",
+    "not_owned": "Você não a possui",
+    "none": "Nenhuma nave fixada.",
+    "count": "{{count}} fixadas, na ordem da doca",
+    "summary": "Fixadas: {{count}}",
+    "not_loaded": "Suas naves ainda não foram carregadas. Abra a doca de naves uma vez e depois abra esta janela de novo.",
+    "all_pinned": "Todas as naves estão fixadas.",
+    "no_match": "Nenhuma nave não fixada corresponde.",
+    "not_saved": "Não foi possível salvar as naves fixadas. Verifique se os arquivos do mod podem ser gravados e tente de novo."
   },
   "about": {
     "version": "Versão {{version}}",

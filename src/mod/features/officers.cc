@@ -538,9 +538,7 @@ bool AddBelowDeckTech(BelowDeckRow& row, TargetInfoWidget* side)
     row.tech_index.push_back(i);
   }
   // The tokens' sprites load with the ship screen; a report may be opened before it.
-  for (auto* database : DynamicSpriteDatabase::All())
-    if (database->Name().contains("ForbiddenTechToken"))
-      database->Load(false);
+  DynamicSpriteDatabase::LoadTechTokens();
   return !row.tech_slots.empty();
 }
 

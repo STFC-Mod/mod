@@ -443,8 +443,13 @@ struct HullSpec : il2cpp::Object {
 
 // IShipModel, read on each ship's runtime class.
 struct ShipModel : il2cpp::Object {
+  // PlayerShipData names its id Id; the other ships name it ID.
   int64_t Id()
-  { return Get<"Id", int64_t>(); }
+  { return HasMethod<int64_t()>("get_Id") ? Get<"Id", int64_t>() : Get<"ID", int64_t>(); }
+  int32_t Level()
+  { return Get<"Level", int32_t>(); }
+  int32_t Tier()
+  { return Get<"Tier", int32_t>(); }
   HullSpec* Hull()
   { return Get<"Hull", HullSpec*>(); }
   float HullDamage()

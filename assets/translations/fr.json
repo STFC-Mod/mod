@@ -280,7 +280,7 @@
       },
       "pinned_ships": {
         "label": "Vaisseaux épinglés",
-        "help": "Noms de vaisseaux, séparés par des virgules, toujours affichés en premier dans le dock de gestion de flotte."
+        "help": "Vaisseaux toujours affichés en premier dans le dock de gestion de flotte, dans l'ordre de votre choix."
       },
       "show_dock_letters": {
         "label": "Lettres des docks sur la station",
@@ -1117,6 +1117,22 @@
     "unused_patches": "Les raccourcis du mod ne sont pas utilisés : hotkeyhooks est désactivé sous [patches] dans le fichier de réglages.",
     "unused_game": "Les raccourcis du mod ne sont pas utilisés : ceux du jeu le sont, selon la page Commandes.",
     "unused_off": "Les raccourcis du mod sont désactivés pour le moment."
+  },
+  "pinned_ships": {
+    "search": "Rechercher vos vaisseaux",
+    "hint": "Cliquez sur un vaisseau, ou appuyez sur Entrée, pour l'épingler.",
+    "level_tier": "Niveau {{level}}, rang {{tier}}",
+    "by_name": "Épinglé par nom",
+    "unknown": "Vaisseau {{id}}",
+    "loading": "Chargement",
+    "not_owned": "Non possédé",
+    "none": "Aucun vaisseau épinglé.",
+    "count": "{{count}} épinglés, dans l'ordre du dock",
+    "summary": "Épinglés : {{count}}",
+    "not_loaded": "Vos vaisseaux ne sont pas encore chargés. Ouvrez une fois le dock des vaisseaux, puis rouvrez cette fenêtre.",
+    "all_pinned": "Tous les vaisseaux sont épinglés.",
+    "no_match": "Aucun vaisseau non épinglé ne correspond.",
+    "not_saved": "Impossible d'enregistrer les vaisseaux épinglés. Vérifiez que les fichiers du mod sont accessibles en écriture, puis réessayez."
   },
   "about": {
     "version": "Version {{version}}",

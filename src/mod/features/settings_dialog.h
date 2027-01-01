@@ -18,6 +18,8 @@
 struct ModDialogButton {
   std::string id, label;
   bool        primary = false;
+  // Red, for what removes something.
+  bool destructive = false;
 };
 
 struct ModDialog {
@@ -51,6 +53,8 @@ void CloseModDialog();
 bool ModDialogReady();
 // Makes the box fit content `height` high.
 void SetModDialogHeight(float height);
+// The most height the screen has room for, once the content is being built.
+float ModDialogMaxHeight();
 
 // Looks up what the buttons need from the game. False when a callback cannot be made.
 bool PrepareModDialogs();
@@ -70,6 +74,8 @@ unity::TMP_Text*   AddDialogText(unity::Transform* parent, std::string_view name
 // One of the game's buttons, only while a dialog is being built.
 GenericButtonWidget* AddDialogButton(unity::Transform* parent, const ModDialogButton& button, unity::Vector2 size,
                                      unity::Vector2 position);
+// Makes `part`, which has an image to click, a button without a look of its own. False when it could not be made.
+bool MakeDialogPartButton(unity::GameObject* part, std::string_view id);
 // The dialog's own button `id`, below the content; null when there is none.
 GenericButtonWidget* ModDialogButtonOf(std::string_view id);
 void                 SetDialogButtonText(GenericButtonWidget* button, std::string_view text);

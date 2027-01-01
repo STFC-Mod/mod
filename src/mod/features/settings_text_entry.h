@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 
 struct TextEntry {
   std::string title, value;
@@ -28,3 +29,7 @@ struct TextEntry {
 bool OpenTextEntry(unity::Component* row, TextEntry entry);
 // Follows the typed text and the Enter and Escape keys.
 void TextEntryFrame();
+// The text box's input, the dialog's width and 64 high with its centre `y` below the top of `parent`, while a dialog
+// is being built. Null when it could not be made.
+unity::TMP_InputField* AddTextEntryInput(unity::Transform* parent, il2cpp::Object* font, float y,
+                                         std::string_view placeholder = {});

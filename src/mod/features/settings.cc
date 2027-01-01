@@ -10,6 +10,7 @@
 #include "features/search_box.h"
 #include "features/settings_about.h"
 #include "features/settings_dialog.h"
+#include "features/settings_pinned_ships.h"
 #include "features/settings_shortcut_editor.h"
 #include "features/settings_text_entry.h"
 #include "image_picker.h"
@@ -265,20 +266,27 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
-  const bool is_default = mod_settings::IsDefault(*row);
-  ModDialog  dialog{.title          = row->DisplayLabel(),
-                    .text           = mod_settings::RowDetails(*row),
-                    .action_label   = std::string(Translate(is_default ? "ALREADY DEFAULT" : "USE DEFAULT")),
-                    .action_enabled = !is_default};
-  dialog.action = [row, widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
+  // The pinned ships are kept by dock.cc, since they are more than this setting.
+  const auto* text       = std::get_if<mod_settings::Text>(&row->control);
+  const bool  ship_pins  = text && text->ship_pins;
+  const bool  is_default = ship_pins ? !HasPinnedShips() : mod_settings::IsDefault(*row);
+  ModDialog   dialog{.title          = row->DisplayLabel(),
+                     .text           = mod_settings::RowDetails(*row),
+                     .action_label   = std::string(Translate(is_default ? "ALREADY DEFAULT" : "USE DEFAULT")),
+                     .action_enabled = !is_default};
+  dialog.action = [row, ship_pins,
+                   widget = std::make_shared<il2cpp::GcHandle>(il2cpp::GcHandle::Weak(found->second.widget.Get())),
                    redraw = found->second.redraw]() -> std::string {
     auto*      shown = widget->Get<il2cpp::Object>();
     const auto prior = mod_row_helps.find(shown);
     if (!unity::Alive(shown) || prior == mod_row_helps.end() || prior->second.row != row)
       return std::string(Translate("This setting changed. Open its details and try again."));
-    if (!mod_settings::ResetRow(*row))
+    if (!ship_pins && !mod_settings::ResetRow(*row))
       return std::string(
           Translate("The settings file could not be changed. Check that it can be written, then try again."));
+    if (ship_pins && !ClearPinnedShips())
+      return std::string(
+          Translate("The pins could not be saved. Check that the mod's files can be written, then try again."));
     const auto help = mod_row_helps.find(shown);
     if (redraw && unity::Alive(shown) && help != mod_row_helps.end() && help->second.row == row)
       redraw(shown);
@@ -790,8 +798,14 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
 void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   drawer_mod_row = ModDrawerRowOf(_this->Context());
-  if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr)
+  if (const auto* text = drawer_mod_row ? std::get_if<mod_settings::Text>(&drawer_mod_row->control) : nullptr) {
+    if (text->ship_pins) {
+      drawer_mod_row = nullptr;
+      OpenPinnedShipsEditor(_this->As<unity::Component>());
+      return;
+    }
     return OpenModText(_this, *std::exchange(drawer_mod_row, nullptr), *text);
+  }
   if (drawer_mod_row && std::holds_alternative<mod_settings::Keys>(drawer_mod_row->control)) {
     OpenShortcutEditor(_this->As<unity::Component>(), *std::exchange(drawer_mod_row, nullptr));
     return;
@@ -816,6 +830,8 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
 {
   if (const auto* row = ModDrawerRowOf(option)) {
     if (const auto* typed = std::get_if<mod_settings::Text>(&row->control)) {
+      if (typed->ship_pins)
+        return PinnedShipsSummary(typed->blank);
       auto text = mod_settings::TextValue(*row);
       if (text.empty())
         return std::string(Translate(typed->blank));
@@ -1720,6 +1736,7 @@ void ModSettingsFrame()
   ModAboutFrame();
   TextEntryFrame();
   ShortcutEditorFrame();
+  PinnedShipsEditorFrame();
   ModSearchFrame();
   ChoiceValuesFrame();
   ModSliderLayoutsFrame();

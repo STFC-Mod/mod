@@ -214,13 +214,24 @@ inline std::string LocalizedShipName(int64_t loca_id)
   return context ? il2cpp::ToUtf8(Localizer::Localise(context)) : std::string();
 }
 
-// The hull a fleet flies.
-struct BaseShip : il2cpp::Object {
-  using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "BaseShip">;
-
-  int64_t Id()
-  { return Get<"Id", int64_t>(); }
-};
+// A hull's name in the player's language, by its numeric loca id, then by its string id. Empty when neither has a
+// translation: an unknown id localizes to the identifier itself.
+inline std::string HullDisplayName(HullSpec* hull)
+{
+  const auto localized = [](Il2CppObject* id, const std::string& id_text) {
+    auto name = LocaleUtilities::Localize("ship_name_{0}", "ships", id);
+    return name == "ship_name_" + id_text ? std::string{} : name;
+  };
+  auto* ids = hull->idRefs();
+  if (!ids)
+    return {};
+  if (const auto loca_id = ids->locaId())
+    if (auto name = localized(il2cpp::Box(loca_id), std::to_string(loca_id)); !name.empty())
+      return name;
+  if (auto* loca_string = ids->locaStringId(); loca_string && loca_string->length)
+    return localized(reinterpret_cast<Il2CppObject*>(loca_string), il2cpp::ToUtf8(loca_string));
+  return {};
+}
 
 // An item slot, such as a ship's forbidden tech slot or a saved officer preset.
 struct EntitySlot : il2cpp::Object {
@@ -446,18 +457,12 @@ struct FleetPlayerData : il2cpp::Object {
 
   ShipModel* Ship()
   { return Get<"Ship", ShipModel*>(); }
-
-  // A forbidden tech or chaos tech item is fitted to the ship.
-  bool HasAppliedTech()
+  // The ship's own ID, which stays with it across fleets and docks. Empty for a fleet without a ship.
+  std::optional<int64_t> InstanceId()
   {
-    auto* ship    = Get<"Ship", BaseShip*>();
-    auto* manager = ForbiddenTechManager::Instance();
-    if (!ship || !manager)
-      return false;
-    return std::ranges::any_of(il2cpp::Items(manager->ActiveShipTechSlots(ship->Id())), [](EntitySlot* slot) {
-      return slot && std::ranges::contains(EntitySlot::kShipTechSlots, slot->SlotSpecId())
-             && slot->SlotItemId().has_value;
-    });
+    auto*      ship = HasShip() ? Ship() : nullptr;
+    const auto id   = ship ? ship->Id() : 0;
+    return id > 0 ? std::optional{id} : std::nullopt;
   }
 
   // Damage on the fleet's ship, so a docked ship's hull is known without the server. Empty without a ship.
@@ -572,6 +577,9 @@ struct FleetsManager : MonoSingleton<FleetsManager> {
   { return Call<"GetFleetPlayerData", FleetPlayerData*>(index); }
   FleetPlayerData* GetSelectedFleetData()
   { return Call<"GetSelectedFleetData", FleetPlayerData*>(); }
+  // Every ship the player owns, docked or not.
+  il2cpp::List<ShipModel*>* GetAllPlayerShips()
+  { return Call<"GetAllPlayerShips", il2cpp::List<ShipModel*>*>(); }
   // Hands the action to its manager with the target's own costs. Unlike the fleet panel's RequestAction, it checks
   // no costs first.
   bool RequestAction(il2cpp::Object* target, ActionType type, int64_t index, ActionBehaviour behaviourMask,
@@ -670,6 +678,12 @@ struct AssignShipsWidget : unity::Behaviour {
   { return Field<"_assignButton", ButtonAndContextWrapper*>(); }
   SelectableList* selectableList()
   { return Field<"_selectableList", SelectableList*>(); }
+  // Declared on the generic Widget`1 base.
+  ShipManagementViewContext* Context()
+  { return Get<"Context", ShipManagementViewContext*>(); }
+  // Redraws the list after the context's sort changed; `dirty` is the sort field the game passes, 0 for none.
+  void HandleSortingChanged(int32_t dirty)
+  { Call<"HandleSortingChanged">(dirty); }
 };
 
 struct ShipSelectionViewController : unity::Behaviour {

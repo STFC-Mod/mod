@@ -143,6 +143,12 @@ namespace
                  CopyUi<Member>, "None"}};
   }
 
+  Row PinnedShips(Row row)
+  {
+    std::get<Text>(row.control).ship_pins = true;
+    return row;
+  }
+
   std::string RefuseImage(std::string_view text)
   {
     text = StripAsciiWhitespace(text);
@@ -491,10 +497,9 @@ namespace
                "Double-click a ship in the fleet management dock to assign it."),
         TOGGLE(kOfficers, ui, dock_syncmanagement, "Keep dock selection in sync", kLive,
                "Keep the dock selection in sync with Manage Ships."),
-        Ships<&Config::Ui::pinned_ships>(kOfficers, "pinned_ships", "Pinned ships",
-                                         "Ship names, separated by commas, always listed first in the fleet "
-                                         "management dock.",
-                                         false),
+        PinnedShips(Ships<&Config::Ui::pinned_ships>(
+            kOfficers, "pinned_ships", "Pinned ships",
+            "Ships always listed first in the fleet management dock, in the order you choose.", false)),
         TOGGLE(kOfficers, ui, show_dock_letters, "Dock letters on the station", kLive,
                "Show the dock letter after the level on each drydock platform in the station's exterior view."),
         TOGGLE(kOfficers, ui, officer_sort, "Below Deck Ability sorting", kRestart,
