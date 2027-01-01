@@ -5,6 +5,7 @@
 
 #include "config_save.h"
 #include "features/desktop_notifications_mac.h"
+#include "features/private_message_audio.h"
 #include "file.h"
 #include "shortcuts.h"
 #include "text.h"
@@ -610,6 +611,17 @@ void SaveEffective(const toml::table& effective, bool create_settings)
   spdlog::info("writing the settings in effect to {}", File::Vars());
   Save(effective, File::Vars(), true);
 }
+
+void PublishPrivateMessagePreview(const Config::Ui& ui, [[maybe_unused]] bool was_enabled)
+{
+  const auto next = private_message_audio::VisibleFields(ui, File::Streamer());
+#if __APPLE__
+  const auto old = private_message_audio::current_preview.load();
+  if ((was_enabled && !ui.notify_private_message) || (old.sender && !next.sender) || (old.text && !next.text))
+    mac_banners::InvalidatePrivateMessages();
+#endif
+  private_message_audio::current_preview.store(next);
+}
 } // namespace
 
 double FloatPrecision(double value)
@@ -654,6 +666,7 @@ void Config::Activate(std::unique_ptr<Config> next)
   if (current_config && current_config->ui.notify_banner_types != next->ui.notify_banner_types)
     mac_banners::Invalidate();
 #endif
+  PublishPrivateMessagePreview(next->ui, current_config && current_config->ui.notify_private_message);
   current_config = std::move(next);
 }
 
@@ -711,16 +724,6 @@ bool Config::Reload()
   if (next->patches != Get().patches)
     spdlog::warn("changes to [patches] take effect after a restart");
   next->patches = Get().patches;
-#if __APPLE__
-  // With -streamer, Activate forces generic previews regardless of the parsed settings.
-  const auto& ui = Get().ui;
-  if (ui.notify_private_message != next->ui.notify_private_message
-      || (ui.notify_private_message && !File::Streamer()
-          && (ui.private_message_hide_sender != next->ui.private_message_hide_sender
-              || ui.private_message_hide_message != next->ui.private_message_hide_message
-              || ui.streamer_mode != next->ui.streamer_mode)))
-    mac_banners::Invalidate();
-#endif
   Activate(std::move(next));
   return true;
 }
@@ -822,16 +825,12 @@ std::string Config::SettingText(std::string_view section, std::string_view key)
 
 bool Config::SetBoolean(std::string_view section, std::string_view key, bool& live, bool enabled)
 {
-  return SetValue(section, key, toml::value<bool>(enabled), [&](Config&) {
-#if __APPLE__
-    if (section == "ui" && live != enabled
-        && (key == "notify_private_message"
-            || (Get().ui.notify_private_message && !File::Streamer()
-                && (key == "private_message_hide_sender" || key == "private_message_hide_message"
-                    || key == "streamer_mode"))))
-      mac_banners::Invalidate();
-#endif
-    live = enabled;
+  return SetValue(section, key, toml::value<bool>(enabled), [&live, enabled](Config& config) {
+    const bool was_enabled = config.ui.notify_private_message;
+    live                   = enabled;
+    if (File::Streamer())
+      config.ui.streamer_mode = true;
+    PublishPrivateMessagePreview(config.ui, was_enabled);
   });
 }
 
@@ -1071,6 +1070,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "notify_private_message", u.notify_private_message);
   r.Read("ui", "private_message_hide_sender", u.private_message_hide_sender);
   r.Read("ui", "private_message_hide_message", u.private_message_hide_message);
+  r.Read("ui", "streamer_allow_private_message_previews", u.streamer_allow_private_message_previews);
   r.Read("ui", "show_player_title", u.show_player_title);
   r.Read("ui", "hide_broadcast_button", u.hide_broadcast_button);
   r.Read("ui", "streamer_mode", u.streamer_mode);

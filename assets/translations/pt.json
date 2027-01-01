@@ -12,6 +12,7 @@
     "search_filters": "Busca e filtros",
     "chat": "Chat",
     "notifications": "Notificações",
+    "desktop_notification_privacy": "Privacidade das notificações da área de trabalho",
     "hidden_banners": "Avisos ocultos",
     "mac_notifications": "Notificações do Mac",
     "hud_buttons": "Botões do HUD",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Desativar o chat do Véu",
         "help": "Remove o chat do Véu."
+      },
+      "notify_private_message": {
+        "label": "Mensagem privada",
+        "help": "Mostra uma notificação na área de trabalho ao receber uma mensagem privada de um jogador que você não silenciou."
+      },
+      "private_message_hide_sender": {
+        "label": "Ocultar remetente",
+        "help": "Oculta o nome do remetente nas notificações de mensagens privadas."
+      },
+      "private_message_hide_message": {
+        "label": "Ocultar mensagem",
+        "help": "Oculta o texto nas notificações de mensagens privadas."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Permitir prévias de MP no modo streamer",
+        "help": "Usa suas configurações de prévia de mensagens privadas mesmo no modo streamer. Os detalhes podem aparecer em capturas da área de trabalho, na tela de bloqueio ou no histórico de notificações."
       },
       "hud_q_trials": {
         "label": "Provações de Q",
@@ -1283,6 +1300,8 @@
     "body": {
       "member": "Um membro da aliança",
       "target": "Alvo da armada",
+      "private_message": "Você recebeu uma nova mensagem privada.",
+      "private_message_from": "Mensagem privada de {{sender}}",
       "armada": "{{player}} iniciou uma armada!",
       "no_details": "(sem detalhes disponíveis)"
     }

@@ -1113,6 +1113,34 @@ void RowValuesFrame()
 
 // --- Building the pages ---
 
+#if _WIN32 || __APPLE__
+// Chat opens the existing notification page. Keep its real parent for search and the normal Notifications route.
+struct DesktopPrivacyLink {
+  il2cpp::GcHandle link, destination;
+  bool             from_chat = false;
+
+  SettingsContainerContext* Follow(SettingsContainerContext* page, SettingsContainerContext* shown)
+  {
+    auto* shortcut = link.Get<SettingsContainerContext>();
+    auto* target   = destination.Get<SettingsContainerContext>();
+    if (!shortcut || !target || !page)
+      return page;
+    if (page == shortcut) {
+      from_chat = true;
+      return target;
+    }
+    if (from_chat && shown == target && page == target->Parent()) {
+      from_chat = false;
+      return shortcut->Parent();
+    }
+    if (page == target && shown != target)
+      from_chat = false;
+    return page;
+  }
+};
+DesktopPrivacyLink& desktop_privacy = *new DesktopPrivacyLink;
+#endif
+
 class ModPageBuilder
 {
 public:
@@ -1136,9 +1164,18 @@ public:
         return nullptr;
       pages[page.title] = added;
     }
-    for (const auto& row : mod_settings::Rows())
+    for (const auto& row : mod_settings::Rows()) {
       if (!Add(pages[row.page], row))
         return nullptr;
+#if _WIN32 || __APPLE__
+      if (row.key == "streamer_keep_chat_closed") {
+        auto* link = AddPage(pages[row.page], Translate(mod_settings::kDesktopPrivacy));
+        if (!link)
+          return nullptr;
+        desktop_privacy = {il2cpp::GcHandle::Weak(link), il2cpp::GcHandle::Weak(pages.at(mod_settings::kNotify))};
+      }
+#endif
+    }
     return static_cast<SettingsCategoryContext*>(pages[mod_settings::kRootTitle]);
   }
 
@@ -1685,6 +1722,10 @@ void GameSettingsViewController_OnCategorySelected_Hook(auto original, GameSetti
     if (auto* box = ModSearchBox())
       box->SetText("");
   }
+#if _WIN32 || __APPLE__
+  if (!mod_search.opening && !returning_from_results)
+    page = desktop_privacy.Follow(page, mod_search.shown.Get<SettingsContainerContext>());
+#endif
   const auto domain = SearchDomain(page);
   const bool apply_settings_query_to_mod = !mod_search.opening && mod_search.domain == ModSearch::Domain::Settings
                                            && domain == ModSearch::Domain::Mod && !mod_search.query.empty();

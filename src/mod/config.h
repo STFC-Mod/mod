@@ -362,9 +362,10 @@ public:
     // The alliance broadcast button beside Send, in side chat only.
     bool hide_broadcast_button = true;
     // Desktop private message alerts and the details allowed in previews.
-    bool notify_private_message       = false;
-    bool private_message_hide_sender  = true;
-    bool private_message_hide_message = true;
+    bool notify_private_message                  = false;
+    bool private_message_hide_sender             = true;
+    bool private_message_hide_message            = true;
+    bool streamer_allow_private_message_previews = false;
     // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
     // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
     // the names of bookmarks shared in chat, and side chat opening on login.

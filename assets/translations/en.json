@@ -12,6 +12,7 @@
     "search_filters": "Search & Filters",
     "chat": "Chat",
     "notifications": "Notifications",
+    "desktop_notification_privacy": "Desktop notification privacy",
     "hidden_banners": "Hidden Banners",
     "mac_notifications": "Mac Notifications",
     "hud_buttons": "HUD Buttons",
@@ -416,11 +417,15 @@
       },
       "private_message_hide_sender": {
         "label": "Hide Sender",
-        "help": "Hide the sender's name in private message notifications. Streamer mode always hides it."
+        "help": "Hide the sender's name in private message notifications."
       },
       "private_message_hide_message": {
         "label": "Hide Message",
-        "help": "Hide the message text in private message notifications. Streamer mode always hides it."
+        "help": "Hide the message text in private message notifications."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Allow PM previews in Streamer Mode",
+        "help": "Use your private message preview settings even while Streamer Mode is on. Details may be visible in desktop captures, on the lock screen, or in notification history."
       },
       "hud_q_trials": {
         "label": "Q's Trials",

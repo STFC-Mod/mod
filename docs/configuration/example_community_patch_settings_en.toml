@@ -908,12 +908,15 @@ hide_broadcast_button = true
 notify_private_message = false
 
 # Set either option to false to show that detail on the desktop and in notification history.
-# Streamer mode always hides both details in new notifications.
 private_message_hide_sender = true
 private_message_hide_message = true
 
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Streamer mode (including -streamer) hides both details unless you allow your usual preview settings.
+# Previews can appear in desktop captures, on the lock screen and in notification history.
+streamer_allow_private_message_previews = false
 
 # In streamer mode, shorten the names of bookmarks shared in chat to their first letter.
 streamer_hide_bookmarks = true

@@ -5,7 +5,8 @@
 // streamer_keep_chat_closed keep it closed.
 // [ui] hide_broadcast_button hides the alliance broadcast button in side chat.
 // [audio] alert_private_message and [ui] notify_private_message independently control sound and desktop alerts.
-// [ui] private_message_hide_sender and private_message_hide_message control previews outside streamer mode.
+// [ui] private_message_hide_sender and private_message_hide_message also apply in streamer mode when
+// streamer_allow_private_message_previews is on.
 
 #include "config.h"
 #include "features/chat_startup.h"
@@ -13,7 +14,6 @@
 #include "features/features.h"
 #include "features/notification_audio.h"
 #include "features/private_message_audio.h"
-#include "file.h"
 #include "mod.h"
 #include "shortcuts.h"
 
@@ -47,13 +47,6 @@ struct PrivateMessageDelivery {
 // free its handle during Windows static teardown, when the game runtime may already be gone.
 auto&                       private_message_inbox = *new private_message_audio::Inbox<PrivateMessageDelivery>;
 private_message_audio::Gate private_message_gate;
-
-private_message_audio::Preview PrivateMessagePreview()
-{
-  const auto& ui = Config::Get().ui;
-  return private_message_audio::VisibleFields(ui.notify_private_message, ui.streamer_mode || File::Streamer(),
-                                              ui.private_message_hide_sender, ui.private_message_hide_message);
-}
 
 void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, ChatMessage* message)
 {
@@ -89,7 +82,7 @@ void ChatService_HandleMessageReceived_Hook(auto original, ChatService* _this, C
 #if _WIN32 || __APPLE__
 void NotifyPrivateMessage(const PrivateMessageDelivery& delivery)
 {
-  auto       preview = PrivateMessagePreview();
+  auto       preview = private_message_audio::current_preview.load();
   auto       source  = il2cpp::GcHandle::Strong(delivery.source.Get());
   auto*      model   = source.Get<ChatMessage>();
   const auto read    = [](il2cpp::CallResult<Il2CppString*> result) {
@@ -108,7 +101,7 @@ void NotifyPrivateMessage(const PrivateMessageDelivery& delivery)
 #if _WIN32
         ShowWindowsNotification(title, body);
 #else
-        EmitMacDesktopNotification(title, body);
+        EmitMacDesktopNotification(title, body, mac_banners::private_messages);
 #endif
       });
 }
@@ -120,7 +113,7 @@ void PrivateMessageAudioFrame()
   if (Config::Get().ui.notify_private_message)
     InitializeMacDesktopNotifications();
 #endif
-  auto messages = private_message_inbox.Take(PrivateMessagePreview());
+  auto messages = private_message_inbox.Take();
   if (messages.empty())
     return;
   auto* manager = UserProfileManager::Existing();
@@ -148,13 +141,12 @@ void ResetPrivateMessageAudio()
 {
   private_message_inbox.Reset();
 #if __APPLE__
-  mac_banners::Invalidate();
+  mac_banners::InvalidatePrivateMessages();
 #endif
 }
 
 bool InstallPrivateMessageAudio()
 {
-  private_message_inbox.Reset(PrivateMessagePreview());
   il2cpp::HookSet hooks("PrivateMessageAudio");
   IL2CPP_STAGE(hooks, ChatService::Class::Method<void(ChatMessage*)>("HandleMessageReceived"),
                ChatService_HandleMessageReceived_Hook);

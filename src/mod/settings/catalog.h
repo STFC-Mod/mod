@@ -122,6 +122,15 @@ struct Row {
 // The title of the Mod Settings page itself.
 inline constexpr std::string_view kRootTitle = "Mod Settings";
 
+#if _WIN32
+inline constexpr std::string_view kNotify = "Windows Notifications";
+#elif __APPLE__
+inline constexpr std::string_view kNotify = "Mac Notifications";
+#endif
+#if _WIN32 || __APPLE__
+inline constexpr std::string_view kDesktopPrivacy = "Desktop notification privacy";
+#endif
+
 // Pages in display order, each after its parent.
 std::span<const Page> Pages();
 // Rows in display order. The first is [control] save_settings, shown on the Mod Settings page itself.

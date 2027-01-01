@@ -2,9 +2,11 @@
 
 // Realtime chat queues owned IDs and an optional weak reference. No message text is stored in the inbox.
 
+#include "config.h"
 #include "translations.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <mutex>
@@ -24,8 +26,16 @@ struct Preview {
   bool text   = false;
 };
 
-inline Preview VisibleFields(bool desktop, bool streaming, bool hide_sender, bool hide_message)
-{ return desktop && !streaming ? Preview{!hide_sender, !hide_message} : Preview{}; }
+inline Preview VisibleFields(const Config::Ui& ui, bool forced_streamer)
+{
+  if (!ui.notify_private_message
+      || ((ui.streamer_mode || forced_streamer) && !ui.streamer_allow_private_message_previews))
+    return {};
+  return {!ui.private_message_hide_sender, !ui.private_message_hide_message};
+}
+
+// Published on each settings change. A receive callback between frames must never read Config or last frame's choices.
+inline std::atomic<Preview> current_preview{};
 
 inline std::string PlainText(std::string_view value)
 {
@@ -90,7 +100,7 @@ public:
   Ticket Capture()
   {
     std::lock_guard lock(mutex_);
-    return {epoch_, preview_};
+    return {epoch_, active_ ? current_preview.load() : Preview{}};
   }
   void Push(uint64_t epoch, Entry message)
   {
@@ -102,26 +112,27 @@ public:
       pending_.pop_front();
     pending_.push_back(std::move(message));
   }
-  std::deque<Entry> Take(Preview preview = {})
+  std::deque<Entry> Take()
   {
     std::lock_guard lock(mutex_);
-    preview_ = preview;
+    active_ = true;
     std::deque<Entry> messages;
     messages.swap(pending_);
     return messages;
   }
-  void Reset(Preview preview = {})
+  // Between session teardown and the first resumed frame, capture no preview details.
+  void Reset()
   {
     std::lock_guard lock(mutex_);
     ++epoch_;
-    preview_ = preview;
+    active_ = false;
     pending_.clear();
   }
 
 private:
   std::mutex        mutex_;
-  uint64_t          epoch_ = 0;
-  Preview           preview_;
+  uint64_t          epoch_  = 0;
+  bool              active_ = true;
   std::deque<Entry> pending_;
 };
 

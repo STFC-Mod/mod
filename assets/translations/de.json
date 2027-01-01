@@ -12,6 +12,7 @@
     "search_filters": "Suche & Filter",
     "chat": "Chat",
     "notifications": "Benachrichtigungen",
+    "desktop_notification_privacy": "Datenschutz für Desktop-Benachrichtigungen",
     "hidden_banners": "Ausgeblendete Banner",
     "mac_notifications": "Mac-Benachrichtigungen",
     "hud_buttons": "HUD-Schaltflächen",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Schleierchat abschalten",
         "help": "Entfernt den Schleierchat."
+      },
+      "notify_private_message": {
+        "label": "Private Nachricht",
+        "help": "Zeigt bei einer neuen privaten Nachricht von einem nicht stummgeschalteten Spieler eine Desktop-Benachrichtigung an."
+      },
+      "private_message_hide_sender": {
+        "label": "Absender verbergen",
+        "help": "Verbirgt den Namen des Absenders in Benachrichtigungen über private Nachrichten."
+      },
+      "private_message_hide_message": {
+        "label": "Nachricht verbergen",
+        "help": "Verbirgt den Text in Benachrichtigungen über private Nachrichten."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "PN-Vorschau im Streamer-Modus erlauben",
+        "help": "Verwendet deine Vorschau-Einstellungen für private Nachrichten auch im Streamer-Modus. Details können in Desktop-Aufnahmen, auf dem Sperrbildschirm oder im Benachrichtigungsverlauf sichtbar sein."
       },
       "hud_q_trials": {
         "label": "Qs Prüfungen",
@@ -1283,6 +1300,8 @@
     "body": {
       "member": "Ein Allianzmitglied",
       "target": "Armada-Ziel",
+      "private_message": "Du hast eine neue private Nachricht erhalten.",
+      "private_message_from": "Private Nachricht von {{sender}}",
       "armada": "{{player}} hat eine Armada gestartet!",
       "no_details": "(keine Details verfügbar)"
     }

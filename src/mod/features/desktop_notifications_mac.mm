@@ -1,4 +1,4 @@
-// macOS delivery for [ui] notify_banner_types. Authorization and posting use the game's bundle identity.
+// macOS delivery for [ui] notify_banner_types and notify_private_message. Both use the game's bundle identity.
 #include "features/desktop_notifications_mac.h"
 
 #import <Foundation/Foundation.h>
@@ -50,10 +50,10 @@ void InitializeMacDesktopNotifications()
   });
 }
 
-void EmitMacDesktopNotification(std::string_view title, std::string_view body)
+void EmitMacDesktopNotification(std::string_view title, std::string_view body, const std::atomic<uint64_t>& selection)
 {
   InitializeMacDesktopNotifications();
-  const auto generation = mac_banners::generation.load(std::memory_order_relaxed);
+  const auto generation = selection.load(std::memory_order_relaxed);
   @autoreleasepool {
     NSString* title_copy = [[NSString alloc] initWithBytes:title.data() length:title.size()
                                                 encoding:NSUTF8StringEncoding];
@@ -63,11 +63,11 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
       dispatch_async(dispatch_get_main_queue(), ^{
         @autoreleasepool {
           UNUserNotificationCenter* center = MacDesktopNotificationCenter();
-          if (!center || mac_banners::generation.load(std::memory_order_relaxed) != generation)
+          if (!center || selection.load(std::memory_order_relaxed) != generation)
             return;
           [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings* settings) {
             @autoreleasepool {
-              if (mac_banners::generation.load(std::memory_order_relaxed) != generation)
+              if (selection.load(std::memory_order_relaxed) != generation)
                 return;
               if (settings.authorizationStatus != UNAuthorizationStatusAuthorized
                   && settings.authorizationStatus != UNAuthorizationStatusProvisional)
@@ -79,7 +79,7 @@ void EmitMacDesktopNotification(std::string_view title, std::string_view body)
                                                                                       content:content trigger:nil];
               {
                 std::lock_guard lock(mac_banners::submission);
-                if (mac_banners::generation.load(std::memory_order_relaxed) == generation) {
+                if (selection.load(std::memory_order_relaxed) == generation) {
                   [center addNotificationRequest:request withCompletionHandler:^(NSError* error) {
                     static std::atomic_flag delivery_error_reported;
                     if (error && !delivery_error_reported.test_and_set(std::memory_order_relaxed))

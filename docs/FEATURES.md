@@ -98,8 +98,11 @@ Other options show the newest Haven help-history entries first, limit ads to the
 - Play optional victory, defeat, and Armada sounds on Windows and macOS.
 - Turn on **Private message** under **Windows Notifications** or **Mac Notifications** for messages from unmuted
   players. You can leave the private message sound off.
-  **Hide Sender** and **Hide Message** start on. Turn either off to show that detail. Previews may appear on your
-  lock screen or in notification history. Streamer mode hides both details in new notifications.
+  **Hide Sender** and **Hide Message** start on. Turn either off to show that detail.
+- **Mod Settings → Chat → Desktop notification privacy** opens the same notification settings. Streamer Mode
+  (including `-streamer`) hides both details by default. Turn on **Allow PM previews in Streamer Mode** to use your
+  usual preview choices while streaming. Previews can appear in desktop captures, on the lock screen and in
+  notification history. Changes apply to new notifications only.
 - Play an optional sound for new private messages from unmuted senders. Set `[audio].alert_private_message` to a cue such as `ping`.
 - Suppress named audio events, or use `All` to block named events that start or resume audio.
 - Log audio event names to help build a suppression list.
