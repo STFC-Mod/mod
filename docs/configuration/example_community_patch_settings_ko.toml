@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   생성일 2026-12-09T15:35:02.589Z
+#   생성일 2027-01-01T09:19:37.722Z
 #
 #   이 설정 파일은 https://modconfig.pages.dev에서 생성되었으며
 #   있는 그대로 제공됩니다. STFC Community Mod,
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   오늘의 설정 파일은 알파벳 W과 숫자 7를 주제로 만들어졌습니다
+#   오늘의 설정 파일 주제: 알파벳 W, 숫자 4
 #
 
 #  <[=========================]>
@@ -31,19 +31,22 @@
 #  <[=========================]>
 
 [audio]
-# 선택적 알림음입니다. none으로 설정하면 알림이 비활성화됩니다. 토스트 배너 후크가 필요합니다.
+# 알림음을 지정합니다(선택 사항). none이면 알림음이 울리지 않습니다. 토스트 배너 패치가 필요합니다.
 alert_armada_battle_lost = "none"
 
-# 선택적 알림음입니다. none으로 설정하면 알림이 비활성화됩니다. 토스트 배너 후크가 필요합니다.
+# 알림음을 지정합니다(선택 사항). none이면 알림음이 울리지 않습니다. 토스트 배너 패치가 필요합니다.
 alert_armada_battle_won = "none"
 
-# 선택적 알림음입니다. none으로 설정하면 알림이 비활성화됩니다. 토스트 배너 후크가 필요합니다.
+# 알림음을 지정합니다(선택 사항). none이면 알림음이 울리지 않습니다. 토스트 배너 패치가 필요합니다.
 alert_armada_created = "none"
 
-# 선택적 알림음입니다. none으로 설정하면 알림이 비활성화됩니다. 토스트 배너 후크가 필요합니다.
+# 알림음을 지정합니다(선택 사항). none이면 알림음이 울리지 않습니다. 토스트 배너 패치가 필요합니다.
 alert_defeat = "none"
 
-# 선택적 알림음입니다. none으로 설정하면 알림이 비활성화됩니다. 토스트 배너 후크가 필요합니다.
+# 음소거하지 않은 상대가 보낸 새 개인 메시지의 알림음을 지정합니다(선택 사항). 채팅 패치가 필요합니다.
+alert_private_message = "none"
+
+# 알림음을 지정합니다(선택 사항). none이면 알림음이 울리지 않습니다. 토스트 배너 패치가 필요합니다.
 alert_victory = "none"
 
 # 차단할 오디오 이벤트 이름을 쉼표로 구분하세요. 비워 두면 모든 오디오 이벤트를 허용합니다.
@@ -83,10 +86,10 @@ assets_url_override = ""
 # 개발자 전용 설정입니다. 이 섹션은 무시하세요.
 settings_url = ""
 
-# Subgroup: General
-# -----------------
+# Subgroup: 일반
+# ------------
 
-# Write the client protobuf schemas to a file once each time this is enabled.
+# 활성화할 때마다 클라이언트 Protobuf 스키마를 파일로 한 번 저장합니다.
 dump_proto_schemas = false
 
 #  <[=========================]>
@@ -100,43 +103,49 @@ dump_proto_schemas = false
 #  <[=========================]>
 
 [control]
-# 대상이나 주소가 변경된 후 키르샤라 대기열을 보호하고 복구합니다.
+# 대상이나 경로가 변경된 후 Kir'Shara 대기열을 보호하고 복구합니다.
 kirshara_fixes = true
 
-# Enable navigation mouse button support on macOS.
+# macOS에서 마우스의 탐색 버튼을 사용합니다.
 macos_navigation_mouse = false
 
 # 선택한 대상이 현재 화면에 보일 때만 기본 동작을 허용합니다.
 primary_requires_visible_target = false
 
-# 함선 1~8 선택/위치 찾기의 두 번 누르기 간격입니다. 낮을수록 빠르고 높을수록 느립니다. 기본값은 500ms입니다.
+# 함선 1~8 선택/위치 찾기의 두 번 누르기 간격입니다. 값이 낮을수록 더 빨리 두 번 눌러야 합니다. 기본값은 500ms입니다.
 select_timer = 500
 
 # Subgroup: 단축키
 # -------------
 
-# false로 설정하면 모드와 Scopely 단축키를 모두 비활성화합니다.
+# 해제하면 모드와 Scopely 단축키를 모두 비활성화합니다.
 hotkeys_enabled = true
 
-# false로 설정하면 확장 단축키를 비활성화합니다.
+# 해제하면 확장 단축키를 비활성화합니다.
 hotkeys_extended = true
 
-# 키르샤라 유물이 있을 때 대기열을 기본으로 활성화할지 설정합니다.
+# Kir'Shara 유물이 있으면 대기열을 기본적으로 활성화합니다.
 queue_enabled = true
 
-# Scopely 단축키를 사용하려면 true로 설정하세요.
+# 모드 단축키를 쓰는 중에도 게임 자체의 단축키 변경 항목을 설정에 표시합니다.
+show_modify_shortcuts = false
+
+# Scopely 기본 단축키를 사용합니다.
 use_scopely_hotkeys = false
 
 # Subgroup: 옵션
 # ------------
 
-# 실험 기능을 활성화합니다.
+# 아직 완성되지 않은, ⚠️ 실험 기능으로 표시된 기능을 켭니다. 꺼져 있으면 해당 기능은 적용되지 않습니다.
 enable_experimental = false
 
-# The repair shortcut also claims free repair speedups and spends speedups down to the free time.
+# 선택한 함선에 대기 중인 대상이 있으면 기본 동작을 막습니다. 대상 추가, 대기열 비우기, 워프 취소는 계속할 수 있습니다.
+primary_protects_queue = false
+
+# 수리를 시작하고 도움을 요청한 뒤 다시 누르면 가속 아이템을 열고, 무료 시간까지 사용한 다음 무료 수리를 받습니다.
 repair_speedups = true
 
-# Save changes made in the in-game Mod settings to the configuration file. When disabled, those changes apply only for the current session.
+# 게임 내 모드 설정에서 변경한 내용을 설정 파일에 저장합니다. 끄면 현재 세션에만 적용됩니다.
 save_settings = false
 
 #  <[==============================================]>
@@ -157,10 +166,16 @@ save_settings = false
 # 프레임 속도의 배율입니다.
 fr_scale = 2.0
 
-# Show the remaining Mirror Space time.
+# 미러 우주의 남은 시간을 표시합니다.
 mirror_space_timer = false
 
-# 화면 전환에 걸리는 시간입니다. 늘리면 전환이 느려집니다.
+# 항성계 뒤의 별과 성운을 검은 배경과 크고 흐릿한 모드 로고로 바꿉니다.
+plain_system_background = false
+
+# 항성계 보기에서 도크 글자 대신 내 함선을 선택하는 단축키를 표시합니다.
+ship_hotkey_badges = true
+
+# 화면 전환 사이의 대기 시간입니다. 현재는 값을 읽기만 하고 적용하지 않습니다.
 transition_time = 0.01
 
 # UI 크기 배율입니다. 기본값은 1.0입니다.
@@ -174,6 +189,9 @@ ui_scale_step = 0.05
 
 # UI 오브젝트 뷰어의 크기 배율입니다. 기본값은 1.0입니다.
 ui_scale_viewer = 1.2
+
+# 헤이븐을 눈으로 덮고 얼어붙은 물, 크리스마스트리, 내리는 눈송이를 더합니다.
+use_haven_winter_theme = true
 
 # Subgroup: 함대 레이블
 # ----------------
@@ -213,7 +231,7 @@ system_pan_momentum_falloff = 0.8
 # Subgroup: 로딩 화면
 # ---------------
 
-# true로 설정하면 로딩 화면에 loader_image를 사용합니다.
+# 로딩 화면에 loader_image를 사용합니다.
 loader_enabled = true
 
 # 사용자 지정 로딩 화면 이미지의 경로입니다. 비워 두면 내장 이미지를 사용합니다.
@@ -225,7 +243,7 @@ loader_logo_scale = 1.0
 # 로딩 화면에 사용자 지정 팁을 표시합니다.
 loader_tip_enabled = true
 
-# true로 설정하면 전환 화면에 로딩 이미지를 사용합니다.
+# 전환 화면에 로딩 이미지를 사용합니다.
 loader_transition = true
 
 # 화면 전환 시 사용자 지정 이미지 대신 검은 배경을 사용합니다.
@@ -234,16 +252,16 @@ loader_transition_black = false
 # Subgroup: 옵션
 # ------------
 
-# 시스템 커서 교체를 허용합니다. 기본으로 켜져 있습니다.
+# 게임이 시스템 커서를 바꾸도록 허용합니다. 기본값은 켜짐입니다.
 allow_cursor = true
 
-# 테두리 없는 전체 화면을 허용합니다. false로 설정하면 비활성화합니다.
+# 테두리 없는 전체 화면 모드를 허용합니다.
 borderless_fullscreen = true
 
-# Keep the system camera free when selecting a target. Requires mod 1.1.10 or newer.
+# ⚠️ 실험 기능: 대상을 선택할 때 항성계 카메라를 자유롭게 둡니다.
 disable_target_camera_lock = false
 
-# 창 크기를 자유롭게 조절합니다. false로 설정하면 비활성화합니다.
+# 창 크기를 자유롭게 조절할 수 있도록 허용합니다.
 free_resize = true
 
 # 모두 돕기, 교전, 수령 아래에 은하계 이상 현상의 남은 시간을 표시합니다.
@@ -258,7 +276,7 @@ use_presets_as_default = true
 # 0.0은 사용자 지정 확대/축소를 끕니다. 그 외에는 지정한 배율로 행성계에 진입합니다.
 default_system_zoom = 1750.0
 
-# Galaxy-view panning speed multiplier.
+# 은하 보기의 이동 속도 배율입니다.
 galaxy_pan_speed = 1
 
 # 헤이븐의 최대 축소 거리입니다. 0은 게임의 기본 동작을 유지합니다.
@@ -267,7 +285,7 @@ haven_zoom = 4000.0
 # 스테이션 내부에서 축소할 때 적용할 배율입니다. 1은 게임의 기본 동작을 유지합니다. 기본값은 2입니다.
 interior_zoom_scale = 2.0
 
-# System-view panning speed multiplier.
+# 항성계 보기의 이동 속도 배율입니다.
 system_pan_speed = 1
 
 # 행성계 화면의 F1 확대/축소 프리셋입니다.
@@ -300,70 +318,100 @@ zoom = 5000.0
 
 [patches]
 
-# Subgroup: 변경하지 마세요
-# ------------------
+# Subgroup: 되도록 바꾸지 마세요
+# ---------------------
 
 # 중단된 동작 대기열 복구를 활성화합니다.
 actionqueuerecoveryhooks = true
 
-# Enable Alliance Games store hooks.
+# 동맹 게임 상점 패치를 활성화합니다.
 alliancegamesstorehooks = true
 artifactexchangehooks = true
 
-# Enable search and Hide max filtering in the Artifact Gallery.
+# 유물 갤러리에서 검색 및 '최대 숨기기' 필터를 활성화합니다.
 artifactsearchhooks = true
 audioeventhooks = true
+
+# 받은 편지함의 전투 보고서 검색 기능을 활성화합니다.
+battlelogsearchhooks = true
 
 # 버프 수정을 활성화합니다.
 bufffixhooks = true
 
-# Enable the Can build filter in ship construction.
+# 함선 건조 화면에서 '건조 가능' 필터를 활성화합니다.
 canbuildfilterhooks = true
 cargoformathooks = true
 chatpatches = true
 
-# 채팅의 플레이어 칭호 표시 후크를 활성화합니다.
+# 채팅의 플레이어 칭호 표시 패치를 활성화합니다.
 chattitledisplayhooks = true
+
+# 새 아바타, 프레임, 플레이어 칭호가 목록 맨 위에 표시되도록 활성화합니다.
+cosmeticsorthooks = true
 
 # 일일 목표의 진영별 일괄 수령을 활성화합니다.
 dailyfactionbulkclaimhooks = true
 doubleclickassignshiphooks = true
 
-# Enable searching owned exocomps by name.
+# 보유 중인 엑소콤프를 이름으로 검색할 수 있도록 활성화합니다.
 exocompsearchhooks = true
+
+# 세력 상점의 평판 창을 정렬할 수 있도록 활성화합니다.
+factionreputationhooks = true
 forbiddentechconfirmhooks = true
 
-# Enable the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
+# 금지된 기술 상세 정보에 장착 중인 함선 이름이 표시되도록 활성화합니다. 모드 1.1.10 이상이 필요합니다.
 forbiddentechshipnamehooks = true
 freeresizehooks = true
 galacticanomalytimerhooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
-# 헤이븐 도움 기록 정렬 후크를 활성화합니다.
+# 선택한 헤이븐 건물의 동작 메뉴를 찾는 패치를 활성화합니다.
+havenbuildingnamehooks = true
+
+# 헤이븐 도움 기록 정렬 패치를 활성화합니다.
 havenhistoryhooks = true
 
-# 헤이븐 확대/축소 후크를 활성화합니다.
+# 헤이븐의 도로와 겨울 테마가 준비될 때까지 로딩 화면을 유지하는 패치를 활성화합니다.
+haventhemeloadinghooks = true
+
+# 헤이븐 확대/축소 패치를 활성화합니다.
 havenzoomhooks = true
 hotkeyhooks = true
 
 # 화물 합계를 숫자 증가 애니메이션 없이 즉시 표시합니다.
 instantcargocounterhooks = true
 
-# 스테이션 내부 확대/축소 후크를 활성화합니다.
+# 스테이션 내부 확대/축소 패치를 활성화합니다.
 interiorzoomhooks = true
 loadingscreenhooks = true
 loadingtiphooks = true
 
-# Enable below-decks officer and battle-report technology displays.
+# 하부갑판 장교 및 전투 보고서 기술 표시 기능을 활성화합니다.
 lowerdeckshooks = true
 miscpatches = true
 missionhudtweakshooks = true
 
-# Enable the in-game Mod settings panel.
+# 게임 내 모드 설정 패널을 활성화합니다.
 nativesettingshooks = true
 objecttracker = true
+
+# 장교 화면에서 '최대 숨기기' 필터를 활성화합니다.
+officerhidemaxhooks = true
+
+# 장교 프리셋 검색 기능을 활성화합니다.
+officerpresetsearchhooks = true
+
+# 장교 배정 화면에서 초기화 버튼을 활성화합니다.
+officerresethooks = true
 officersorthooks = true
+
+# 장교 배정 화면에서 배정할 수 없는 장교를 흐리게 표시하도록 활성화합니다.
+officerunavailablehooks = true
+
+# 내 함대의 OPC 강조 표시 및 채굴 예상치 패치를 활성화합니다.
+opcindicatorhooks = true
 panhooks = true
 
 # 함대 도크의 함선 타일을 SHIFT+클릭하여 고정하거나 해제합니다. 고정 함선 목록을 갱신합니다.
@@ -372,7 +420,7 @@ pinnedshipclicktoggle = true
 # 설정한 함선을 함대 관리 도크의 맨 앞에 고정합니다.
 pinnedshiphooks = true
 
-# Enable protobuf schema diagnostics.
+# Protobuf 스키마 진단 기능을 활성화합니다.
 protoschemahooks = true
 
 # 주소 변경 후 대기열 보호를 활성화합니다.
@@ -381,16 +429,22 @@ queueaddressguardhooks = true
 # 설정된 경우 엑셀시어 은폐 해제 디플렉터를 자동으로 확인합니다.
 revealconfirmhooks = true
 
-# Enable searching store offers by name.
+# 함선 교체 목록에서 장착 중인 기술 아이콘이 표시되도록 활성화합니다.
+shiptechindicatorhooks = true
+
+# 상점 상품을 이름으로 검색할 수 있도록 활성화합니다.
 storesearchhooks = true
+
+# 스트리머 모드 패치를 활성화합니다.
+streamermodehooks = true
 syncpatches = true
 
-# Enable searching Forbidden Tech and Chaos Tech by name.
+# 금지된 기술과 카오스 테크를 이름으로 검색할 수 있도록 활성화합니다.
 techsearchhooks = true
 tempcrashfixes = true
 testpatches = true
 
-# 동작 대기열이 비어 가는 상황에 대한 보호를 활성화합니다.
+# 동작 대기열이 바닥나지 않도록 보호합니다.
 thinqueueprotectionhooks = true
 toastbannerhooks = true
 transitionscreenhooks = true
@@ -412,7 +466,7 @@ zoomhooks = true
 # Subgroup: 화물 및 위치 찾기
 # --------------------
 
-# 아르마다 화물을 기본으로 표시할지 전환합니다.
+# 함대 화물을 기본으로 표시할지 전환합니다.
 toggle_cargo_armada = "ALT-5"
 
 # 화물을 기본으로 표시할지 전환합니다.
@@ -475,24 +529,6 @@ select_ship7 = "7"
 # select_timer를 참조하세요
 select_ship8 = "8"
 
-# Subgroup: 이동 및 검색
-# -----------------
-
-# 화면을 아래로 이동합니다.
-move_down = "S|DOWN"
-
-# 화면을 왼쪽으로 이동합니다.
-move_left = "A|LEFT"
-
-# 화면을 오른쪽으로 이동합니다.
-move_right = "D|RIGHT"
-
-# 화면을 위로 이동합니다.
-move_up = "W|UP"
-
-# 북마크 조회 화면을 표시합니다.
-show_lookup = "L"
-
 # Subgroup: 단축키 전체 제어 및 로그
 # ------------------------
 
@@ -517,7 +553,7 @@ log_warn = "CTRL-SHIFT-F10"
 # F10
 quit = "F10"
 
-# Reload the mod configuration from disk.
+# 디스크에서 모드 설정을 다시 불러옵니다.
 reload_settings = "CTRL-SHIFT-F6"
 
 # F9
@@ -532,13 +568,31 @@ set_hotkeys_enabled = "CTRL-ALT-="
 # 단축키 힌트를 표시하거나 숨깁니다.
 toggle_shortcut_hints = "HOME"
 
+# Subgroup: 이동 및 검색
+# -----------------
+
+# 화면을 아래로 이동합니다.
+move_down = "S|DOWN"
+
+# 화면을 왼쪽으로 이동합니다.
+move_left = "A|LEFT"
+
+# 화면을 오른쪽으로 이동합니다.
+move_right = "D|RIGHT"
+
+# 화면을 위로 이동합니다.
+move_up = "W|UP"
+
+# 북마크 > 조회 화면을 표시합니다.
+show_lookup = "L"
+
 # Subgroup: 대기열 및 기본 동작
 # ---------------------
 
 # SPACE 또는 Mouse1
 action_primary = "SPACE|MOUSE1"
 
-# 키르샤라가 필요합니다.
+# Kir'Shara 유물이 필요합니다.
 action_queue = "SPACE|MOUSE1"
 
 # 기본 공격은 취소하지 않습니다.
@@ -550,7 +604,10 @@ action_secondary = "TAB|MOUSE4"
 # V 또는 Mouse2
 action_view = "V|MOUSE2"
 
-# 키르샤라 유물이 필요합니다.
+# ⚠️ 실험 기능: 점유된 채굴 지점, 해당 함선, 화물을 차례로 표시합니다. 비워 두면 보상 보기 전환 단축키를 따르고, NONE을 입력하면 해제됩니다.
+# cycle_mining_preview = "V|MOUSE2"
+
+# Kir'Shara 유물이 필요합니다.
 toggle_queue = "CTRL-Q"
 
 # Subgroup: 귀환 및 수리
@@ -574,7 +631,7 @@ focus_search = "CTRL-F"
 # 동맹 표시
 show_alliance = "ALT-'"
 
-# 동맹 아르마다 표시
+# 동맹 함대 표시
 show_alliance_armada = "CTRL-'"
 
 # 동맹 도움 표시
@@ -604,7 +661,7 @@ show_chatside2 = "`"
 # 함대 사령관으로 이동
 show_commander = "O"
 
-# 일일 임무로 이동
+# 일일 미션으로 이동
 show_daily = "Z"
 
 # 이벤트로 이동
@@ -613,7 +670,7 @@ show_events = "SHIFT-E"
 # 이벤트로 이동 (게임 기본)
 show_events_native = "CTRL-E"
 
-# 엑소콤프로 이동
+# 엑소콤프 화면으로 이동합니다.
 show_exocomp = "X"
 
 # 진영으로 이동
@@ -634,7 +691,7 @@ show_haven = "ALT-H"
 # 인벤토리로 이동
 show_inventory = "I"
 
-# 임무로 이동
+# 미션으로 이동합니다.
 show_missions = "M"
 
 # 장교 프리셋으로 바로 이동합니다.
@@ -792,7 +849,7 @@ reverse_haven_history = true
 # Subgroup: 자동 확인
 # ---------------
 
-# Automatically confirm the max-level warning when contributing to an alliance that has reached level 60. Requires mod 1.1.10 or newer.
+# 동맹에 기여할 때 최대 레벨 경고를 건너뜁니다.
 auto_confirm_alliance_contribution = false
 
 # 금지된 기술의 레벨 및 등급 업그레이드를 자동으로 확인합니다.
@@ -810,11 +867,14 @@ auto_confirm_reveal_ability = false
 # 즉시 워프 팝업을 항상 표시할 함선 선체 이름을 쉼표로 구분하세요. 모든 자동 동작보다 우선합니다.
 instant_warp_always_ask = ""
 
-# 항상 즉시 점프할 함선 선체 이름을 쉼표로 구분하세요. 모든 함선에 적용하려면 "*", 사용하지 않으려면 비워 두세요.
+# 항상 즉시 워프할 함선 선체 이름을 쉼표로 구분하세요. 모든 함선에 적용하려면 "*", 사용하지 않으려면 비워 두세요.
 instant_warp_auto_jump = ""
 
 # 항상 일반 워프할 함선 선체 이름을 쉼표로 구분하세요. 모든 함선에 적용하려면 "*", 사용하지 않으려면 비워 두세요.
 instant_warp_auto_warp = ""
+
+# 워프에 이 시간(초) 이상 걸리면 묻지 않고 즉시 워프합니다. 0이면 사용하지 않습니다. 함선 목록에 있는 함선은 해당 목록을 따릅니다. 더 짧은 워프나 즉시 워프를 할 수 없거나 비용이 부족한 경우에는 즉시 워프 자동 확인 설정을 따릅니다.
+instant_warp_jump_after = 0
 
 # Subgroup: 배너
 # ------------
@@ -822,26 +882,44 @@ instant_warp_auto_warp = ""
 # 표시하지 않을 배너 유형을 쉼표로 구분하세요.
 disabled_banner_types = ""
 
-# 알림을 발생시킬 배너 유형을 쉼표로 구분하세요.
+# 알림을 보낼 배너 유형을 쉼표로 구분해 지정합니다.
 notify_banner_types = ""
 
 # Subgroup: 채팅
 # ------------
 
-# Open alliance side chat once per login, after station and chat initialization, section completion, and three continuous seconds of readiness. Requires mod 1.1.10 or newer.
+# 로그인할 때마다 한 번 동맹 측면 채팅을 엽니다.
 auto_open_chat = false
 
-# Initial side-chat width in canvas units; 0 preserves the native width. Positive values are clamped to available space and the minimum width. Requires mod 1.1.10 or newer.
+# 측면 채팅의 처음 너비입니다. 0이면 게임 값을 유지합니다.
 default_chat_width = 0
 
-# true로 설정하면 게임에서 은하계 채팅을 제거합니다.
+# 게임에서 은하계 채팅을 제거합니다.
 disable_galaxy_chat = false
 
-# true로 설정하면 게임에서 베일 채팅을 제거합니다.
+# 게임에서 베일 채팅을 제거합니다.
 disable_veil_chat = false
+
+# 측면 채팅에서 동맹 전체 공지 버튼을 숨깁니다. 전체 화면 채팅에는 그대로 표시됩니다.
+hide_broadcast_button = true
 
 # 채팅 메시지에 플레이어 칭호를 표시합니다.
 show_player_title = true
+
+# 스트리머 모드에서 채팅에 공유된 즐겨찾기 이름을 첫 글자로 줄입니다.
+streamer_hide_bookmarks = true
+
+# 스트리머 모드에서 플레이어 ID의 처음과 마지막 몇 글자만 표시합니다. 복사하면 전체 ID가 복사됩니다.
+streamer_hide_player_id = true
+
+# 스트리머 모드에서 HUD의 항성계 이름과 레벨 대신 '숨김'을 표시합니다.
+streamer_hide_system = true
+
+# 스트리머 모드에서 로그인할 때 동맹 측면 채팅이 열리지 않게 합니다.
+streamer_keep_chat_closed = true
+
+# 시청자가 내가 누구이고 어디에 있는지 알 수 있는 정보를 숨깁니다. 숨길 항목은 스트리머 설정에서 선택합니다.
+streamer_mode = false
 
 # Subgroup: 상자 구매
 # ---------------
@@ -876,34 +954,46 @@ arrow_keys_to_select_ship = true
 # 도크 선택을 함선 관리 화면과 동기화합니다.
 dock_syncmanagement = true
 
-# 함대 관리 도크에서 함선을 선택하고 배정을 누르는 대신 두 번 클릭하여 배정합니다.
+# 함대 관리 도크에서 함선을 두 번 클릭하면 배정 버튼을 누르지 않아도 바로 배정됩니다.
 double_click_to_assign_ship = false
+
+# 채굴 함선이 보호 용량을 넘는 시점이나 노드를 안전하게 마치는 시점을 표시합니다.
+fleet_hud_opc_eta = true
+
+# 출격한 함선의 화물이 보호 용량을 넘으면 강조합니다.
+highlight_opc_fleets = true
 
 # 함대 관리 도크에서 항상 먼저 표시할 함선 이름을 쉼표로 구분하세요. 고정된 함선도 현재 정렬 순서를 따릅니다.
 pinned_ships = ""
 
+# 함선 교체 타일의 기술 아이콘 뒤에 어두운 배경을 추가합니다.
+show_ship_tech_indicator_backgrounds = false
+
+# 함선 교체 목록에서 장착 중인 금지된 기술은 왼쪽에, 카오스 테크는 오른쪽에 표시합니다.
+show_ship_tech_indicators = true
+
 # Subgroup: HUD
 # -------------
 
-# HUD 표시 모드: auto, show 또는 hide.
+# HUD 표시 모드: auto, always 또는 never.
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_field_training = "auto"
 
-# HUD 표시 모드: auto, show 또는 hide.
+# HUD 표시 모드: auto, always 또는 never.
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_missions = "auto"
 
-# HUD 표시 모드: auto, show 또는 hide.
+# HUD 표시 모드: auto, always 또는 never.
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_outposts = "auto"
 
-# HUD 표시 모드: auto, show 또는 hide.
+# HUD 표시 모드: auto, always 또는 never.
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
@@ -912,37 +1002,84 @@ hud_q_trials = "auto"
 # Subgroup: 옵션
 # ------------
 
-# Add search and Hide max filtering to the Artifact Gallery.
+# 세션을 시작할 때 유물 갤러리의 최대 숨기기를 켭니다.
+artifact_hide_max_default_on = false
+
+# 유물 갤러리에 검색창과 최대 숨기기 필터를 추가합니다.
 artifact_search = true
+
+# 받은 편지함의 전투 보고서에 검색창을 추가합니다.
+battlelog_search = true
 
 # 유물 갤러리의 모두 교환 버튼을 숨깁니다.
 disable_exchange_all = false
 
-# Add a search box to filter owned exocomps by name.
+# 보유한 엑소콤프 검색창을 추가합니다.
 exocomp_search = true
 
 # 지원되는 화면에서 검색창을 선택하는 단축키를 활성화합니다.
 focus_search = true
 
-# Show the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
+# 금지된 기술 상세 정보에 장착한 함선의 이름을 표시합니다.
 forbidden_tech_ship_name = true
 
 # 화물 유효 소수 자릿수를 사용하여 축약된 화물 수치를 표시합니다.
 format_cargo_values = true
 
-# Show below-decks officers on scans, battle reports and the ship screen, plus Forbidden Tech and Chaos Tech for both sides in battle reports.
+# 스캔, 전투 보고서, 함선 화면에 하부갑판 장교를 표시하고, 전투 보고서에 양측의 금지된 기술과 카오스 테크도 함께 표시합니다.
 lower_decks = true
 
-# 하부 갑판 능력 기준의 장교 정렬 옵션을 복원합니다.
+# 아바타 선택 화면에서 새 아바타, 테두리, 플레이어 칭호를 먼저 보여 줍니다.
+new_cosmetics_first = true
+
+# 장교 배치 목록에서 우주에 있는 함선이나 원정대에 있는 장교를 흐리게 표시합니다.
+officer_grey_unavailable = true
+
+# 장교 화면에 완전히 강화한 장교를 숨기는 최대 숨기기 확인란을 추가합니다.
+officer_hide_max = true
+
+# 세션을 시작할 때 장교 화면의 최대 숨기기를 켭니다.
+officer_hide_max_default_on = false
+
+# 장교 프리셋에 프리셋, 시너지, 장교 이름으로 찾는 검색창을 추가합니다.
+officer_preset_search = true
+
+# 장교 배치 화면에 승무원을 비우는 버튼과, 이름 필터 옆에 필터 전체를 지우는 버튼을 추가합니다.
+officer_reset_buttons = true
+
+# 하부갑판 능력 기준의 장교 정렬 옵션을 복원합니다.
 officer_sort = true
 
-# Add a Can build checkbox to hide ship hulls without all required blueprints.
+# 오른쪽 궤도 메뉴의 은하 버튼이 하는 일입니다. 게임은 게임 자체의 은하 버튼처럼, 모드는 은하 단축키(G)처럼 작동합니다.
+#   "game" - Same as the game's own Galaxy button: show the galaxy around the system you are viewing
+#   "mod" - Same as the mod's Galaxy shortcut (G): return to your last Galaxy view
+orbit_galaxy_button = "game"
+
+# 동맹과 받은 편지함 버튼을 바로가기 고리를 여는 버튼 하나로 바꿉니다.
+orbit_menu_left = true
+
+# 항성계, 은하, 스테이션 버튼을 보기 고리를 여는 버튼 하나로 바꿉니다.
+orbit_menu_right = true
+
+# 설계도가 모자란 함선을 숨기는 건조 가능 확인란을 추가합니다.
 ship_can_build = true
 
-# Add a search box to filter store offers by name.
+# 세션을 시작할 때 함선 건조의 건조 가능을 켭니다.
+ship_can_build_default_on = false
+
+# 스테이션 외부 보기에서 각 건선거의 레벨 뒤에 도크 글자를 표시합니다.
+show_dock_letters = true
+
+# 선택한 헤이븐 건물의 이름을 행동 버튼 위에 표시합니다.
+show_haven_building_name = true
+
+# 세력 상점의 평판 창에서 연방, 클링온, 로뮬란을 먼저, 그다음 진행 중인 세력, 마지막으로 완료한 세력을 이름순으로 보여 줍니다.
+sort_faction_reputation = true
+
+# 상점에 검색창을 추가합니다.
 store_search = true
 
-# Add a search box to filter Forbidden Tech and Chaos Tech by name.
+# 금지된 기술과 카오스 테크를 이름으로 검색할 수 있는 검색창을 추가합니다.
 tech_search = true
 
 # Subgroup: 미리보기
@@ -957,22 +1094,28 @@ disable_preview_locate = false
 # 함선 또는 노드 미리보기 표시 중 귀환을 차단합니다.
 disable_preview_recall = false
 
-# 숫자 증가 애니메이션 없이 화물 사용량과 용량을 즉시 표시합니다. 변경 후 재시작하세요. Windows 클라이언트 263 전용이며 다른 빌드는 기본 동작을 유지합니다.
+# 화물 사용량과 용량을 숫자가 올라가는 애니메이션 없이 바로 표시합니다. 변경 후 재시작하세요. Windows 클라이언트 263에서만 적용되며 다른 빌드는 기본 동작을 유지합니다.
 instant_cargo_counter = true
 
-# true로 설정하면 선택한 함선/스테이션의 보상을 항상 표시합니다.
+# ⚠️ 실험 기능: 플레이어 화물이 열리면 다른 플레이어가 점유한 채굴 노드를 살펴보기 시작합니다.
+mining_preview_auto_open = true
+
+# ⚠️ 실험 기능: 화물, 함선 전력, 채굴 카드 순서로 보여 줍니다. 끄면 앞의 두 가지가 바뀝니다.
+mining_preview_cargo_first = true
+
+# 선택한 함선/스테이션의 보상을 항상 표시합니다.
 show_armada_cargo = true
 
-# true로 설정하면 선택한 함선/스테이션의 보상을 항상 표시합니다.
+# 선택한 함선/스테이션의 보상을 항상 표시합니다.
 show_cargo_default = true
 
-# true로 설정하면 선택한 함선/스테이션의 보상을 항상 표시합니다.
+# 선택한 함선/스테이션의 보상을 항상 표시합니다.
 show_hostile_cargo = true
 
-# true로 설정하면 선택한 함선/스테이션의 보상을 항상 표시합니다.
+# 선택한 함선/스테이션의 보상을 항상 표시합니다.
 show_player_cargo = true
 
-# true로 설정하면 선택한 함선/스테이션의 보상을 항상 표시합니다.
+# 선택한 함선/스테이션의 보상을 항상 표시합니다.
 show_station_cargo = true
 
 #  <[==============================================]>
@@ -990,79 +1133,85 @@ show_station_cargo = true
 # Subgroup: 데이터
 # -------------
 
-# Sync alliance data.
+# 동맹 데이터를 동기화합니다.
 alliance = false
 
-# 원정 팀 임무 데이터를 동기화할지 설정합니다.
+# 원정 팀 배정 데이터를 동기화합니다.
 away_assignments = false
 
-# 전투 기록을 동기화할지 설정합니다.
+# 전투 기록을 동기화합니다.
 battlelogs = false
 
-# 버프 데이터를 동기화할지 설정합니다.
+# 버프 데이터를 동기화합니다.
 buffs = false
 
-# 건물 데이터를 동기화할지 설정합니다.
+# 건물 데이터를 동기화합니다.
 buildings = false
 
-# Sync fleet deployment data.
+# 게임에 표시되는 진행 중인 이벤트, 내 진행 상황, 이벤트 텍스트, 보상 상자의 내용을 동기화합니다. 모드 1.1.11 이상이 필요합니다.
+events = false
+
+# 함대 배치 데이터를 동기화합니다.
 fleets = false
 
-# 헤이븐 데이터를 동기화할지 설정합니다.
+# 헤이븐 데이터를 동기화합니다.
 haven = false
 
-# 인벤토리 데이터를 동기화할지 설정합니다.
+# 인벤토리 데이터를 동기화합니다.
 inventory = false
 
-# 작업 데이터를 동기화할지 설정합니다.
+# 작업 데이터를 동기화합니다.
 jobs = false
 
-# Sync mission acceptance requirement data.
+# 미션 수락 조건 데이터를 동기화합니다.
 mission_requirements = false
 
-# 임무 데이터를 동기화할지 설정합니다.
+# 미션 데이터를 동기화합니다.
 missions = false
 
-# 보유 장교 데이터를 동기화할지 설정합니다.
+# 보유 장교 데이터를 동기화합니다.
 officers = false
 
-# Sync your own player profile (level, XP, power, Haven unlocked), never other players. Requires mod 1.1.10 or newer.
+# 본인의 플레이어 프로필(레벨, 경험치, 전투력, 헤이븐 잠금 해제 여부)만 동기화하며 다른 플레이어 정보는 수집하지 않습니다. 모드 1.1.10 이상이 필요합니다.
 profile = false
 
-# 연구 데이터를 동기화할지 설정합니다.
+# 연구 데이터를 동기화합니다.
 research = false
 
-# 자원 데이터를 동기화할지 설정합니다.
+# 자원 데이터를 동기화합니다.
 resources = false
 
-# 보유 함선 데이터를 동기화할지 설정합니다.
+# 보유 함선 데이터를 동기화합니다.
 ships = false
 
-# 슬롯 데이터를 동기화할지 설정합니다.
+# 슬롯 데이터를 동기화합니다.
 slots = false
 
-# Sync bundles from the refining and alliance tournament stores.
+# 정제소 및 동맹 토너먼트 상점의 번들을 동기화합니다.
 store_bundles = false
 
-# Sync faction store offer data. Requires mod 1.1.10 or newer.
+# 진영 상점 상품 데이터를 동기화합니다. 모드 1.1.10 이상이 필요합니다.
 store_offers = false
 
-# Sync refining store purchase results, including bulk orders. Only bundles received in the same session are recorded; retries can repeat a record.
+# 대량 구매를 포함한 정제소 상점 구매 결과를 동기화합니다. 같은 세션에서 수령한 번들만 기록되며, 재시도 시 동일 기록이 중복될 수 있습니다.
 store_orders = false
 
-# 보유 중인 금지된 기술 데이터를 동기화할지 설정합니다.
+# 보유한 금지된 기술 데이터를 동기화합니다.
 tech = false
 
-# 특성 데이터를 동기화할지 설정합니다.
+# 내 연맹이 보유하거나 점령 중인 영토의 행성계, 등급, 주간 점령 시간대, 마지막 점령 시간대를 동기화합니다. 다른 연맹의 정보는 포함하지 않습니다. 모드 1.1.11 이상이 필요합니다.
+territories = false
+
+# 특성 데이터를 동기화합니다.
 traits = false
 
 # Subgroup: 진단
 # ------------
 
-# 동기화 디버그를 활성화할지 설정합니다. 동기화 로그가 필요합니다.
+# 동기화 디버그를 활성화합니다. 동기화 로그가 필요합니다.
 debug = false
 
-# 동기화 로그를 활성화할지 설정합니다.
+# 동기화 로그를 활성화합니다.
 logging = false
 
 # Subgroup: 호스트
@@ -1074,10 +1223,10 @@ proxy = ""
 # Subgroup: 네트워크
 # --------------
 
-# 캐시된 항목을 유지할 시간입니다 (ms).
+# 조회한 플레이어 및 연맹 이름을 캐시에 유지할 시간입니다(초).
 resolver_cache_ttl = 300
 
-# SSL 인증서를 확인할지 설정합니다.
+# SSL 인증서를 확인합니다.
 verify_ssl = true
 
 #  <[==============================================]>

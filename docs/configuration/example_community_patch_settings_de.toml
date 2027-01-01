@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   Erstellt am 2026-12-09T15:35:02.567Z
+#   Erstellt am 2027-01-01T09:19:37.691Z
 #
 #   Diese Konfigurationsdatei wurde von https://modconfig.pages.dev erstellt
 #   und wird ohne Gewähr bereitgestellt. Bei Problemen mit dem STFC Community Mod,
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   Die heutige Konfigurationsdatei wird Ihnen präsentiert vom Buchstaben F und der Zahl 5
+#   Die heutige Konfigurationsdatei wird Ihnen präsentiert vom Buchstaben P und der Zahl 6
 #
 
 #  <[=======================================]>
@@ -43,10 +43,13 @@ alert_armada_created = "none"
 # Optional notification sound; none disables the alert. Requires Toast Banner Hooks.
 alert_defeat = "none"
 
+# Optionaler Ton bei einer neuen privaten Nachricht von einem nicht stummgeschalteten Absender. Benötigt Chat Patches.
+alert_private_message = "none"
+
 # Optional notification sound; none disables the alert. Requires Toast Banner Hooks.
 alert_victory = "none"
 
-# Comma-separated audio event names to suppress; leave blank to allow all audio events
+# Comma-separated audio event names to suppress; use all to suppress every event, or leave blank to allow all audio events
 disabled_events = ""
 
 # Write audio event names to the trace log for troubleshooting
@@ -83,8 +86,8 @@ assets_url_override = ""
 # Diesen Abschnitt ignorieren; nur für Entwickler
 settings_url = ""
 
-# Subgroup: General
-# -----------------
+# Subgroup: Allgemein
+# -------------------
 
 # Write the client protobuf schemas to a file once each time this is enabled.
 dump_proto_schemas = false
@@ -103,7 +106,7 @@ dump_proto_schemas = false
 # Protect and recover Kir’Shara queues after target or address changes.
 kirshara_fixes = true
 
-# Enable navigation mouse button support on macOS.
+# Nutzt die Navigationstasten der Maus unter macOS.
 macos_navigation_mouse = false
 
 # Only allow the primary action when the selected target is visible in the current view.
@@ -124,19 +127,25 @@ hotkeys_extended = true
 # Soll die Warteschlange standardmäßig aktiviert sein, wenn das Kir'Shara-Artefakt vorhanden ist?
 queue_enabled = true
 
+# Zeigt den spieleigenen Eintrag zum Ändern der Kürzel in den Einstellungen, auch wenn die Mod-Kürzel in Gebrauch sind.
+show_modify_shortcuts = false
+
 # Auf true setzen, um die Hotkeys von Scopely zu verwenden
 use_scopely_hotkeys = false
 
 # Subgroup: Optionen
 # ------------------
 
-# Experimentelle Funktionen aktivieren
+# Schaltet Funktionen ein, die noch nicht fertig sind und mit ⚠️ EXPERIMENTELL gekennzeichnet sind. Ist dies aus, haben sie keine Wirkung.
 enable_experimental = false
 
-# The repair shortcut also claims free repair speedups and spends speedups down to the free time.
+# Sperrt die Hauptaktion, solange das gewählte Schiff Ziele in der Warteschlange hat. Du kannst weiter Ziele hinzufügen, die Warteschlange leeren und den Warp abbrechen.
+primary_protects_queue = false
+
+# Ist die Reparatur gestartet und Hilfe angefordert, öffnet jeder weitere Druck die Beschleuniger, setzt sie bis zur kostenlosen Restzeit ein und nimmt die kostenlose Reparatur.
 repair_speedups = true
 
-# Save changes made in the in-game Mod settings to the configuration file. When disabled, those changes apply only for the current session.
+# Speichert Änderungen aus den Mod-Einstellungen im Spiel in der Konfigurationsdatei. Wenn aus, gelten sie nur für die aktuelle Sitzung.
 save_settings = false
 
 #  <[=========================================================================================================================================]>
@@ -157,8 +166,14 @@ save_settings = false
 # Frame-rate scaling factor
 fr_scale = 2.0
 
-# Show the remaining Mirror Space time.
+# Zeigt die Restzeit im Spiegeluniversum.
 mirror_space_timer = false
+
+# Ersetzt die Sterne und Nebel hinter einem System durch Schwarz und ein großes, blasses Mod-Logo.
+plain_system_background = false
+
+# Zeigt in der Systemansicht statt des Dockbuchstabens das Kürzel zum Auswählen jedes deiner Schiffe.
+ship_hotkey_badges = true
 
 # Dauer zwischen Übergängen; erhöhen, um Übergänge zu verlangsamen
 transition_time = 0.01
@@ -174,6 +189,9 @@ ui_scale_step = 0.05
 
 # Legt die Skalierung der UI-Objektansichten fest; 1,0 ist der Standardwert
 ui_scale_viewer = 1.2
+
+# Bedeckt den Haven mit Schnee, dazu gefrorenes Wasser, Weihnachtsbäume und fallende Schneeflocken.
+use_haven_winter_theme = true
 
 # Subgroup: Fleet Labels
 # ----------------------
@@ -240,7 +258,7 @@ allow_cursor = true
 # Randlosen Vollbildmodus erlauben; zum Deaktivieren auf false setzen
 borderless_fullscreen = true
 
-# Keep the system camera free when selecting a target. Requires mod 1.1.10 or newer.
+# ⚠️ EXPERIMENTELL: Lässt die Systemkamera frei, wenn du ein Ziel auswählst.
 disable_target_camera_lock = false
 
 # Freie Größenänderung erlauben; zum Deaktivieren auf false setzen
@@ -258,7 +276,7 @@ use_presets_as_default = true
 # Auf 0,0 setzen, um den benutzerdefinierten Zoom zu deaktivieren; andernfalls das System mit dem angegebenen Zoom öffnen
 default_system_zoom = 1750.0
 
-# Galaxy-view panning speed multiplier.
+# Multiplikator für das Schwenken in der Galaxieansicht.
 galaxy_pan_speed = 1
 
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.
@@ -267,7 +285,7 @@ haven_zoom = 4000.0
 # Station-interior zoom-out multiplier; 1 preserves native behavior. Default 2.
 interior_zoom_scale = 2.0
 
-# System-view panning speed multiplier.
+# Multiplikator für das Schwenken in der Systemansicht.
 system_pan_speed = 1
 
 # Zoom-Voreinstellung F1 für die Systemansicht
@@ -314,6 +332,9 @@ artifactexchangehooks = true
 artifactsearchhooks = true
 audioeventhooks = true
 
+# Enable searching the Inbox's battle reports.
+battlelogsearchhooks = true
+
 # Buff-Korrekturen aktivieren
 bufffixhooks = true
 
@@ -325,12 +346,18 @@ chatpatches = true
 # Enable chat player-title visibility hooks.
 chattitledisplayhooks = true
 
+# Enable listing new avatars, frames and player titles first.
+cosmeticsorthooks = true
+
 # Aktiviert das fraktionsweise Sammeln von Belohnungen für tägliche Ziele
 dailyfactionbulkclaimhooks = true
 doubleclickassignshiphooks = true
 
 # Enable searching owned exocomps by name.
 exocompsearchhooks = true
+
+# Enable sorting the faction store's reputation popup.
+factionreputationhooks = true
 forbiddentechconfirmhooks = true
 
 # Enable the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
@@ -340,8 +367,14 @@ galacticanomalytimerhooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
+# Enable the hooks that find the selected Haven building's action arc.
+havenbuildingnamehooks = true
+
 # Enable Haven help-history ordering hooks.
 havenhistoryhooks = true
+
+# Enable the hook that keeps the loading screen until the Haven's roads and winter theme are ready.
+haventhemeloadinghooks = true
 
 # Enable Haven zoom hooks.
 havenzoomhooks = true
@@ -363,7 +396,22 @@ missionhudtweakshooks = true
 # Enable the in-game Mod settings panel.
 nativesettingshooks = true
 objecttracker = true
+
+# Enable the Hide max filter on the Officers screen.
+officerhidemaxhooks = true
+
+# Enable searching Officer Presets.
+officerpresetsearchhooks = true
+
+# Enable the reset buttons on Assign Officers.
+officerresethooks = true
 officersorthooks = true
+
+# Enable fading unavailable officers on Assign Officers.
+officerunavailablehooks = true
+
+# Enable the hooks for own-fleet OPC highlighting and mining estimates.
+opcindicatorhooks = true
 panhooks = true
 
 # SHIFT+click a fleet dock ship tile to pin or unpin it; updates pinned ships.
@@ -381,8 +429,14 @@ queueaddressguardhooks = true
 # Enable automatic confirmation of the Excelsior Decloaking Deflector when configured.
 revealconfirmhooks = true
 
+# Enable the equipped technology icons on Swap Ship tiles.
+shiptechindicatorhooks = true
+
 # Enable searching store offers by name.
 storesearchhooks = true
+
+# Enable streamer mode's hooks.
+streamermodehooks = true
 syncpatches = true
 
 # Enable searching Forbidden Tech and Chaos Tech by name.
@@ -475,24 +529,6 @@ select_ship7 = "7"
 # Siehe select_timer
 select_ship8 = "8"
 
-# Subgroup: Bewegung und Suche
-# ----------------------------
-
-# Bewegt den Bildschirm nach unten
-move_down = "S|DOWN"
-
-# Bewegt den Bildschirm nach links
-move_left = "A|LEFT"
-
-# Bewegt den Bildschirm nach rechts
-move_right = "D|RIGHT"
-
-# Bewegt den Bildschirm nach oben
-move_up = "W|UP"
-
-# Zeigt den Lesezeichen-Suchbildschirm an
-show_lookup = "L"
-
 # Subgroup: Tastenkürzel-Hauptschalter und Protokolle
 # ---------------------------------------------------
 
@@ -532,6 +568,24 @@ set_hotkeys_enabled = "CTRL-ALT-="
 # Tastenkürzel-Hinweise ein- oder ausblenden
 toggle_shortcut_hints = "HOME"
 
+# Subgroup: Bewegung und Suche
+# ----------------------------
+
+# Bewegt den Bildschirm nach unten
+move_down = "S|DOWN"
+
+# Bewegt den Bildschirm nach links
+move_left = "A|LEFT"
+
+# Bewegt den Bildschirm nach rechts
+move_right = "D|RIGHT"
+
+# Bewegt den Bildschirm nach oben
+move_up = "W|UP"
+
+# Zeigt den Lesezeichen-Suchbildschirm an
+show_lookup = "L"
+
 # Subgroup: Warteschlange und Primäraktion
 # ----------------------------------------
 
@@ -549,6 +603,9 @@ action_secondary = "TAB|MOUSE4"
 
 # V oder Maus2
 action_view = "V|MOUSE2"
+
+# ⚠️ EXPERIMENTELL: Schaltet zwischen einem besetzten Knoten, seinem Schiff und dessen Fracht um. Leer lassen, um der Taste für die Belohnungsansicht zu folgen; NONE hebt die Belegung auf.
+# cycle_mining_preview = "V|MOUSE2"
 
 # Erfordert das Kir'Shara-Artefakt
 toggle_queue = "CTRL-Q"
@@ -792,7 +849,7 @@ reverse_haven_history = true
 # Subgroup: Auto Confirm
 # ----------------------
 
-# Automatically confirm the max-level warning when contributing to an alliance that has reached level 60. Requires mod 1.1.10 or newer.
+# Überspringt die Warnung zur Maximalstufe beim Beitrag zur Allianz.
 auto_confirm_alliance_contribution = false
 
 # Stufen- und Rangverbesserungen für Verbotene Technologie automatisch bestätigen
@@ -816,6 +873,9 @@ instant_warp_auto_jump = ""
 # Comma-separated ship hull names to always regular warp; use "*" for all ships or leave blank for none
 instant_warp_auto_warp = ""
 
+# Springt ohne Nachfrage, wenn der Warp mindestens so viele Sekunden dauern würde; 0 schaltet dies aus. Schiffe in den Schiffslisten folgen ihrer Liste. Für kürzere Warps und nicht mögliche oder bezahlbare Sprünge gilt die automatische Bestätigung des sofortigen Warps.
+instant_warp_jump_after = 0
+
 # Subgroup: Banner
 # ----------------
 
@@ -828,10 +888,10 @@ notify_banner_types = ""
 # Subgroup: Chat
 # --------------
 
-# Open alliance side chat once per login, after station and chat initialization, section completion, and three continuous seconds of readiness. Requires mod 1.1.10 or newer.
+# Öffnet den Allianz-Seitenchat einmal pro Anmeldung.
 auto_open_chat = false
 
-# Initial side-chat width in canvas units; 0 preserves the native width. Positive values are clamped to available space and the minimum width. Requires mod 1.1.10 or newer.
+# Die anfängliche Breite des Seitenchats. Null behält die des Spiels.
 default_chat_width = 0
 
 # Auf true setzen, um den Galaxie-Chat aus dem Spiel zu entfernen
@@ -840,8 +900,26 @@ disable_galaxy_chat = false
 # Auf true setzen, um den Schleier-Chat aus dem Spiel zu entfernen
 disable_veil_chat = false
 
+# Blendet die Schaltfläche für Allianz-Rundrufe im Seitenchat aus. Im Vollbildchat bleibt sie.
+hide_broadcast_button = true
+
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Kürzt im Streamer-Modus die Namen im Chat geteilter Lesezeichen auf den ersten Buchstaben.
+streamer_hide_bookmarks = true
+
+# Zeigt im Streamer-Modus nur die ersten und letzten Zeichen deiner Spieler-ID. Kopieren kopiert weiterhin die ganze ID.
+streamer_hide_player_id = true
+
+# Zeigt im Streamer-Modus „Verborgen“ anstelle von Name und Stufe des Systems im HUD.
+streamer_hide_system = true
+
+# Verhindert im Streamer-Modus, dass sich der Allianz-Seitenchat beim Anmelden öffnet.
+streamer_keep_chat_closed = true
+
+# Verbirgt, was Zuschauern verrät, wer und wo du bist. Die Streamer-Einstellungen legen fest, was.
+streamer_mode = false
 
 # Subgroup: Chest Purchases
 # -------------------------
@@ -879,31 +957,43 @@ dock_syncmanagement = true
 # Ein Schiff im Flottenmanagement-Dock doppelklicken, um es direkt zuzuweisen, statt es auszuwählen und anschließend auf Zuweisen zu klicken
 double_click_to_assign_ship = false
 
+# Zeigt, wann ein Abbauschiff die geschützte Kapazität übersteigt oder den Knoten sicher abschließt.
+fleet_hud_opc_eta = true
+
+# Hebt deine Schiffe im Einsatz hervor, wenn ihre Fracht die geschützte Kapazität übersteigt.
+highlight_opc_fleets = true
+
 # Kommagetrennte Schiffsnamen, die im Flottenmanagement-Dock immer zuerst angezeigt werden; angeheftete Schiffe behalten die aktive Sortierreihenfolge bei
 pinned_ships = ""
+
+# Legt beim Schiffstausch einen dunklen Hintergrund hinter die Technologiesymbole.
+show_ship_tech_indicator_backgrounds = false
+
+# Zeigt beim Schiffstausch die ausgerüstete verbotene Technologie links und Chaostechnologie rechts.
+show_ship_tech_indicators = true
 
 # Subgroup: HUD
 # -------------
 
-# HUD visibility mode: auto, show, or hide
+# HUD visibility mode: auto, always, or never
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_field_training = "auto"
 
-# HUD visibility mode: auto, show, or hide
+# HUD visibility mode: auto, always, or never
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_missions = "auto"
 
-# HUD visibility mode: auto, show, or hide
+# HUD visibility mode: auto, always, or never
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
 hud_outposts = "auto"
 
-# HUD visibility mode: auto, show, or hide
+# HUD visibility mode: auto, always, or never
 #   "auto" - Use the game's default visibility behaviour
 #   "always" - Always show this HUD item
 #   "never" - Always hide this HUD item
@@ -912,37 +1002,84 @@ hud_q_trials = "auto"
 # Subgroup: Options
 # -----------------
 
-# Add search and Hide max filtering to the Artifact Gallery.
+# Das Kästchen Max ausblenden in der Artefaktgalerie ist zu Beginn jeder Sitzung angehakt.
+artifact_hide_max_default_on = false
+
+# Ergänzt die Artefaktgalerie um ein Suchfeld und den Filter Max ausblenden.
 artifact_search = true
+
+# Ergänzt die Kampfberichte im Posteingang um ein Suchfeld.
+battlelog_search = true
 
 # Hide the Exchange All button in the Artifact Gallery
 disable_exchange_all = false
 
-# Add a search box to filter owned exocomps by name.
+# Ergänzt ein Suchfeld für eigene Exocomps.
 exocomp_search = true
 
 # Enable the shortcut that focuses the search box on supported screens
 focus_search = true
 
-# Show the equipped ship name in Forbidden Tech details. Requires mod 1.1.10 or newer.
+# Zeigt den Namen des ausgerüsteten Schiffs in den Details verbotener Technologie.
 forbidden_tech_ship_name = true
 
 # Format abbreviated cargo values using Cargo Significant Decimals
 format_cargo_values = true
 
-# Show below-decks officers on scans, battle reports and the ship screen, plus Forbidden Tech and Chaos Tech for both sides in battle reports.
+# Zeigt Unterdeck-Offiziere in Scans, Kampfberichten und auf dem Schiffsbildschirm.
 lower_decks = true
+
+# Führt neue Avatare, Rahmen und Spielertitel bei der Avatarauswahl zuerst auf.
+new_cosmetics_first = true
+
+# Blendet in der Offizierszuweisung Offiziere ab, die auf einem Schiff im All oder in einem Außenteam sind.
+officer_grey_unavailable = true
+
+# Ergänzt ein Kästchen Max ausblenden, das voll ausgebaute Offiziere auf dem Offiziersbildschirm ausblendet.
+officer_hide_max = true
+
+# Das Kästchen Max ausblenden auf dem Offiziersbildschirm ist zu Beginn jeder Sitzung angehakt.
+officer_hide_max_default_on = false
+
+# Ergänzt die Offiziersvorlagen um ein Suchfeld für Vorlagen-, Synergie- und Offiziersnamen.
+officer_preset_search = true
+
+# Ergänzt die Offizierszuweisung um Schaltflächen, die die Crew und, neben dem Namensfilter, den ganzen Filter leeren.
+officer_reset_buttons = true
 
 # Restore the Below Deck Ability officer sort option
 officer_sort = true
 
-# Add a Can build checkbox to hide ship hulls without all required blueprints.
+# Was die Galaxie-Schaltfläche im rechten Orbitmenü macht. Spiel: wie die Galaxie-Schaltfläche des Spiels. Mod: wie das Galaxie-Kürzel (G).
+#   "game" - Same as the game's own Galaxy button: show the galaxy around the system you are viewing
+#   "mod" - Same as the mod's Galaxy shortcut (G): return to your last Galaxy view
+orbit_galaxy_button = "game"
+
+# Ersetzt die Schaltflächen für Allianz und Posteingang durch eine, die einen Ring aus Kürzeln öffnet.
+orbit_menu_left = true
+
+# Ersetzt die Schaltflächen für System, Galaxie und Station durch eine, die einen Ring aus Ansichten öffnet.
+orbit_menu_right = true
+
+# Ergänzt ein Kästchen Baubar, das Schiffe ohne vollständige Baupläne ausblendet.
 ship_can_build = true
 
-# Add a search box to filter store offers by name.
+# Das Kästchen Baubar im Schiffsbau ist zu Beginn jeder Sitzung angehakt.
+ship_can_build_default_on = false
+
+# Zeigt in der Außenansicht der Station den Dockbuchstaben hinter der Stufe jedes Trockendocks.
+show_dock_letters = true
+
+# Zeigt den Namen des gewählten Haven-Gebäudes über seinem Aktionsbogen.
+show_haven_building_name = true
+
+# Führt im Ruf-Fenster des Fraktionsladens zuerst Föderation, Klingonen und Romulaner auf, dann noch nicht abgeschlossene Fraktionen, dann abgeschlossene nach Namen.
+sort_faction_reputation = true
+
+# Ergänzt die Shops um ein Suchfeld.
 store_search = true
 
-# Add a search box to filter Forbidden Tech and Chaos Tech by name.
+# Ergänzt verbotene Technologie und Chaostechnologie um ein Suchfeld.
 tech_search = true
 
 # Subgroup: Vorschauen
@@ -959,6 +1096,12 @@ disable_preview_recall = false
 
 # Show cargo used and capacity immediately instead of counting up. Restart after changing. Windows client 263 only; other builds keep native behavior
 instant_cargo_counter = true
+
+# ⚠️ EXPERIMENTELL: Beginnt den besetzten Abbauknoten eines anderen Spielers zu untersuchen, wenn die Spielerfracht aufgeht.
+mining_preview_auto_open = true
+
+# ⚠️ EXPERIMENTELL: Beginnt mit der Fracht, dann Schiffsstärke, dann die Abbaukarte. Aus tauscht die ersten beiden.
+mining_preview_cargo_first = true
 
 # Auf true setzen, um die Belohnungen für ausgewählte Schiffe/Stationen immer anzuzeigen
 show_armada_cargo = true
@@ -1004,6 +1147,9 @@ buffs = false
 
 # Gebäudedaten synchronisieren?
 buildings = false
+
+# Synchronisiert die laufenden Ereignisse des Spiels, deinen Fortschritt darin, ihre Texte und den Inhalt ihrer Belohnungskisten. Benötigt Mod 1.1.11 oder neuer.
+events = false
 
 # Sync fleet deployment data.
 fleets = false
@@ -1053,6 +1199,9 @@ store_orders = false
 # Daten eigener verbotener Technologien synchronisieren?
 tech = false
 
+# Synchronisiert die Territorien, die deine Allianz hält oder gerade übernimmt: ihre Systeme, Stufe, wöchentliche Übernahmezeiten und die letzte Übernahmezeit. Nichts über andere Allianzen. Benötigt Mod 1.1.11 oder neuer.
+territories = false
+
 # Eigenschaftsdaten synchronisieren?
 traits = false
 
@@ -1074,7 +1223,7 @@ proxy = ""
 # Subgroup: Netzwerk
 # ------------------
 
-# Speicherdauer zwischengespeicherter Einträge (ms)
+# Wie lange aufgelöste Spieler- und Allianznamen zwischengespeichert werden (Sekunden)
 resolver_cache_ttl = 300
 
 # Sollen SSL-Zertifikate überprüft werden?
