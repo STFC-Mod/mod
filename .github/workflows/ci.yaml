@@ -152,7 +152,7 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
       - name: Test
-        run: zig build test-toolchains test-codegen test-il2cpp test-mod test-sync test-launcher test-spud
+        run: zig build test-toolchains test-codegen test-il2cpp test-mod test-sync test-spud
       - name: Keep a failed or cancelled run out of the Zig cache
         if: failure() || cancelled()
         shell: bash
@@ -171,12 +171,12 @@ jobs:
             target: aarch64-macos.14.6
             runner: macos-26
             artifact: macos-arm64-build
-            tests: test-sync test-launcher
+            tests: test-sync
           - arch: x86_64
             target: x86_64-macos.14.6
             runner: macos-26-intel
             artifact: macos-x86_64-build
-            tests: test-sync test-launcher test-spud
+            tests: test-sync test-spud
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -187,17 +187,13 @@ jobs:
         run: python3 scripts/stamp-version-hash.py "${{ github.sha }}"
       - name: Build and test
         run: |
-          zig build install launcher test-toolchains test-codegen test-deps test-il2cpp test-mod ${{ matrix.tests }} \
+          zig build install test-toolchains test-codegen test-deps test-il2cpp test-mod ${{ matrix.tests }} \
             -Dtarget=${{ matrix.target }} -Doptimize=ReleaseFast -Dstrip=true -Dtest-optimize=Debug --summary all
       - name: Verify portable linkage
         run: |
-          scripts/check-mac-linkage.sh zig-out/macOSLauncher.app/Contents/MacOS/macOSLauncher \
-            zig-out/bin/stfc-community-mod-loader zig-out/lib/libstfc-community-mod.dylib
-      # The install prefix as scripts/assemble-mac-app.sh expects it.
+          scripts/check-mac-linkage.sh zig-out/bin/stfc-community-mod-loader zig-out/lib/libstfc-community-mod.dylib
       - name: Package intermediate build
-        run: |
-          tar -cf macos-${{ matrix.arch }}-build.tar -C zig-out \
-            macOSLauncher.app bin/stfc-community-mod-loader lib/libstfc-community-mod.dylib
+        run: tar -cf macos-${{ matrix.arch }}-build.tar -C zig-out lib/libstfc-community-mod.dylib
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: ${{ matrix.artifact }}
@@ -270,20 +266,17 @@ jobs:
             tar -xf ".artifacts/$arch/macos-$arch-build.tar" -C "zig-out/staging/$arch"
           done
 
-      - name: Assemble universal app bundle
-        run: |
-          scripts/assemble-mac-app.sh "zig-out/staging/STFC Community Mod.app" \
-            zig-out/staging/arm64 zig-out/staging/x86_64
-
-      - name: Verify universal binaries
+      - name: Assemble universal library
         run: |
           set -euo pipefail
-          APP="zig-out/staging/STFC Community Mod.app"
-          for binary in MacOS/macOSLauncher stfc-community-mod-loader libstfc-community-mod.dylib; do
-            archs="$(lipo -archs "$APP/Contents/$binary")"
-            echo "$binary: $archs"
-            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
-          done
+          LIBRARY=zig-out/staging/libstfc-community-mod.dylib
+          lipo -create zig-out/staging/{arm64,x86_64}/lib/libstfc-community-mod.dylib -output "$LIBRARY"
+          scripts/check-mac-linkage.sh "$LIBRARY"
+          codesign --force --sign - "$LIBRARY"
+          codesign --verify --strict "$LIBRARY"
+          archs="$(lipo -archs "$LIBRARY")"
+          echo "$archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
 
       - name: Install packaging tools
         shell: bash
@@ -296,28 +289,16 @@ jobs:
           # Keep the fallback so the workflow remains robust if the
           # runner image changes later.
           command -v zstd >/dev/null 2>&1 || brew install zstd
-          command -v create-dmg >/dev/null 2>&1 || brew install create-dmg
 
       - name: Package macOS mod archive
         run: |
           set -euo pipefail
           mkdir -p stfc-community-mod-macos-universal
-          tar -cf - -C "zig-out/staging/STFC Community Mod.app/Contents" libstfc-community-mod.dylib \
+          tar -cf - -C zig-out/staging libstfc-community-mod.dylib \
             | zstd -15 -T0 -o stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst
           shasum -a 256 stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst \
             | awk '{print $1}' \
             > stfc-community-mod-macos-universal/stfc-community-mod-macos-universal.tar.zst.sha256
-
-      - name: Create installer
-        run: scripts/create-mac-dmg.sh "zig-out/staging/STFC Community Mod.app" stfc-community-mod-installer.dmg
-
-      - name: Upload installer
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name: stfc-community-mod-installer
-          path: stfc-community-mod-installer.dmg
-          compression-level: 0
-          if-no-files-found: error
 
       - name: Upload macOS mod archive
         uses: actions/upload-artifact@v7.0.1

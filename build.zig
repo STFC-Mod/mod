@@ -1,4 +1,4 @@
-//! Build graph for the mod, its native test fixtures, and the macOS launcher.
+//! Build graph for the mod and its native test fixtures.
 //!
 //!   zig/ctx.zig         per-target compile rules (Ctx), library handles (Lib), shared options
 //!   zig/compat.zig      std.Build differences between Zig 0.16 and 0.17
@@ -6,7 +6,6 @@
 //!   zig/deps.zig        third-party C and C++ libraries
 //!   zig/protobuf.zig    protobuf-lite, Abseil, and generated game messages
 //!   zig/mod.zig         IL2CPP and Unity libraries, the mod, platform entry points, macos-universal
-//!   zig/launcher.zig    the Swift launcher app
 //!   zig/tests.zig       native fixtures and the dependency smoke test
 //!   zig/tools/          host programs the build runs
 const std = @import("std");
@@ -17,7 +16,6 @@ const OptimizeMode = @import("zig/ctx.zig").OptimizeMode;
 const Options = @import("zig/ctx.zig").Options;
 const globFiles = @import("zig/ctx.zig").globFiles;
 const deps = @import("zig/deps.zig");
-const launcher = @import("zig/launcher.zig");
 const mod = @import("zig/mod.zig");
 const protobuf = @import("zig/protobuf.zig");
 const tests = @import("zig/tests.zig");
@@ -69,7 +67,6 @@ pub fn build(b: *std.Build) void {
     const cpr = deps.cpr(ctx, curl);
     const unity = mod.unity(ctx, il2cpp, spud);
     mod.add(ctx, &.{ il2cpp, unity, spdlog, spud, proto, proto_runtime, cpr, curl, toml, deps.nlohmannJson(ctx) });
-    launcher.add(ctx);
     tests.addDependencySmoke(ctx, &.{ proto, proto_runtime, cpr, curl, zlib });
 
     // Build one dependency in isolation, to check a pin bump or a cross-compile without the mod.

@@ -34,14 +34,19 @@ To verify an attested download, see [Windows DLL verification](WINDOWS_DLL_PROVE
 Current source builds require **macOS 14.6 or later**.
 Check the requirements of the release you download.
 
-1. Download `stfc-community-mod-installer.dmg`.
-2. Open the DMG and drag **STFC Community Mod** to **Applications**.
-3. Open **STFC Community Mod**. If macOS blocks the app, use **System Settings > Privacy & Security > Open Anyway**.
-4. Start the game from this launcher. If prompted, let it re-sign the game to add the entitlements needed by the mod.
-5. To change the defaults, follow [Change settings](#change-settings).
+1. Download the macOS `.dmg` from the [launcher releases](https://github.com/STFC-Mod/launcher/releases/latest).
+2. Open the DMG and drag **STFC Community Mod Launcher** to **Applications**.
+3. Open **STFC Community Mod Launcher**. If macOS blocks the app, use **System Settings > Privacy & Security > Open Anyway**.
+4. Choose your game folder when asked, then click **Update Mod** to download the mod.
+5. Start the game from **Play**. Use **Config** to change the mod settings.
 
 Use the Community Mod launcher each time. Starting the game from the official launcher does not load the mod.
-A game update can remove the required entitlements, so the Community Mod launcher may ask to re-sign it again.
+
+The older **STFC Community Mod** app is no longer released and does not update itself. To move to the new launcher:
+
+1. To keep your settings, copy `community_patch_settings.toml` from `~/Library/Preferences/com.stfcmod.startrekpatch`
+   into the game folder before you first open the new launcher. Its setup then offers to import the file.
+2. Install the new launcher, then delete **STFC Community Mod** from **Applications**.
 
 ## Install under Wine
 
@@ -97,7 +102,7 @@ Start with the log and runtime values.
 | Problem | Check |
 | --- | --- |
 | No mod log on Windows | Put `version.dll` beside the running game's `prime.exe`. Check **Properties > General > Unblock** on the DLL. |
-| Mod does not load on macOS | Start the game through **STFC Community Mod** and accept its entitlement repair prompt. |
+| Mod does not load on macOS | Start the game through **STFC Community Mod Launcher**, and click **Update Mod** there first. |
 | Mod does not load under Wine | Set the `version` DLL override to `n,b`. |
 | A setting has no effect | Check its section, spelling, and value type. Compare `community_patch_runtime.vars` and read the log for parse errors. |
 
@@ -116,6 +121,6 @@ In Finder, press `Command-Shift-G` and enter:
 ~/Library/Preferences/com.stfcmod.startrekpatch
 ```
 
-This works even when Finder hides `Library`. If the launcher shows **Game not installed** and game version `00`, it cannot read the game's install path or version. Reinstall the game with the official Scopely launcher, then open the Community Mod launcher again. You do not need to reinstall the mod launcher.
+This works even when Finder hides `Library`. The new launcher keeps its settings elsewhere: use its **Config** button to change them.
 
 For further help, use the [Discord server](https://discord.gg/PrpHgs7Vjs).
