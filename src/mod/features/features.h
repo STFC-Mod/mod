@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 struct ButtonAndTextOptionWidget;
 struct NavigationZoom;
@@ -138,6 +139,9 @@ extern const Feature kFleetLabels;
 void FleetLabelsFollowDepth(NavigationZoom* zoom, NodeDepth depth);
 void FleetLabelsAfterZoom(NavigationZoom* zoom);
 
+// fleet_notifications.cc
+extern const Feature kFleetNotifications;
+
 // opc_indicators.cc
 extern const Feature kOpcIndicators;
 
@@ -254,6 +258,9 @@ bool PressOneClickSpeedup();
 
 // toasts.cc
 extern const Feature kToasts;
+#if _WIN32
+void ShowWindowsNotification(std::string_view title, const std::string& body);
+#endif
 // A battle's names as its toast shows them: an NPC or marauder's name from its localization id, and a hull's name.
 // Empty for an id of 0.
 struct BattleResultHeader;

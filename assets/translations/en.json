@@ -410,6 +410,30 @@
         "label": "Missions",
         "help": "When the Missions HUD button shows."
       },
+      "notify_fleet_arrived_in_system": {
+        "label": "System arrival",
+        "help": "Send a desktop notification when one of your ships enters a system after warp."
+      },
+      "notify_fleet_arrived_at_destination": {
+        "label": "Destination reached",
+        "help": "Send a desktop notification when one of your ships finishes its impulse trip in space."
+      },
+      "notify_fleet_started_mining": {
+        "label": "Mining started",
+        "help": "Send a desktop notification when one of your ships starts mining."
+      },
+      "notify_fleet_docked": {
+        "label": "Ship docked",
+        "help": "Send a desktop notification when one of your ships returns to your station."
+      },
+      "notify_fleet_repair_complete": {
+        "label": "Repair complete",
+        "help": "Send a desktop notification when one of your ships finishes repairs."
+      },
+      "notify_fleet_miner_opc": {
+        "label": "Miner over protected cargo",
+        "help": "Send a desktop notification when a mining ship crosses its protected cargo limit."
+      },
       "disabled_banner_types": {
         "help": "On hides this type of banner."
       },
@@ -593,6 +617,30 @@
       "alert_armada_battle_lost": {
         "label": "Armada defeat sound",
         "help": "The sound played for an Armada defeat."
+      },
+      "alert_fleet_arrived_in_system": {
+        "label": "System arrival sound",
+        "help": "Play a sound when one of your ships enters a system after warp."
+      },
+      "alert_fleet_arrived_at_destination": {
+        "label": "Destination reached sound",
+        "help": "Play a sound when one of your ships finishes its impulse trip in space."
+      },
+      "alert_fleet_started_mining": {
+        "label": "Mining started sound",
+        "help": "Play a sound when one of your ships starts mining."
+      },
+      "alert_fleet_docked": {
+        "label": "Ship docked sound",
+        "help": "Play a sound when one of your ships returns to your station."
+      },
+      "alert_fleet_repair_complete": {
+        "label": "Repair complete sound",
+        "help": "Play a sound when one of your ships finishes repairs."
+      },
+      "alert_fleet_miner_opc": {
+        "label": "Miner over protected cargo sound",
+        "help": "Play a sound when a mining ship crosses its protected cargo limit."
       },
       "alert_private_message": {
         "label": "Private message sound",
@@ -1170,6 +1218,7 @@
   },
   "notifications": {
     "titles": {
+      "fleet_activity": "Fleet activity",
       "Standard": "Notification",
       "FactionWarning": "Faction Warning",
       "FactionLevelUp": "Faction Level Up",
@@ -1255,6 +1304,13 @@
       "faction_weekly_events": "Faction Weekly Events"
     },
     "body": {
+      "ship_slot": "Ship in slot {{slot}}",
+      "fleet_arrived_in_system": "{{ship}} entered the system.",
+      "fleet_arrived_at_destination": "{{ship}} reached its destination.",
+      "fleet_started_mining": "{{ship}} started mining.",
+      "fleet_docked": "{{ship}} docked.",
+      "fleet_repair_complete": "{{ship}} finished repairs.",
+      "fleet_miner_opc": "{{ship}} is over protected cargo.",
       "member": "An alliance member",
       "target": "Armada target",
       "armada": "{{player}} started an Armada!",
