@@ -1,0 +1,58 @@
+name: Set up Zig
+description: Install Zig, restore its caches and download the pinned dependencies
+
+inputs:
+  version:
+    description: Zig version to install
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # setup-zig saves its cache after every job, even a cancelled one. A cancelled build that was still
+    # shutting down left near-empty caches that way, and each later run then downloaded everything again.
+    # actions/cache saves only after a successful job.
+    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+      with:
+        version: ${{ inputs.version }}
+        use-cache: false
+
+    - name: Restore build cache
+      uses: actions/cache@v6
+      with:
+        path: |
+          .zig-cache/*
+          !.zig-cache/p
+          !.zig-cache/tmp
+        key: zig-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          zig-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-
+
+    # Every run adds to the build cache, so start over once it passes 2 GiB.
+    - name: Limit build cache size
+      shell: bash
+      run: |
+        if [[ -d .zig-cache && $(du -sk .zig-cache | cut -f1) -gt 2097152 ]]; then
+          echo "The build cache is over 2 GiB; starting a new one"
+          rm -rf .zig-cache
+        fi
+
+    # The downloads have their own cache, which changes only with build.zig.zon. It is saved before the
+    # build, so a failed build or a build cache that starts over does not cost another download.
+    - name: Restore dependencies
+      id: dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: .zig-cache/p
+        key: zig-dependencies-${{ runner.os }}-${{ inputs.version }}-${{ hashFiles('build.zig.zon') }}
+
+    - name: Fetch dependencies
+      shell: bash
+      run: scripts/fetch-dependencies.sh
+
+    - name: Save dependencies
+      if: steps.dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .zig-cache/p
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}
