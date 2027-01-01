@@ -1,6 +1,7 @@
 // [graphics] plain_system_background: replaces the background of the system view, its stars, nebulas and clouds, with
 // black and a large, faint mod logo, for players who find ships and labels hard to make out against it. The logo
-// stays still on screen while the system moves. The map's grid and orbits, the star and the planets stay.
+// lies flat under the map, centred on the map's own middle, and moves with it. The grid, the orbits, the star and the
+// planets stay.
 
 #include "config.h"
 #include "features/features.h"
@@ -15,7 +16,6 @@
 
 #include <cmath>
 #include <numbers>
-#include <utility>
 
 namespace
 {
@@ -28,11 +28,13 @@ struct PlainBackground {
   il2cpp::GcHandle          camera;
   unity::Camera::ClearFlags clear_flags{};
   unity::Color              clear_color{};
-  // A Transform under `camera`.
+  // A Transform at the scene root, with the centre, radius and heading it was placed for.
   il2cpp::GcHandle logo;
-  float            far_plane     = 0.0f;
-  float            field_of_view = 0.0f;
-  bool             active        = false;
+  unity::Vector3   centre{};
+  float            radius      = 0.0f;
+  float            heading     = 0.0f;
+  bool             logo_failed = false;
+  bool             active      = false;
 };
 PlainBackground plain_background;
 
@@ -50,7 +52,7 @@ void HideSystemBackground(SolarSystemView* system, unity::GameObject* object)
   if (!unity::Alive(plain.layers.Get())) {
     if (auto* loader = object->GetComponentInChildren<FlatRenderableLoader>()) {
       ShowBackgroundLayers(loader, false);
-      plain.layers = il2cpp::GcHandle::Weak(loader);
+      plain.layers = il2cpp::GcHandle::Strong(loader);
     }
   }
   // Loaded after the system opens, and turned on again by the game each time the view changes.
@@ -60,24 +62,25 @@ void HideSystemBackground(SolarSystemView* system, unity::GameObject* object)
   auto* hidden    = unity::Alive(backdrop) ? backdrop->gameObject() : nullptr;
   if (hidden && hidden->activeSelf()) {
     hidden->SetActive(false);
-    plain.backdrop = il2cpp::GcHandle::Weak(hidden);
+    plain.backdrop = il2cpp::GcHandle::Strong(hidden);
   }
 }
 
 // --- Logo ---
 
 constexpr unity::Vector2 kSystemLogoSize{600.0f, 828.0f};
-// Of the screen's height.
-constexpr float kSystemLogoHeight = 0.85f;
-constexpr float kSystemLogoAlpha  = 0.14f;
+constexpr float          kSystemLogoAlpha = 0.14f;
+// Its height, and how far it lies under the map, as multiples of the system's radius.
+constexpr float kSystemLogoHeight = 1.5f;
+constexpr float kSystemLogoDepth  = 0.05f;
 
-// A canvas in the world in front of `camera`, drawn before everything else that is see-through. A screen-space canvas
-// would cover the whole game if its camera went away.
-unity::Transform* CreateSystemLogo(unity::Transform* camera, int32_t layer)
+// A canvas in the world, drawn before everything else that is see-through. It has no parent: under the system view's
+// own canvas it would take on that canvas's fading and order.
+unity::Transform* CreateSystemLogo(int32_t layer)
 {
   auto*            sprite = ModLogoSprite();
   il2cpp::GcHandle root;
-  auto*            transform = sprite ? unity::CreateUiObject("STFCModSystemLogo", camera, root) : nullptr;
+  auto*            transform = sprite ? unity::CreateUiObject("STFCModSystemLogo", nullptr, root) : nullptr;
   auto*            object    = transform ? transform->gameObject() : nullptr;
   auto*            canvas    = object ? object->AddComponent<unity::Canvas>() : nullptr;
   auto*            image     = canvas ? object->AddComponent<unity::Image>() : nullptr;
@@ -91,7 +94,6 @@ unity::Transform* CreateSystemLogo(unity::Transform* camera, int32_t layer)
   image->SetColor({1.0f, 1.0f, 1.0f, kSystemLogoAlpha});
   image->SetRaycastTarget(false);
   transform->SetSizeDelta(kSystemLogoSize);
-  transform->SetLocalEulerAngles({0.0f, 0.0f, 0.0f});
   object->SetActive(true);
   // The game's lowest sorting layer.
   canvas->SetSortingLayerName("Background");
@@ -99,43 +101,62 @@ unity::Transform* CreateSystemLogo(unity::Transform* camera, int32_t layer)
   return transform;
 }
 
-// Keeps the logo just inside the far plane, behind the whole system, at the same size on screen.
-void PlaceSystemLogo(unity::Camera* camera, unity::Transform* logo)
+// The direction on the map, in degrees, that is up on screen. The camera looks down at a slant that changes with the
+// zoom; its forward and up directions both lean this way, and never both vanish.
+float ScreenUpHeading(unity::Transform* camera)
 {
-  auto&       plain         = plain_background;
-  const float far_plane     = camera->farClipPlane();
-  const float field_of_view = camera->fieldOfView();
-  if (far_plane == plain.far_plane && field_of_view == plain.field_of_view)
+  const auto origin = camera->TransformPoint({0.0f, 0.0f, 0.0f});
+  const auto ahead  = camera->TransformPoint({0.0f, 1.0f, 1.0f});
+  return std::atan2(ahead.x - origin.x, ahead.z - origin.z) * 180.0f / std::numbers::pi_v<float>;
+}
+
+// The map is the horizontal plane through the system view's position, which is the middle of its grid in every system.
+// The star is no guide: it is not always in the middle.
+void PlaceSystemLogo(unity::Transform* logo, unity::Vector3 centre, float radius, float heading)
+{
+  auto&      plain = plain_background;
+  const bool moved = centre.x != plain.centre.x || centre.y != plain.centre.y || centre.z != plain.centre.z;
+  // The heading is worked out again each frame, so it is never exactly the same.
+  if (!moved && radius == plain.radius && std::abs(heading - plain.heading) < 0.5f)
     return;
-  plain.far_plane      = far_plane;
-  plain.field_of_view  = field_of_view;
-  const float distance = far_plane * 0.9f;
-  const float height   = 2.0f * distance * std::tan(field_of_view * std::numbers::pi_v<float> / 360.0f);
-  const float scale    = height * kSystemLogoHeight / kSystemLogoSize.y;
-  logo->SetLocalPosition({0.0f, 0.0f, distance});
+  plain.centre      = centre;
+  plain.radius      = radius;
+  plain.heading     = heading;
+  const float scale = radius * kSystemLogoHeight / kSystemLogoSize.y;
+  logo->SetLocalPosition({centre.x, centre.y - radius * kSystemLogoDepth, centre.z});
+  logo->SetLocalEulerAngles({90.0f, heading, 0.0f});
   logo->SetLocalScale({scale, scale, scale});
 }
 
-void ShowSystemLogo(unity::Camera* camera, int32_t layer)
+void ShowSystemLogo(NavigationZoom* zoom, unity::Camera* camera, unity::GameObject* system)
 {
   auto& plain = plain_background;
   if (plain.camera.Get() != camera) {
-    plain.camera      = il2cpp::GcHandle::Weak(camera);
+    plain.camera      = il2cpp::GcHandle::Strong(camera);
     plain.clear_flags = camera->clearFlags();
     plain.clear_color = camera->backgroundColor();
     camera->SetClearFlags(unity::Camera::ClearFlags::SolidColor);
     camera->SetBackgroundColor({0.0f, 0.0f, 0.0f, 0.0f});
-
-    auto* component = camera->As<unity::Component>();
-    auto* transform = component ? component->transform() : nullptr;
-    auto* logo      = transform ? CreateSystemLogo(transform, layer) : nullptr;
-    plain.logo      = il2cpp::GcHandle::Weak(logo);
-    plain.far_plane = 0.0f;
-    if (static bool warned = false; !logo && !std::exchange(warned, true))
-      spdlog::warn("[PlainSystemBackground] could not create the logo; the background is plain black");
   }
-  if (auto* logo = plain.logo.Get<unity::Transform>(); unity::Alive(logo))
-    PlaceSystemLogo(camera, logo);
+
+  auto* logo = plain.logo.Get<unity::Transform>();
+  if (!unity::Alive(logo)) {
+    if (plain.logo_failed)
+      return;
+    logo         = CreateSystemLogo(system->layer());
+    plain.logo   = il2cpp::GcHandle::Strong(logo);
+    plain.radius = 0.0f;
+    if (!logo) {
+      plain.logo_failed = true;
+      spdlog::warn("[PlainSystemBackground] could not create the logo; the background is plain black");
+      return;
+    }
+  }
+  auto* component = camera->As<unity::Component>();
+  auto* view      = component ? component->transform() : nullptr;
+  auto* map       = system->transform();
+  if (view && map)
+    PlaceSystemLogo(logo, map->TransformPoint({0.0f, 0.0f, 0.0f}), zoom->viewRadius(), ScreenUpHeading(view));
 }
 
 // The galaxy view shares the camera, so this runs on leaving the system as well.
@@ -190,7 +211,7 @@ void PlainSystemBackgroundFrame()
   auto* zoom              = unity::Alive(navigation_camera) ? navigation_camera->NavZoomCamera() : nullptr;
   auto* camera            = unity::Alive(zoom) ? zoom->sceneCamera() : nullptr;
   if (unity::Alive(camera))
-    ShowSystemLogo(camera, object->layer());
+    ShowSystemLogo(zoom, camera, object);
 }
 } // namespace
 
