@@ -289,13 +289,6 @@ namespace
     return {reinterpret_cast<const char*>(path.data()), path.size()};
   }
 
-  std::string UnsavedText()
-  {
-    const auto count = Config::UnsavedChanges();
-    return count == 0 ? std::string(Translate("All changes saved"))
-                      : Translate("Unsaved changes: {{count}}", {{"count", std::to_string(count)}});
-  }
-
   std::vector<Row> BuildRows()
   {
     std::vector<Row> rows{
@@ -930,6 +923,13 @@ bool ResetRow(const Row& row)
   if (const auto* keys = std::get_if<Keys>(&row.control))
     return SetKeys(row, DefaultKeys(*keys));
   return SetText(row, DefaultSettingText(row));
+}
+
+std::string UnsavedText()
+{
+  const auto count = Config::UnsavedChanges();
+  return count == 0 ? std::string(Translate("All changes saved"))
+                    : Translate("Unsaved changes: {{count}}", {{"count", std::to_string(count)}});
 }
 
 std::string RowDetails(const Row& row)

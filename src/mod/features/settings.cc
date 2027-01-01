@@ -1,9 +1,9 @@
 // [patches] nativesettingshooks adds the Mod Settings pages to the game's Settings screen, with a row for each setting
 // in settings/catalog.cc and a search box for matching rows across the game's Settings pages. It leaves out the game's
 // Modify Shortcuts entry unless [control] show_modify_shortcuts or the game's own shortcuts are in use. Every row that
-// opens a drawer of choices, including the game's, also shows its current choice. The General page shows the mod's
-// version below the game's, with a button that opens the popup about the mod. Its player id row is masked by
-// streamer.cc.
+// opens a drawer of choices, including the game's, also shows its current choice, and the row that opens Mod Settings
+// how many changes are not saved. The General page shows the mod's version below the game's, with a button that opens
+// the popup about the mod. Its player id row is masked by streamer.cc.
 #include "config.h"
 #include "embedded_edit_image.h"
 #include "features/features.h"
@@ -952,17 +952,19 @@ void DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook(auto origina
   original(_this);
 }
 
-// --- Choice values ---
+// --- Row values ---
 
-// A choice, text or shortcut row's current value, shown at its right before the arrow. The game's row has no label for
-// it, so the mod adds one to every such row, the game's own included. The label stays with its widget when the game
-// pools it.
-struct ChoiceValueLabel {
+// A value shown at the right of a row, before the arrow: the current one of a choice, text or shortcut row, and the
+// unsaved changes on the row that opens Mod Settings. The game's row has no label for it, so the mod adds one, to the
+// game's own choice rows too. The label stays with its widget when the game pools it.
+struct RowValueLabel {
   il2cpp::GcHandle widget, text;
-  std::string      shown;
-  float            row_height = 0.0f;
+  // The value for the row the widget shows now; empty for none.
+  std::string (*value)(il2cpp::Object* widget) = nullptr;
+  std::string shown;
+  float       row_height = 0.0f;
 };
-std::vector<ChoiceValueLabel> choice_value_labels;
+std::vector<RowValueLabel> row_value_labels;
 
 // The current choice of a drawer row as its drawer names it; empty when the row has none.
 std::string ChoiceValueText(DropdownDrawerOptionContext* option)
@@ -997,16 +999,26 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
   return text ? il2cpp::ToUtf8(Localizer::Localise(text)) : std::string();
 }
 
-unity::TMP_Text* NewChoiceValueText(DropdownDrawerOptionWidget* widget, unity::RectTransform* row)
+// Whether `option` is the row on the game's main Settings page that opens Mod Settings.
+bool OpensModSettings(SettingsOptionContext* option)
 {
-  auto* label  = widget->label();
+  return option && settings_query.Owns(reinterpret_cast<Il2CppDelegate*>(option->Query()))
+         && option->HasLabel(Translate(mod_settings::kRootTitle));
+}
+
+// Nothing when every change is saved.
+std::string UnsavedValueText(SettingsOptionContext* option)
+{ return OpensModSettings(option) && Config::UnsavedChanges() != 0 ? mod_settings::UnsavedText() : std::string(); }
+
+unity::TMP_Text* NewRowValueText(TextLocalizer* label, unity::RectTransform* row)
+{
   auto* target = label ? label->Target() : nullptr;
   auto* source = target ? target->As<unity::TMP_Text>() : nullptr;
   auto* font   = source ? source->font() : nullptr;
   if (!font)
     return nullptr;
   il2cpp::GcHandle root;
-  auto*            rect   = unity::CreateUiObject("CommunityMod_ChoiceValue", row, root);
+  auto*            rect   = unity::CreateUiObject("CommunityMod_RowValue", row, root);
   auto*            object = rect ? rect->gameObject() : nullptr;
   auto*            text   = object ? object->AddComponent<unity::TextMeshProUGUI>() : nullptr;
   if (!text)
@@ -1024,11 +1036,11 @@ unity::TMP_Text* NewChoiceValueText(DropdownDrawerOptionWidget* widget, unity::R
   return text;
 }
 
-void RefreshChoiceValue(ChoiceValueLabel& entry)
+void RefreshRowValue(RowValueLabel& entry)
 {
-  auto* widget = entry.widget.Get<DropdownDrawerOptionWidget>();
+  auto* widget = entry.widget.Get<il2cpp::Object>();
   auto* text   = entry.text.Get<unity::TMP_Text>();
-  if (auto value = ChoiceValueText(widget->Context()); value != entry.shown) {
+  if (auto value = entry.value(widget); value != entry.shown) {
     text->SetText(value);
     entry.shown = std::move(value);
   }
@@ -1046,36 +1058,56 @@ void RefreshChoiceValue(ChoiceValueLabel& entry)
   rect->SetOffsetMax({-0.65f * height, 0.0f});
 }
 
+template <typename WidgetT> void ShowRowValue(WidgetT* widget, std::string (*value)(il2cpp::Object*))
+{
+  std::erase_if(row_value_labels, [](const RowValueLabel& entry) {
+    return !unity::Alive(entry.widget.Get()) || !unity::Alive(entry.text.Get());
+  });
+  for (auto& entry : row_value_labels)
+    if (entry.widget.Get() == widget)
+      return RefreshRowValue(entry);
+  auto* component = widget->template As<unity::Component>();
+  auto* object    = component ? component->gameObject() : nullptr;
+  auto* row       = object ? object->template GetComponent<unity::RectTransform>() : nullptr;
+  auto* text      = row ? NewRowValueText(widget->label(), row) : nullptr;
+  if (!text)
+    return;
+  row_value_labels.push_back({il2cpp::GcHandle::Weak(widget), il2cpp::GcHandle::Weak(text), value});
+  RefreshRowValue(row_value_labels.back());
+}
+
 void DropdownDrawerOptionWidget_OnDidBindContext_Hook(auto original, DropdownDrawerOptionWidget* _this)
 {
   original(_this);
   ShowModRowHelp(_this, ModDrawerRowOf(_this->Context()));
-  std::erase_if(choice_value_labels, [](const ChoiceValueLabel& entry) {
-    return !unity::Alive(entry.widget.Get()) || !unity::Alive(entry.text.Get());
+  ShowRowValue(_this, [](il2cpp::Object* widget) {
+    return ChoiceValueText(static_cast<DropdownDrawerOptionWidget*>(widget)->Context());
   });
-  for (auto& entry : choice_value_labels)
-    if (entry.widget.Get() == _this)
-      return RefreshChoiceValue(entry);
-  auto* component = _this->As<unity::Component>();
-  auto* object    = component ? component->gameObject() : nullptr;
-  auto* row       = object ? object->GetComponent<unity::RectTransform>() : nullptr;
-  auto* text      = row ? NewChoiceValueText(_this, row) : nullptr;
-  if (!text)
-    return;
-  choice_value_labels.push_back({il2cpp::GcHandle::Weak(_this), il2cpp::GcHandle::Weak(text)});
-  RefreshChoiceValue(choice_value_labels.back());
 }
 
-// The drawer changes a value without redrawing the row it came from, and the game can apply its own later.
-void ChoiceValuesFrame()
+void CategoryOptionWidget_OnDidBindContext_Hook(auto original, CategoryOptionWidget* _this)
+{
+  original(_this);
+  // A widget that showed the row before may now show another.
+  const bool labelled =
+      std::ranges::any_of(row_value_labels, [&](const auto& entry) { return entry.widget.Get() == _this; });
+  if (labelled || OpensModSettings(_this->Context()))
+    ShowRowValue(_this, [](il2cpp::Object* widget) {
+      return UnsavedValueText(static_cast<CategoryOptionWidget*>(widget)->Context());
+    });
+}
+
+// The drawer changes a value without redrawing the row it came from, and the game can apply its own later. Changes can
+// also be made and saved while the row that opens Mod Settings is on screen.
+void RowValuesFrame()
 {
   static Throttle throttle(std::chrono::milliseconds(250));
-  if (choice_value_labels.empty() || !throttle.Due())
+  if (row_value_labels.empty() || !throttle.Due())
     return;
-  for (auto& entry : choice_value_labels) {
-    auto* widget = entry.widget.Get<DropdownDrawerOptionWidget>();
-    if (unity::Alive(widget) && unity::Alive(entry.text.Get()) && widget->isActiveAndEnabled())
-      RefreshChoiceValue(entry);
+  for (auto& entry : row_value_labels) {
+    auto* widget = entry.widget.Get<il2cpp::Object>();
+    if (unity::Alive(widget) && unity::Alive(entry.text.Get()) && unity::ActiveAndEnabled(widget))
+      RefreshRowValue(entry);
   }
 }
 
@@ -1886,7 +1918,7 @@ void ModSettingsFrame()
   TextEntryFrame();
   ShortcutEditorFrame();
   ModSearchFrame();
-  ChoiceValuesFrame();
+  RowValuesFrame();
   ModSliderLayoutsFrame();
   ModVersionLogosFrame();
   ModButtonFrame();
@@ -1942,6 +1974,8 @@ bool InstallModSettings()
                DropdownDrawerOptionWidget_OnDidBindContext_Hook);
   IL2CPP_STAGE(hooks, DropdownDrawerOptionWidget::Class::Method<void()>("OnDropdownDrawerOptionSelected"),
                DropdownDrawerOptionWidget_OnDropdownDrawerOptionSelected_Hook);
+  IL2CPP_STAGE(hooks, CategoryOptionWidget::Class::Method<void()>("OnDidBindContext"),
+               CategoryOptionWidget_OnDidBindContext_Hook);
   IL2CPP_STAGE(hooks, ButtonAndTextOptionWidget::Class::Method<void()>("SetWidgetData"),
                ButtonAndTextOptionWidget_SetWidgetData_Hook);
   IL2CPP_STAGE(hooks, TextOptionWidget::Class::Method<void()>("SetWidgetData"), TextOptionWidget_SetWidgetData_Hook);
