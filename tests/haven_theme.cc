@@ -1,4 +1,5 @@
 #include "haven/bundle.h"
+#include "haven/pack.h"
 #include "haven/snow.h"
 #include "haven/texture.h"
 #include "haven/theme_file.h"
@@ -128,10 +129,38 @@ void TestModels()
   }
 }
 
+void TestInvalidPack(const std::filesystem::path& source)
+{
+  namespace fs   = std::filesystem;
+  const auto dir = fs::temp_directory_path() / ("haven-pack-" + std::to_string(std::random_device{}()));
+  if (!fs::create_directory(dir))
+    throw std::runtime_error("cannot create Haven test directory");
+  const auto file = dir / "test.pak";
+  {
+    HavenPack pack;
+    assert(!pack.Open(file));
+    std::ofstream(file, std::ios::binary).write("short", 5);
+    assert(!pack.Open(file));
+    fs::resize_file(file, fs::file_size(source));
+    assert(!pack.Open(file));
+    // A matching header with zeroed data must never reach Unity's decoders.
+    std::array<char, 16> header{};
+    std::ifstream(source, std::ios::binary).read(header.data(), header.size());
+    std::fstream(file, std::ios::binary | std::ios::in | std::ios::out).write(header.data(), header.size());
+    assert(pack.Open(file));
+    assert(pack.Read("ice.dds").empty());
+  }
+  fs::remove(file);
+  fs::remove(dir);
+}
+
 void TestBuiltIn()
 {
   assert(!HavenWinterFiles().empty());
   for (const auto& file : HavenWinterFiles()) {
+    const auto bytes = HavenAssets().Read(file.name);
+    assert(std::ranges::equal(bytes, file.bytes));
+    assert(HavenAssets().Read(file.name).data() == bytes.data());
     if (file.name.ends_with(".mesh")) {
       const auto model = ReadHavenThemeModel(file.bytes);
       assert(model && !model->triangles.empty());
@@ -523,8 +552,13 @@ void TestPainting()
 }
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+  assert(argc == 2);
+  TestInvalidPack(argv[1]);
+  assert(HavenAssets().Read("ice.dds").empty());
+  assert(HavenAssets().Open(argv[1]));
+  assert(HavenAssets().Read("unknown.mesh").empty());
   TestDxt1();
   TestDxt5();
   TestRefused();

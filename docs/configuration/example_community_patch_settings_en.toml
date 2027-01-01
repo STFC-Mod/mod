@@ -278,7 +278,7 @@ default_system_zoom = 1750.0
 galaxy_pan_speed = 1
 
 # Cover your Haven in snow, with frozen water, Christmas trees and falling snowflakes.
-# Only you see it.
+# Only you see it. Requires the optional haven.pak file.
 use_haven_winter_theme = false
 
 # Maximum zoom-out distance in Haven; 0 preserves native behavior.

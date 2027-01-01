@@ -10,6 +10,7 @@ const mod = @import("mod.zig");
 
 /// The libraries the fixtures link. They are the production artifacts, built at -Doptimize.
 pub const Libs = struct {
+    haven: mod.HavenPack,
     il2cpp: Lib,
     spdlog: Lib,
     spud: Lib,
@@ -75,7 +76,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         addFixture(ctx, build_tests, test_mod, "faction-order-tests", module);
     }
 
-    // The Haven's winter theme: its files, those built into the mod, and painting snow from the game's bundles.
+    // The Haven's winter theme: its pack, the original assets, and painting snow from the game's bundles.
     {
         const module = ctx.createModule(true);
         module.addIncludePath(b.path("src/mod"));
@@ -85,7 +86,12 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
             .files = &.{ "bundle.cc", "snow.cc", "texture.cc", "winter_files.cc" },
             .flags = flags,
         });
-        addFixture(ctx, build_tests, test_mod, "haven-theme-tests", module);
+        module.addIncludePath(libs.haven.include_dir);
+        const exe = ctx.executable("haven-theme-tests", module);
+        build_tests.dependOn(&b.addInstallArtifact(exe, .{}).step);
+        const run = b.addRunArtifact(exe);
+        run.addFileArg(libs.haven.file);
+        test_mod.dependOn(&run.step);
     }
 
     // IL2CPP bindings and GC handles against a fake runtime API defined in each test file.

@@ -115,6 +115,11 @@ jobs:
           name: stfc-community-mod
           path: zig-out/bin/version.dll
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: haven-cosmetics
+          path: zig-out/bin/haven.pak
+          if-no-files-found: error
       # setup-zig saves .zig-cache after every job, even a failed or cancelled one. A run cancelled while
       # the cache was still restoring once saved a half-extracted cache that broke every later build-win.
       - name: Keep a failed or cancelled run out of the Zig cache

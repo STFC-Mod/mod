@@ -1,6 +1,6 @@
 #pragma once
 
-// The files of the Haven's winter theme, built into the mod from assets/haven_winter.
+// Reference assets embedded only in the Haven test fixture.
 // scripts/haven_theme/make_winter.py generates them; haven/theme_file.h reads them.
 
 #include <cstdint>
