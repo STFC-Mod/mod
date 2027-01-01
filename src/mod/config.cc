@@ -16,8 +16,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -610,6 +612,13 @@ void SaveEffective(const toml::table& effective, bool create_settings)
 }
 } // namespace
 
+double FloatPrecision(double value)
+{
+  char       text[32];
+  const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
+  return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
+}
+
 std::string_view NotificationSoundName(NotificationSound sound)
 {
   const auto found = std::ranges::find(kNotificationSounds, sound, &Choice<NotificationSound>::value);
@@ -747,6 +756,50 @@ void Config::KeepForSession(std::string_view section, std::string_view key, cons
   one.insert(key, value);
   session_edits.push_back(
       {std::string(section), std::string(key), std::move(one), FileValue(applied_file, section, key)});
+}
+
+size_t Config::UnsavedChanges()
+{
+  return static_cast<size_t>(std::ranges::count_if(session_edits, [](const SessionEdit& edit) {
+    return FileValue(applied_file, edit.section, edit.key) != edit.value;
+  }));
+}
+
+bool Config::SaveChanges()
+{
+  std::vector<SessionEdit> saved;
+  try {
+    const auto path     = File::Path(File::Config());
+    const auto original = ReadConfigText(path);
+    auto       edited   = original;
+    // One setting that the file cannot take does not hold back the others.
+    for (const auto& edit : session_edits) {
+      try {
+        edited = WithSetting(edited, edit.section, edit.key, *edit.value.get(edit.key));
+        saved.push_back(edit);
+      } catch (const std::exception& error) {
+        spdlog::warn("[ModSettings] Could not save {}.{}: {}", edit.section, edit.key, error.what());
+      }
+    }
+    if (edited != original && !ReplaceConfigText(path, edited, original)) {
+      spdlog::warn("[ModSettings] Settings changed while saving");
+      return false;
+    }
+  } catch (const std::exception& error) {
+    spdlog::warn("[ModSettings] Could not save the settings: {}", error.what());
+    return false;
+  }
+  const bool complete = saved.size() == session_edits.size();
+  for (const auto& edit : saved) {
+    NoteSavedValue(edit.section, edit.key, *edit.value.get(edit.key));
+    ForgetSessionEdit(edit.section, edit.key);
+  }
+  // The values are in effect already, so a failed reload loses nothing.
+  if (!saved.empty()) {
+    spdlog::info("[ModSettings] saved {} changed settings", saved.size());
+    Reload();
+  }
+  return complete;
 }
 
 std::string Config::SettingText(std::string_view section, std::string_view key)

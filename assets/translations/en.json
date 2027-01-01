@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Save now",
+      "help": "Write this session's changes to the settings file once, including those made with shortcuts. Later changes are only saved if Save changes to TOML is on.",
+      "unsaved": "Unsaved changes: {{count}}",
+      "saved": "All changes saved"
+    },
     "settings_file": {
       "label": "Settings file",
       "help": "Where the mod reads its settings."

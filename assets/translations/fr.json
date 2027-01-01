@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Enregistrer maintenant",
+      "help": "Écrit une fois dans le fichier de réglages les changements de cette session, y compris ceux faits avec des raccourcis. Les suivants ne sont enregistrés que si « Enregistrer les changements dans le TOML » est activé.",
+      "unsaved": "Non enregistrés : {{count}}",
+      "saved": "Tout est enregistré"
+    },
     "settings_file": {
       "label": "Fichier de réglages",
       "help": "Où le mod lit ses réglages."

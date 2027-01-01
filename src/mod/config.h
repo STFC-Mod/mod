@@ -139,6 +139,9 @@ struct FleetLabelProfile {
   float            zoom_threshold = 0.5f;
 };
 
+// `value` as the shortest decimal that reads back as the same float, as float settings are written to TOML.
+double FloatPrecision(double value);
+
 // Ship names from a comma list, each split by ShipNameWords, or every ship for "*".
 // The banner types [ui] disabled_banner_types and notify_banner_types can name, each with its ToastState.
 struct BannerType {
@@ -170,6 +173,11 @@ public:
   // Records a value that a shortcut has just set directly, unsaved, so that a reload keeps it until the file's own
   // value for that key changes. Game thread.
   static void KeepForSession(std::string_view section, std::string_view key, const toml::node& value);
+  // How many settings have a value for this session that the settings file does not have. Game thread.
+  static size_t UnsavedChanges();
+  // Writes those values to the settings file once, whatever save_settings is. False when any could not be written,
+  // which then stays for the session. Game thread.
+  static bool SaveChanges();
   // A text setting as it was written, with in-game edits; empty when it is not set. Game thread.
   static std::string SettingText(std::string_view section, std::string_view key);
   // SetValue for an on/off setting whose live value is `live`.

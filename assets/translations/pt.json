@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Salvar agora",
+      "help": "Grava uma vez no arquivo de configurações as mudanças desta sessão, inclusive as feitas com atalhos. As próximas só são salvas se “Salvar alterações no TOML” estiver ativado.",
+      "unsaved": "Não salvas: {{count}}",
+      "saved": "Tudo salvo"
+    },
     "settings_file": {
       "label": "Arquivo de configurações",
       "help": "De onde o mod lê as configurações."
