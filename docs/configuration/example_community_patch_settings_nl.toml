@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   Gegenereerd op 2027-01-01T09:19:37.695Z
+#   Gegenereerd op 2027-01-01T21:24:53.158Z
 #
 #   Dit configuratiebestand is gegenereerd door https://modconfig.pages.dev
 #   en wordt geleverd zoals het is. Meld problemen met de STFC Community Mod,
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   Het configuratiebestand van vandaag wordt u aangeboden door de letter S en het getal 4
+#   Het configuratiebestand van vandaag wordt u aangeboden door de letter O en het getal 2
 #
 
 #  <[=======================================]>
@@ -675,6 +675,9 @@ show_exocomp = "X"
 
 # Ga naar Facties
 show_factions = "F"
+
+# Ga naar vlootpresets
+show_fleetpresets = "ALT-F"
 
 # Ga naar Sterrenstelsel
 show_galaxy = "G"

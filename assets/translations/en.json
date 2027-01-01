@@ -897,6 +897,10 @@
       "label": "Open Fleet Commanders",
       "help": "Open the Fleet Commanders."
     },
+    "show_fleetpresets": {
+      "label": "Open fleet presets",
+      "help": "Open the fleet presets."
+    },
     "show_gifts": {
       "label": "Open gifts",
       "help": "Open the gifts in the store."

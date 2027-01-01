@@ -107,6 +107,7 @@ namespace
       {Action::kShowExoComp, kScreens, "Open Exocomps", "Open the Exocomps."},
       {Action::kShowFactions, kScreens, "Open factions", "Open the factions."},
       {Action::kShowCommander, kScreens, "Open Fleet Commanders", "Open the Fleet Commanders."},
+      {Action::kShowFleetPresets, kScreens, "Open fleet presets", "Open the fleet presets."},
       {Action::kShowGifts, kScreens, "Open gifts", "Open the gifts in the store."},
       {Action::kShowHaven, kScreens, "Open Haven", "Open your alliance's Haven."},
       {Action::kShowInventory, kScreens, "Open inventory", "Open the inventory."},

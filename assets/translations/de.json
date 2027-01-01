@@ -897,6 +897,10 @@
       "label": "Flottenkommandanten öffnen",
       "help": "Öffnet die Flottenkommandanten."
     },
+    "show_fleetpresets": {
+      "label": "Flottenvorlagen öffnen",
+      "help": "Öffnet die Flottenvorlagen."
+    },
     "show_gifts": {
       "label": "Geschenke öffnen",
       "help": "Öffnet die Geschenke im Shop."

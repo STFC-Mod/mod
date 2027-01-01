@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   Generado el 2027-01-01T09:19:37.707Z
+#   Generado el 2027-01-01T21:24:53.167Z
 #
 #   Este archivo de configuración fue generado por https://modconfig.pages.dev
 #   y se proporciona tal cual. Si hay algún problema con el Mod Comunitario de STFC
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   El archivo de configuración de hoy está patrocinado por la letra F y el número 7
+#   El archivo de configuración de hoy está patrocinado por la letra X y el número 2
 #
 
 #  <[=======================================]>
@@ -675,6 +675,9 @@ show_exocomp = "X"
 
 # Ir a facciones
 show_factions = "F"
+
+# Ir a los preajustes de flota
+show_fleetpresets = "ALT-F"
 
 # Ir a la galaxia
 show_galaxy = "G"

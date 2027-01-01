@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   생성일 2027-01-01T09:19:37.722Z
+#   생성일 2027-01-01T21:24:53.183Z
 #
 #   이 설정 파일은 https://modconfig.pages.dev에서 생성되었으며
 #   있는 그대로 제공됩니다. STFC Community Mod,
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   오늘의 설정 파일 주제: 알파벳 W, 숫자 4
+#   오늘의 설정 파일 주제: 알파벳 W, 숫자 9
 #
 
 #  <[=========================]>
@@ -675,6 +675,9 @@ show_exocomp = "X"
 
 # 진영으로 이동
 show_factions = "F"
+
+# 함대 프리셋으로 이동
+show_fleetpresets = "ALT-F"
 
 # 은하계로 이동
 show_galaxy = "G"

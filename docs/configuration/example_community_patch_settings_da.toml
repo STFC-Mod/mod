@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   Oprettet den 2027-01-01T09:19:37.716Z
+#   Oprettet den 2027-01-01T21:24:53.177Z
 #
 #   Denne konfigurationsfil blev oprettet af https://modconfig.pages.dev
 #   og leveres, som den er. Hvis der er problemer med STFC Community Mod
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   Dagens konfigurationsfil præsenteres af bogstavet D og tallet 1
+#   Dagens konfigurationsfil præsenteres af bogstavet F og tallet 6
 #
 
 #  <[=======================================]>
@@ -675,6 +675,9 @@ show_exocomp = "X"
 
 # Gå til fraktioner
 show_factions = "F"
+
+# Gå til flådeforudindstillinger
+show_fleetpresets = "ALT-F"
 
 # Gå til galaksen
 show_galaxy = "G"

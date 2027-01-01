@@ -110,6 +110,7 @@ Empty docks and ships unavailable in the management list leave the current ship 
 | Daily Missions, active Missions | `Z`, `M` | `show_daily`, `show_missions` |
 | Events, ExoComp | `SHIFT-E`, `X` | `show_events`, `show_exocomp` |
 | Factions, Inventory | `F`, `I` | `show_factions`, `show_inventory` |
+| Fleet Presets | `ALT-F` | `show_fleetpresets` |
 | Research, Scrap Yard | `U`, `Y` | `show_research`, `show_scrapyard` |
 | Refinery, Q Trials | `SHIFT-F`, `SHIFT-Q` | `show_refinery`, `show_qtrials` |
 | Settings, Officers | `SHIFT-S`, `SHIFT-O` | `show_settings`, `show_officers` |

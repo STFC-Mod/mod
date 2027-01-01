@@ -7,7 +7,7 @@
 #  |    #***     #    #       #***         #   *   #**    #***    |
 #  |                                                              |
 #  +--------------------------------------------------------------+
-#   Knocked up on 2027-01-01T09:19:37.734Z
+#   Knocked up on 2027-01-01T21:24:53.196Z
 #
 #   This configuration file was knocked up by https://modconfig.pages.dev
 #   and comes as-is. If the STFC Community Mod gives you any aggro
@@ -17,7 +17,7 @@
 #       Discord : https://discord.gg/PrpHgs7Vjs
 #       GitHub  : https://github.com/STFC-Mod/mod
 #
-#   Today's configuration comes courtesy of the letter Q and the number 8
+#   Today's configuration comes courtesy of the letter G and the number 2
 #
 
 #  <[=======================================]>
@@ -675,6 +675,9 @@ show_exocomp = "X"
 
 # Go to Factions
 show_factions = "F"
+
+# Go to Fleet Presets
+show_fleetpresets = "ALT-F"
 
 # Go to Galaxy
 show_galaxy = "G"
