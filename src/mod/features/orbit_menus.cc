@@ -83,7 +83,7 @@ struct OrbitItem {
 };
 
 // The Operations level that unlocks the Haven.
-constexpr int32_t kOrbitHavenOpsLevel = 51;
+constexpr int32_t kOrbitHavenOpsLevel = 61;
 
 // The game names its corner buttons by the section they open. The other texts are the titles of the screens.
 constexpr OrbitItem kOrbitShortcuts[] = {
