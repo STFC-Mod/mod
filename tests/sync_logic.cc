@@ -1261,22 +1261,35 @@ content::Bundles StoreResponse()
   requirement->set_id("3");
   AddItem(games->mutable_content()->mutable_static_(), "blueprint-1", "blueprint", 2);
   AddBundle(response, 9, "event_store");
+  AddBundle(response, 50, "refining_latinum");
   auto* faction = AddBundle(response, 40, "factions");
   AddItem(faction->mutable_content()->mutable_static_(), "500", "consumable", 1);
   faction->mutable_offerdetails()->set_validcount(2);
+  // Sells no consumable, so only the bundle stream has it.
+  auto* exchange = AddBundle(response, 41, "factions");
+  for (const auto& [quantity, amount] : {std::pair{1u, 1200u}, std::pair{2u, 3700u}}) {
+    auto* cost = exchange->add_cost();
+    cost->set_quantity(quantity);
+    auto* resource = cost->add_cost_();
+    resource->set_id("600");
+    resource->set_amount(amount);
+  }
+  AddItem(exchange->mutable_content()->mutable_static_(), "601", "resource", 115);
   return response;
 }
 void StoreBundles()
 {
   auto target   = Target();
   auto response = StoreResponse();
-  ProcessStoreBundles({store.Generation(), response.SerializeAsString()});
+  Input named{.generation = store.Generation(), .bytes = response.SerializeAsString()};
+  named.offer_names = {{41, "Test Exchange"}, {50, "Test Refine"}};
+  ProcessStoreBundles(named);
   ProcessStoreOffers({store.Generation(), response.SerializeAsString()});
   const auto uploads = Drain(target);
   Check(uploads.size() == 2 && uploads.contains("store_bundle") && uploads.contains("store_offer"),
         "store bundles and offers are separate events");
   const auto& events = uploads.at("store_bundle");
-  Check(events.size() == 3, "one event per listed category; others are ignored");
+  Check(events.size() == 5, "one event per listed category; others are ignored");
   json by_category;
   for (const auto& event : events)
     by_category[event.at("category").get<std::string>()] = event;
@@ -1300,13 +1313,24 @@ void StoreBundles()
   Check(games.size() == 1 && games[0].at("req") == json::parse(R"([{"type":"alliance_league","id":3,"amount":0}])")
             && games[0].at("static") == json::parse(R"([{"id":"blueprint-1","kind":"blueprint","qty":2}])"),
         "requirements and static contents");
+  const auto& factions = by_category.at("factions").at("bundles");
+  Check(factions.size() == 2 && factions[0].at("bid") == 40 && factions[1].at("bid") == 41
+            && factions[1].at("cost") == json::parse(R"([{"qty":1,"res":[{"rid":600,"amount":1200}]},
+                                                         {"qty":2,"res":[{"rid":600,"amount":3700}]}])")
+            && factions[1].at("static") == json::parse(R"([{"id":601,"kind":"resource","qty":115}])"),
+        "the faction store keeps bundles without a consumable, and each price");
+  Check(!factions[0].contains("name") && factions[1].at("name") == "Test Exchange",
+        "an offer has the name the game gave, and none without one");
+  const auto& latinum = by_category.at("refining_latinum").at("bundles");
+  Check(latinum.size() == 1 && latinum[0].at("bid") == 50 && latinum[0].at("name") == "Test Refine",
+        "every section of the refinery is sent, with names");
   const auto& offers = uploads.at("store_offer");
   Check(offers.size() == 1
             && offers[0] == json::parse(R"({"type":"store_offer","category":"factions","offers":[{"bid":40,"cid":500,
         "cost":[],"req":[],"valid_count":2,"same_remaining_count":0}]})"),
         "store offers are unchanged");
 
-  ProcessStoreBundles({store.Generation(), response.SerializeAsString()});
+  ProcessStoreBundles(named);
   Check(Drain(target).empty(), "an unchanged snapshot sends nothing");
 
   // A response with only one category changes only that category and deletes no other.
@@ -1410,6 +1434,8 @@ void StoreOrders()
   Check(!Drain(target).contains("store_order"), "two prices with the same quantity send nothing");
   order(OrderBytes("order-d", {8}));
   Check(!Drain(target).contains("store_order"), "an alliance games bundle sends nothing");
+  order(OrderBytes("order-m", {41}));
+  Check(!Drain(target).contains("store_order"), "a faction store bundle sends nothing");
   order(OrderBytes("order-e", {77, 77}));
   Check(!Drain(target).contains("store_order"), "an unknown bundle sends nothing");
   order(OrderBytes("order-f", {30, 10}));

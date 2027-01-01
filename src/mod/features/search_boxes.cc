@@ -1246,11 +1246,7 @@ const std::string& StoreCardName(Bundle* bundle)
   const int64_t id = bundle->BundleId();
   if (auto found = store_names.find(id); found != store_names.end())
     return found->second;
-  std::string name;
-  auto*       settings = BundleDataLocaleSettings::SharedSettings();
-  if (auto* context = settings ? settings->GetNameContext(bundle->BundleType()) : nullptr)
-    name = LocaleUtilities::Localize(context->Identifier(), context->Category(),
-                                     reinterpret_cast<Il2CppObject*>(il2cpp::NewString(std::to_string(id))));
+  auto name = BundleDataLocaleSettings::Name(bundle->BundleType(), id);
   if (name.empty()) {
     static bool warned = false;
     if (!std::exchange(warned, true))

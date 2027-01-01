@@ -11,13 +11,18 @@
 #include "file.h"
 
 #include "game/app.h"
+#include "game/inventory.h"
 #include "game/server.h"
 #include "game/ui.h"
 
+#include <Digit.PrimePlatform.Content.pb.h>
 #include <il2cpp/hook.h>
 #include <il2cpp/il2cpp.h>
 
+#include <map>
+#include <string>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 
 namespace data_sync
@@ -87,6 +92,32 @@ namespace
       pending_jobs.Push({ProcessOwnProfile, std::move(input)});
   }
 
+  // Runs on the game thread, the only one that may ask for a text. Names are kept, so only a store's first response
+  // looks them all up. One the game cannot give is left out and asked for again with the next response.
+  std::map<int64_t, std::string> OfferNames(const Input& input)
+  {
+    static std::unordered_map<int64_t, std::string> known;
+    std::map<int64_t, std::string>                  names;
+    const auto parsed = Parse<Digit::PrimePlatform::Content::Bundles>(input, "store bundle names");
+    if (!parsed)
+      return names;
+    for (const auto& bundle : parsed->bundles_()) {
+      if (bundle.category() != "factions" && !IsRefinery(bundle.category()))
+        continue;
+      const int64_t id    = bundle.bundleid();
+      auto          found = known.find(id);
+      if (found == known.end()) {
+        auto name = BundleDataLocaleSettings::Name(BundleTypes::FromKey(bundle.bundletypestring()), id);
+        // A text the game does not have comes back as its key, which ends in the id.
+        if (name.empty() || name.contains("_" + std::to_string(id)))
+          continue;
+        found = known.emplace(id, std::move(name)).first;
+      }
+      names.emplace(id, found->second);
+    }
+    return names;
+  }
+
   // The processor of a platform group the events stream reads, or null: the listed events, the score notifications
   // the game sends after a scoring action, the dynamic translations (news that event texts changed) and the tournament
   // chests.
@@ -146,8 +177,12 @@ namespace
       }
       if (options.store_offers)
         push(ProcessStoreOffers);
-      if (options.store_bundles || options.store_orders)
-        push(ProcessStoreBundles);
+      if (options.store_bundles || options.store_orders) {
+        Input input{.generation = SessionGeneration(), .bytes = {bytes.begin(), bytes.end()}};
+        if (options.store_bundles)
+          input.offer_names = OfferNames(input);
+        pending_jobs.Push({ProcessStoreBundles, std::move(input)});
+      }
     }
   }
 
