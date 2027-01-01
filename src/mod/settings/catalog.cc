@@ -289,11 +289,26 @@ namespace
     return {reinterpret_cast<const char*>(path.data()), path.size()};
   }
 
+  std::string UnsavedText()
+  {
+    const auto count = Config::UnsavedChanges();
+    return count == 0 ? std::string(Translate("All changes saved"))
+                      : Translate("Unsaved changes: {{count}}", {{"count", std::to_string(count)}});
+  }
+
   std::vector<Row> BuildRows()
   {
     std::vector<Row> rows{
         TOGGLE(kRootTitle, control, save_settings, "Save changes to TOML", kLive,
                "Write the changes made here to the settings file. When off, changes last for this session."),
+        Row{kRootTitle,
+            {},
+            {},
+            "Save now",
+            "Write this session's changes to the settings file once, including those made with shortcuts. "
+            "Later changes are only saved if Save changes to TOML is on.",
+            Timing::kLive,
+            Button{"SAVE", UnsavedText, [] { return Config::UnsavedChanges() != 0; }, Config::SaveChanges}},
 
         // Controls
         TOGGLE(kControls, control, hotkeys_enabled, "Enable mod shortcuts", kLive,
@@ -651,13 +666,6 @@ namespace
 #undef CHOICE
 #undef MOD_FIELD
 
-  // The value as TOML stores it: a float setting keeps the shortest text that reads back as the same float.
-  double FloatPrecision(double value)
-  {
-    char       text[32];
-    const auto result = std::to_chars(text, text + sizeof(text), static_cast<float>(value));
-    return std::strtod(std::string(text, result.ptr).c_str(), nullptr);
-  }
 } // namespace
 
 std::span<const Page> Pages()
@@ -703,7 +711,7 @@ const Row* FindRow(std::string_view id)
 
 bool RowMatches(const Row& row, std::string_view query)
 {
-  return !row.section.empty()
+  return (!row.section.empty() || std::holds_alternative<Button>(row.control))
          && SearchMatches(std::format("{} {} {}.{} {} {} {} {} {}", row.label, row.page, row.section, row.key, row.help,
                                       KeysText(row), Translate(row.label), Translate(row.page), Translate(row.help)),
                           query);

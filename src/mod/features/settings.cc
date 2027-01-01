@@ -111,8 +111,9 @@ Il2CppString* TextGet(Il2CppObject*, const MethodInfo*)
 {
   if (!rendering_mod_row.row)
     return il2cpp::NewString("");
-  const auto* info = std::get_if<mod_settings::Info>(&rendering_mod_row.row->control);
-  return il2cpp::NewString(info ? info->text() : std::string());
+  const auto* info   = std::get_if<mod_settings::Info>(&rendering_mod_row.row->control);
+  const auto* button = std::get_if<mod_settings::Button>(&rendering_mod_row.row->control);
+  return il2cpp::NewString(info ? info->text() : button ? button->text() : std::string());
 }
 // Changes arrive through the widget hooks, which know the row.
 void ToggleSet(Il2CppObject*, bool, const MethodInfo*) {}
@@ -265,6 +266,12 @@ void RowHelpClick(Il2CppObject* receiver, const MethodInfo*)
     return;
   const auto* row = found->second.row;
   SaveModNumber();
+  // A button has no default.
+  if (std::holds_alternative<mod_settings::Button>(row->control)) {
+    OpenModDialog(found->second.label.Get<unity::Component>(),
+                  {.title = row->DisplayLabel(), .text = mod_settings::RowDetails(*row)});
+    return;
+  }
   const bool is_default = mod_settings::IsDefault(*row);
   ModDialog  dialog{.title          = row->DisplayLabel(),
                     .text           = mod_settings::RowDetails(*row),
@@ -732,6 +739,69 @@ void SliderValueClick(Il2CppObject* receiver, const MethodInfo*)
   OpenTextEntry(widget->As<unity::Component>(), std::move(entry));
 }
 
+// The Button row on screen, and the text it shows. Changes elsewhere, such as a shortcut or another row, redraw it.
+struct ModButtonRow {
+  il2cpp::GcHandle widget;
+  std::string      shown;
+};
+ModButtonRow                       mod_button_row;
+mod_settings::NativeCallback<void> mod_button_press;
+// Widgets whose button shows a mod row's text. The game pools them, so one that later shows a game row is put back.
+std::unordered_set<il2cpp::Object*> relabelled_mod_row_buttons;
+
+// The button of the row `widget` shows; null when it is not one of the mod's.
+const mod_settings::Button* ModButtonOf(ButtonAndTextOptionWidget* widget)
+{
+  const auto* row = ModRowOf(widget->Context()).row;
+  return row ? std::get_if<mod_settings::Button>(&row->control) : nullptr;
+}
+
+void ShowModButton(ButtonAndTextOptionWidget* widget)
+{
+  const auto* shown  = ModButtonOf(widget);
+  auto*       button = widget->button();
+  if (!unity::Alive(button) || (!shown && !relabelled_mod_row_buttons.erase(widget)))
+    return;
+  auto* label = button->mainText();
+  button->OverrideInteractable(!shown || shown->ready());
+  if (!shown) {
+    if (label)
+      label->ClearTextOverride();
+    return;
+  }
+  if (label)
+    label->OverrideLocalizedText(il2cpp::NewString(Translate(shown->label)));
+  relabelled_mod_row_buttons.insert(widget);
+  mod_button_row = {il2cpp::GcHandle::Weak(widget), shown->text()};
+}
+
+void ModButtonPress(Il2CppObject*, const MethodInfo*)
+{
+  auto*       widget = mod_button_row.widget.Get<ButtonAndTextOptionWidget>();
+  const auto* button = unity::Alive(widget) ? ModButtonOf(widget) : nullptr;
+  if (!button)
+    return;
+  // A slider that has just moved counts too.
+  SaveModNumber();
+  const bool done = !button->ready() || button->press();
+  widget->Call<"SetWidgetData">();
+  if (!done)
+    OpenModDialog(widget->As<unity::Component>(),
+                  {.title = ModRowOf(widget->Context()).row->DisplayLabel(),
+                   .text  = std::string(Translate(
+                       "The settings file could not be changed. Check that it can be written, then try again."))});
+}
+
+void ModButtonFrame()
+{
+  static Throttle throttle(std::chrono::milliseconds(250));
+  auto*           widget = mod_button_row.widget.Get<ButtonAndTextOptionWidget>();
+  if (!widget || !throttle.Due() || !unity::Alive(widget) || !widget->isActiveAndEnabled())
+    return;
+  if (const auto* button = ModButtonOf(widget); button && button->text() != mod_button_row.shown)
+    widget->Call<"SetWidgetData">();
+}
+
 // The drawer's buttons show their choice's text as it is; the game's locale has no entry for it. The game pools
 // buttons, so one that later shows the game's own text gets its text back.
 std::unordered_set<il2cpp::Object*> relabelled_mod_buttons;
@@ -1039,6 +1109,16 @@ private:
           query_.Get<SettingsDelegate>(), nullptr, number->whole, number->slider_min, number->slider_max);
       return Claim(parent, before, id);
     }
+    if (const auto* button = std::get_if<mod_settings::Button>(&row.control)) {
+      const auto press = Delegate<SettingsContext::AddButtonAndText>("AddButtonAndText", 3, mod_button_press.method());
+      const auto text  = Delegate<SettingsContext::AddButtonAndText>("AddButtonAndText", 4, text_get.method());
+      if (!press || !text)
+        return false;
+      context_->Call<"AddButtonAndText", SettingsContext::AddButtonAndText>(
+          parent, il2cpp::NewString(id), il2cpp::NewString(Translate(button->label)), press.Get<SettingsDelegate>(),
+          text.Get<SettingsDelegate>(), il2cpp::NewString(""));
+      return Claim(parent, before, id);
+    }
     const auto* choice = std::get_if<mod_settings::Choice>(&row.control);
     if (choice || std::holds_alternative<mod_settings::Text>(row.control)
         || std::holds_alternative<mod_settings::Keys>(row.control)) {
@@ -1255,8 +1335,10 @@ void ModVersionLogosFrame()
 void ButtonAndTextOptionWidget_SetWidgetData_Hook(auto original, ButtonAndTextOptionWidget* _this)
 {
   StreamerReleaseSettingsValue(_this);
-  original(_this);
+  ModRow_SetWidgetData_Hook(original, _this);
   StreamerMaskSettingsValue(_this);
+  ShowModButton(_this);
+  ShowModRowHelp(_this, ModRowOf(_this->Context()).row);
   auto* context = _this->Context();
   ShowModVersionLogo(_this, context && context->HasLabel(Translate(kModVersionLabel)));
 }
@@ -1724,6 +1806,7 @@ void ModSettingsFrame()
   ChoiceValuesFrame();
   ModSliderLayoutsFrame();
   ModVersionLogosFrame();
+  ModButtonFrame();
   ModRowHelpsFrame();
   if (pending_number && std::chrono::steady_clock::now() >= pending_number->due)
     SaveModNumber();
@@ -1754,6 +1837,7 @@ bool InstallModSettings()
       || !mod_version_about.Initialize(InstanceMethodLike<unity::Behaviour>(IL2CPP_TYPE_VOID, {}).Info(),
                                        ModVersionAbout)
       || !mod_version_get.Initialize(text.Info(), ModVersionGet)
+      || !mod_button_press.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModButtonPress)
       || !mod_version_copy.Initialize(Director::Donor(IL2CPP_TYPE_VOID, {}).Info(), ModVersionCopy)) {
     spdlog::warn("[ModSettings] native Settings callback signatures unavailable");
     return false;

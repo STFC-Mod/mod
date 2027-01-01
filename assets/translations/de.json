@@ -1050,6 +1050,12 @@
     }
   },
   "info": {
+    "save_now": {
+      "label": "Jetzt speichern",
+      "help": "Schreibt die Änderungen dieser Sitzung einmalig in die Einstellungsdatei, auch die per Tastenkürzel. Spätere Änderungen werden nur gespeichert, wenn „Änderungen in TOML speichern“ an ist.",
+      "unsaved": "Nicht gespeichert: {{count}}",
+      "saved": "Alles gespeichert"
+    },
     "settings_file": {
       "label": "Einstellungsdatei",
       "help": "Wo die Mod ihre Einstellungen liest."
