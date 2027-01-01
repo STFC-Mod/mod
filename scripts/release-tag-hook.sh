@@ -5,23 +5,24 @@ set -euo pipefail
 ReleaseBranch()
 {
   local tag=$1 release patch
-  if [[ $tag =~ ^v[0-9]+\.[0-9]+\.([0-9]+)\.([0-9]+)$ ]]; then
+  # A full release leaves the patch out: v2.0.2 follows the same rules as v2.0.2.0.
+  if [[ $tag =~ ^v[0-9]+\.[0-9]+\.([0-9]+)(\.([0-9]+))?$ ]]; then
     release=${BASH_REMATCH[1]}
-    patch=${BASH_REMATCH[2]}
+    patch=${BASH_REMATCH[3]:-0}
     # Inspect decimal digits without shell integer overflow or leading-zero octal interpretation.
     if [[ $patch =~ ^0+$ ]]; then
       if [[ $release =~ [02468]$ ]]; then
         echo main
         return
       fi
-      echo "Release tag rejected: odd releases cannot use patch 0; use an alpha/beta tag or a nonzero patch." >&2
+      echo "Release tag rejected: odd releases need a patch; use an alpha/beta tag or a nonzero patch." >&2
       return 1
     fi
     echo dev
   elif [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.(alpha|beta)\.[0-9]+$ ]]; then
     echo dev
   else
-    echo "Release tag rejected: expected vMAJOR.MINOR.RELEASE.PATCH or vMAJOR.MINOR.RELEASE.alpha/beta.NUMBER." >&2
+    echo "Release tag rejected: expected vMAJOR.MINOR.RELEASE, vMAJOR.MINOR.RELEASE.PATCH or vMAJOR.MINOR.RELEASE.alpha/beta.NUMBER." >&2
     return 1
   fi
 }

@@ -3,7 +3,7 @@ name: Create Release
 on:
   push:
     tags:
-      - "v*" # v1.1.10.0 or v1.1.11.beta.1
+      - "v*" # v2.0.2 or v2.0.3.beta.1
 
 permissions:
   contents: write

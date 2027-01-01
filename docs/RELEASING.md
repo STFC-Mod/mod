@@ -19,8 +19,8 @@ Merge the release PR into `main` or `dev` first. Check out that branch, update i
 push-triggered Build workflow to succeed. Then create the tag:
 
 ```sh
-bash scripts/create-release-tag.sh v1.1.10.0
-git push origin refs/tags/v1.1.10.0
+bash scripts/create-release-tag.sh v2.0.2
+git push origin refs/tags/v2.0.2
 ```
 
 The script refuses feature branches, detached checkouts, tracked changes, and a local branch that differs from its
@@ -28,10 +28,11 @@ published tip. It creates an annotated tag locally and does not push it.
 
 | Version | Required branch |
 | --- | --- |
-| `vMAJOR.MINOR.RELEASE.0`, with an even RELEASE (e.g. `v1.1.10.0`) | `main` |
+| `vMAJOR.MINOR.RELEASE`, with an even RELEASE (e.g. `v2.0.2`) | `main` |
+| The older form with PATCH 0 and an even RELEASE (e.g. `v1.1.10.0`) | `main` |
 | Numeric versions with a nonzero PATCH (e.g. `v1.1.10.1`, `v1.1.11.1`) | `dev` |
 | Alpha or beta versions (e.g. `v10.1.11.beta.1`) | `dev` |
-| Odd RELEASE with PATCH 0 (e.g. `v1.1.11.0`), or any other format | Rejected |
+| Odd RELEASE with no PATCH or PATCH 0 (e.g. `v2.0.1`, `v1.1.11.0`), or any other format | Rejected |
 
 The third number determines parity, independently of major and minor. The hook, creation script, and workflow use
 the same version policy. The workflow checks that the tagged commit is reachable from the required remote branch

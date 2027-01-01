@@ -8,6 +8,8 @@ import tempfile
 
 HOOK = Path(__file__).resolve().parents[1] / "scripts/release-tag-hook.sh"
 for tag, expected in {
+    "v2.0.2": "main",
+    "v1.1.10": "main",
     "v1.1.10.0": "main",
     "v10.1.12.0": "main",
     "v1.1.10.1": "dev",
@@ -16,7 +18,10 @@ for tag, expected in {
     "v1.1.10.alpha.0": "dev",
     "v1.1.11.0": None,
     "v1.1.11.00": None,
-    "v1.1.10": None,
+    "v2.0.1": None,
+    "v2.0": None,
+    "v2.0.2.": None,
+    "v2.0.2-extra": None,
     "v1.1.10.rc.1": None,
     "v1.1.10.0-extra": None,
 }.items():
@@ -44,12 +49,15 @@ with tempfile.TemporaryDirectory(prefix="stfc-release-tags-") as directory:
     installed.chmod(0o755)
     git("tag", "v1.1.10.0")
     git("tag", "-a", "v1.1.12.0", "-m", "Stable")
+    git("tag", "-a", "v2.0.2", "-m", "Stable")
+    git("tag", "v2.0.1", ok=False)
     git("tag", "v1.1.10.1", ok=False)
     git("tag", "v1.1.11.0", ok=False)
     git("tag", "v10.1.11.beta.1", ok=False)
     git("switch", "-c", "dev")
     git("tag", "-a", "v10.1.11.beta.1", "-m", "Beta")
     git("tag", "v1.1.10.1")
+    git("tag", "v2.0.4", ok=False)
     git("tag", "v1.1.14.0", ok=False)
     git("tag", "v1.1.11.0", ok=False)
     git("switch", "-c", "feature/test")
