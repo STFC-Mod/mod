@@ -9,6 +9,12 @@
 // - [ui] battlelog_search: a search box left of the buttons under the Inbox's battle reports, matching each side's
 //   player or NPC, the enemy's alliance tag and name, and each side's ship. The list is regenerated from a filtered
 //   copy each time the tab fills it, and the search stays for the session, so it is kept after reading a report.
+// - [ui] battlelog_type_filter: a funnel button left of that search box, and left of any game button in its way such
+//   as the page arrows, that opens a panel of options: the result (victory, partial victory, defeat), when (the last
+//   hour, day or week), the opponent (players, hostile NPCs, armadas), the role (attacks, defenses), the type
+//   (outposts, stations, mission hostiles) and the status (unread, with rewards). With nothing ticked in a
+//   group it filters nothing; otherwise a report must fit one ticked option of every group that has one. The options
+//   filter the same regenerated copy, and keep their state for the session.
 // - [ui] officer_preset_search: a search box in the Officer Presets header, left of the FLEET PRESETS button,
 //   matching each saved preset's name, its captain's synergy group (as the row shows it) and its officers' names.
 //   The rows are regenerated from a filtered copy of the screen's presets; empty slots hide while searching. Names
@@ -50,8 +56,11 @@
 #include <unity/ui.h>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -674,6 +683,88 @@ bool battle_log_search_shown   = false;
 // Each report's names by report id, built as reports are filtered. A report's names do not change.
 std::unordered_map<int64_t, std::string> battle_log_names;
 
+// The options of the filter panel, in groups: a report passes a group when no option of it is ticked or it fits one
+// that is, and it is shown when it passes every group.
+enum BattleLogOption : std::size_t {
+  kBattleLogVictory,
+  kBattleLogPartialVictory,
+  kBattleLogDefeat,
+  kBattleLogPlayers,
+  kBattleLogHostiles,
+  kBattleLogArmadas,
+  kBattleLogAttacks,
+  kBattleLogDefenses,
+  kBattleLogUnread,
+  kBattleLogRewards,
+  kBattleLogLastHour,
+  kBattleLogLastDay,
+  kBattleLogLastWeek,
+  kBattleLogOutposts,
+  kBattleLogStations,
+  kBattleLogMissionHostiles,
+  kBattleLogOptionCount,
+};
+using BattleLogSelection = std::array<bool, kBattleLogOptionCount>;
+
+struct BattleLogOptionDef {
+  std::string_view name;
+  std::string_view label;
+};
+constexpr BattleLogOptionDef kBattleLogOptionDefs[kBattleLogOptionCount] = {
+    {"Victory", "Victory"},    {"PartialVictory", "Partial victory"},
+    {"Defeat", "Defeat"},      {"Players", "Players"},
+    {"Hostiles", "Hostiles"},  {"Armadas", "Armadas"},
+    {"Attacks", "Attacks"},    {"Defenses", "Defenses"},
+    {"Unread", "Unread"},      {"Rewards", "With rewards"},
+    {"LastHour", "Last hour"}, {"LastDay", "Last day"},
+    {"LastWeek", "Last week"}, {"Outposts", "Outposts"},
+    {"Stations", "Stations"},  {"MissionHostiles", "Mission hostiles"},
+};
+
+// A group of options under a heading, in one of the panel's columns.
+struct BattleLogGroup {
+  std::string_view heading;
+  std::size_t      first;
+  std::size_t      count;
+  int              column;
+};
+constexpr int            kBattleLogColumns  = 3;
+constexpr BattleLogGroup kBattleLogGroups[] = {
+    {"Result", kBattleLogVictory, 3, 0}, {"When", kBattleLogLastHour, 3, 0}, {"Opponent", kBattleLogPlayers, 3, 1},
+    {"Role", kBattleLogAttacks, 2, 1},   {"Type", kBattleLogOutposts, 3, 2}, {"Status", kBattleLogUnread, 2, 2},
+};
+
+// The panel's measures, in the units of the row of buttons it hangs from.
+struct BattleLogPanelLayout {
+  float pad        = 0.0f;
+  float row        = 0.0f;
+  float item_width = 0.0f;
+  float width      = 0.0f;
+  float height     = 0.0f;
+};
+
+// The filter button, the panel it opens, and the options in it. Weak: the tab owns them. The options keep their state
+// for the session; the tab's checkboxes are read each frame.
+il2cpp::GcHandle                                          battle_log_filter_button;
+il2cpp::GcHandle                                          battle_log_filter_fill;
+il2cpp::GcHandle                                          battle_log_filter_count;
+il2cpp::GcHandle                                          battle_log_filter_panel;
+il2cpp::GcHandle                                          battle_log_reset_button;
+il2cpp::GcHandle                                          battle_log_close_button;
+std::array<il2cpp::GcHandle, kBattleLogOptionCount>       battle_log_option_toggles;
+std::array<il2cpp::GcHandle, std::size(kBattleLogGroups)> battle_log_headings;
+BattleLogSelection                                        battle_log_selected{};
+// What the list was last filtered by, so a change in the options or the setting fills it again.
+BattleLogSelection   battle_log_applied{};
+BattleLogPanelLayout battle_log_layout;
+bool                 battle_log_panel_open = false;
+// How many options the button last said were ticked; -1 before it says.
+int32_t battle_log_count_shown = -1;
+// Building the button and panel failed on this tab, so it is not tried again every frame.
+bool battle_log_filters_failed = false;
+// The funnel on the button, drawn once and kept while Unity keeps its texture.
+unity::ImageAsset battle_log_funnel;
+
 InboxCombatReportsViewController* BattleLogView()
 {
   auto* view = battle_log_view.Get<InboxCombatReportsViewController>();
@@ -713,12 +804,102 @@ const std::string& BattleLogNames(BattleResultHeader* header)
   return battle_log_names.emplace(id, std::move(names)).first->second;
 }
 
-// Regenerates the rows from a copy of what the tab put in its list, without the reports that do not match. The
-// Inbox's own list is left whole.
+bool BattleLogAnySelected(const BattleLogSelection& selection)
+{ return std::ranges::any_of(selection, std::identity{}); }
+
+// Whether any option of a group is ticked.
+bool BattleLogGroupActive(const BattleLogSelection& selection, std::size_t first, std::size_t count)
+{ return std::any_of(selection.begin() + first, selection.begin() + first + count, std::identity{}); }
+
+// The option a report counts as in each group.
+BattleLogOption BattleLogResultOf(BattleResultHeader* header)
+{
+  switch (header->ResultType()) {
+    case BattleResultType::Victory:
+      return kBattleLogVictory;
+    case BattleResultType::PartialVictory:
+      return kBattleLogPartialVictory;
+    default:
+      return kBattleLogDefeat;
+  }
+}
+
+// An armada battle is one of the armada reports; a fight with an NPC that is not an armada is a hostile, and one with
+// another player is a player report.
+BattleLogOption BattleLogOpponentOf(BattleResultHeader* header)
+{
+  if (header->IsArmadaBattle())
+    return kBattleLogArmadas;
+  return header->IsPlayerVersusPlayer() ? kBattleLogPlayers : kBattleLogHostiles;
+}
+
+// The kind of fight a report is, for the Type group; kBattleLogOptionCount for the kinds that group has no option for.
+BattleLogOption BattleLogKindOf(BattleResultHeader* header)
+{
+  switch (header->Type()) {
+    // Taking a solo outpost (ARMADA_OUTPOST), and each wave that attacks it afterwards (DEFENSIVE_OUTPOST).
+    case BattleType::ArmadaOutpost:
+    case BattleType::DefensiveOutpost:
+      return kBattleLogOutposts;
+    // A player's station, attacked or defended.
+    case BattleType::Base:
+      return kBattleLogStations;
+    // Hostiles a mission or challenge spawns, the Q trials' included. The game's ability texts call them "Mission
+    // Hostiles".
+    case BattleType::NpcInstantiated:
+      return kBattleLogMissionHostiles;
+    default:
+      return kBattleLogOptionCount;
+  }
+}
+
+int64_t BattleLogNow()
+{
+  return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+// Whether a report is as recent as a ticked range. A report with no time cannot be judged, so it stays.
+bool BattleLogRecentEnough(const BattleLogSelection& selected, BattleResultHeader* header, int64_t now)
+{
+  const auto start = header->StartUnixSeconds();
+  if (!start)
+    return true;
+  const int64_t age = now - *start;
+  return (selected[kBattleLogLastHour] && age <= 3600) || (selected[kBattleLogLastDay] && age <= 86400)
+         || (selected[kBattleLogLastWeek] && age <= 7 * 86400);
+}
+
+// Whether the ticked options show a report, `now` being the time in Unix seconds.
+bool BattleLogShows(const BattleLogSelection& selected, BattleResultHeader* header, int64_t now)
+{
+  if (BattleLogGroupActive(selected, kBattleLogVictory, 3) && !selected[BattleLogResultOf(header)])
+    return false;
+  if (BattleLogGroupActive(selected, kBattleLogPlayers, 3) && !selected[BattleLogOpponentOf(header)])
+    return false;
+  if (BattleLogGroupActive(selected, kBattleLogAttacks, 2)
+      && !selected[header->IsPlayerInitiator() ? kBattleLogAttacks : kBattleLogDefenses])
+    return false;
+  if (BattleLogGroupActive(selected, kBattleLogUnread, 2)
+      && !((selected[kBattleLogUnread] && header->IsNew()) || (selected[kBattleLogRewards] && header->HasReward())))
+    return false;
+  if (BattleLogGroupActive(selected, kBattleLogLastHour, 3) && !BattleLogRecentEnough(selected, header, now))
+    return false;
+  if (BattleLogGroupActive(selected, kBattleLogOutposts, 3)) {
+    const auto kind = BattleLogKindOf(header);
+    if (kind == kBattleLogOptionCount || !selected[kind])
+      return false;
+  }
+  return true;
+}
+
+// Regenerates the rows from a copy of what the tab put in its list, without the reports that do not match the search
+// or the filter panel's ticked options. The Inbox's own list is left whole.
 void FilterBattleReports(InboxCombatReportsViewController* view)
 {
-  const auto query = StripAsciiWhitespace(battle_log_query);
-  if (query.empty() || !Config::Get().ui.battlelog_search)
+  const auto query   = StripAsciiWhitespace(battle_log_query);
+  const bool by_name = !query.empty() && Config::Get().ui.battlelog_search;
+  const bool by_type = Config::Get().ui.battlelog_type_filter && BattleLogAnySelected(battle_log_selected);
+  if (!by_name && !by_type)
     return;
   auto*         list  = view->selectableList();
   auto*         shown = list ? list->Data() : nullptr;
@@ -727,9 +908,18 @@ void FilterBattleReports(InboxCombatReportsViewController* view)
   if (!kept)
     return;
   std::vector<std::string> sample;
+  const int64_t            now = BattleLogNow();
   for (int32_t index = count - 1; index >= 0; --index) {
     auto* item   = (*kept)[index];
     auto* header = item ? item->As<BattleResultHeader>() : nullptr;
+    if (header && by_type) {
+      if (!BattleLogShows(battle_log_selected, header, now)) {
+        kept->RemoveAt(index);
+        continue;
+      }
+    }
+    if (!by_name)
+      continue;
     // Anything that is not a report header stays, and so does a report without names to match.
     const std::string* names = header ? &BattleLogNames(header) : nullptr;
     if (names && sample.size() < 3)
@@ -801,6 +991,550 @@ void PlaceBattleLogSearchBox(InboxCombatReportsViewController* view, unity::TMP_
                    (top.y + bottom.y) / 2.0f - (view_area.y + view_area.height / 2.0f)});
 }
 
+// The row of buttons under the list, in the space of `view_rect`: the leftmost button's left edge, and the row's
+// height and middle.
+struct BattleLogRow {
+  float left;
+  float height;
+  float mid_y;
+};
+
+bool BattleLogRowOf(InboxCombatReportsViewController* view, unity::RectTransform* view_rect, BattleLogRow& row)
+{
+  const auto at = [&](unity::RectTransform* rect, float x, float y) {
+    const auto area = rect->rect();
+    return view_rect->InverseTransformPoint(
+        rect->TransformPoint({area.x + x * area.width, area.y + y * area.height, 0.0f}));
+  };
+  unity::RectTransform* button = nullptr;
+  for (auto* candidate : {view->exportButton(), view->markAsReadButton()})
+    if (auto* rect = candidate && unity::Alive(candidate) ? SearchRectOf(candidate) : nullptr)
+      if (!button || at(rect, 0.0f, 0.5f).x < at(button, 0.0f, 0.5f).x)
+        button = rect;
+  if (!button)
+    return false;
+  const auto bottom = at(button, 0.0f, 0.0f);
+  const auto top    = at(button, 0.0f, 1.0f);
+  row               = {bottom.x, top.y - bottom.y, (top.y + bottom.y) / 2.0f};
+  return true;
+}
+
+unity::Toggle* BattleLogToggle(il2cpp::GcHandle& handle)
+{
+  auto* toggle = handle.Get<unity::Toggle>();
+  return unity::Alive(toggle) ? toggle : nullptr;
+}
+
+constexpr float kBattleLogLabelWidth = 120.0f;
+constexpr float kBattleLogPanelGap   = 4.0f;
+// The funnel's size as a share of the button's height, and the button's width, in its heights, with and without the
+// count of ticked options beside the funnel.
+constexpr float kBattleLogIconShare     = 0.62f;
+constexpr float kBattleLogCountWidth    = 1.9f;
+constexpr int   kBattleLogFunnelSize    = 64;
+constexpr float kBattleLogBorder[4]     = {0.55f, 0.75f, 0.9f, 1.0f};
+constexpr float kBattleLogFillIdle[4]   = {0.07f, 0.15f, 0.23f, 1.0f};
+constexpr float kBattleLogFillActive[4] = {0.10f, 0.33f, 0.52f, 1.0f};
+
+unity::Color BattleLogColor(const float (&c)[4])
+{ return {c[0], c[1], c[2], c[3]}; }
+
+// A white funnel on a clear background, bottom row first, each pixel the average of 4x4 samples so its edges are
+// smooth. The button tints it, so one drawing serves every state.
+std::vector<uint8_t> BattleLogFunnelPixels()
+{
+  // The outline in the unit square, y up: a wide mouth that narrows into a stem.
+  constexpr std::pair<float, float> outline[] = {{0.08f, 0.86f}, {0.92f, 0.86f}, {0.58f, 0.48f},
+                                                 {0.58f, 0.12f}, {0.42f, 0.12f}, {0.42f, 0.48f}};
+  constexpr int                     size      = kBattleLogFunnelSize;
+  constexpr int                     samples   = 4;
+  std::vector<uint8_t>              pixels(static_cast<std::size_t>(size) * size * 4);
+  const auto                        inside = [&](float x, float y) {
+    bool in = false;
+    for (std::size_t i = 0, j = std::size(outline) - 1; i < std::size(outline); j = i++) {
+      const auto [xi, yi] = outline[i];
+      const auto [xj, yj] = outline[j];
+      if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi)
+        in = !in;
+    }
+    return in;
+  };
+  for (int row = 0; row < size; ++row)
+    for (int column = 0; column < size; ++column) {
+      int covered = 0;
+      for (int sy = 0; sy < samples; ++sy)
+        for (int sx = 0; sx < samples; ++sx)
+          covered += inside((static_cast<float>(column) + (static_cast<float>(sx) + 0.5f) / samples) / size,
+                            (static_cast<float>(row) + (static_cast<float>(sy) + 0.5f) / samples) / size);
+      auto* pixel = &pixels[(static_cast<std::size_t>(row) * size + column) * 4];
+      pixel[0] = pixel[1] = pixel[2] = 255;
+      pixel[3]                       = static_cast<uint8_t>(255 * covered / (samples * samples));
+    }
+  return pixels;
+}
+
+unity::Sprite* BattleLogFunnelSprite()
+{
+  if (!battle_log_funnel.Texture()) {
+    const auto pixels = BattleLogFunnelPixels();
+    battle_log_funnel.LoadRgba32(kBattleLogFunnelSize, kBattleLogFunnelSize, pixels.data(), pixels.size());
+  }
+  return battle_log_funnel.Sprite();
+}
+
+// The panel's measures for a row of buttons `row_height` tall under a tab `available_width` wide. The columns
+// narrow, and their labels with them, when the tab does not have the room, as with the chat open.
+BattleLogPanelLayout BattleLogPanelLayoutFor(float row_height, float available_width)
+{
+  BattleLogPanelLayout layout;
+  layout.row         = 0.8f * row_height;
+  layout.pad         = 0.4f * row_height;
+  const float wanted = kHideMaxBoxShare * layout.row + kArtifactSearchGap + kBattleLogLabelWidth;
+  const float room   = (available_width - 0.8f * row_height - static_cast<float>(kBattleLogColumns + 1) * layout.pad)
+                       / static_cast<float>(kBattleLogColumns);
+  layout.item_width  = std::clamp(room, 0.7f * wanted, wanted);
+  // Each group is a heading and its options, and a half row apart from the one above it in its column.
+  float column[kBattleLogColumns] = {};
+  for (const auto& group : kBattleLogGroups) {
+    if (column[group.column] > 0.0f)
+      column[group.column] += 0.5f * layout.row;
+    column[group.column] += layout.row * static_cast<float>(1 + group.count);
+  }
+  layout.width  = static_cast<float>(kBattleLogColumns + 1) * layout.pad
+                  + static_cast<float>(kBattleLogColumns) * layout.item_width;
+  layout.height = 3.0f * layout.pad + *std::ranges::max_element(column) + layout.row;
+  return layout;
+}
+
+// Plain text under `parent`, in `font`, left aligned. Null on failure, with `failure` saying why.
+unity::RectTransform* CreateModText(unity::RectTransform* parent, std::string_view name, std::string_view text,
+                                    il2cpp::Object* font, float height, unity::Color color, const char*& failure)
+{
+  failure = "the filter text could not be drawn";
+  il2cpp::GcHandle object;
+  auto*            rect  = unity::CreateUiObject(name, parent, object);
+  auto*            label = rect ? object.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!label)
+    return nullptr;
+  label->SetFont(font);
+  label->SetFontSize(0.45f * height);
+  label->SetAlignment(unity::TMP_Text::Alignment::Left);
+  label->SetColor(color);
+  label->SetEnableWordWrapping(false);
+  label->SetRaycastTarget(false);
+  label->SetFontSizeRange(0.25f * height, 0.45f * height);
+  label->SetEnableAutoSizing(true);
+  label->SetText(text);
+  object.Get<unity::GameObject>()->SetActive(true);
+  failure = nullptr;
+  return rect;
+}
+
+// A button under `parent`, out of any layout: a bordered, filled box with `text` centred in it. It is a toggle the
+// mod reads and puts back each frame, since a click flips it. The caller places it. Null on failure, with `failure`
+// saying why.
+unity::Toggle* CreateModButton(unity::RectTransform* parent, std::string_view name, std::string_view text,
+                               il2cpp::Object* font, float height, const char*& failure)
+{
+  failure = "the button could not be drawn";
+  il2cpp::GcHandle root, label_object;
+  auto*            root_rect = unity::CreateUiObject(name, parent, root);
+  auto*            toggle    = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::Toggle>() : nullptr;
+  auto*            layout = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::LayoutElement>() : nullptr;
+  auto*            border = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
+  if (!toggle || !layout || !border)
+    return nullptr;
+  layout->SetIgnoreLayout(true);
+  border->SetColor(BattleLogColor(kBattleLogBorder));
+  AddHideMaxImage(root_rect, "Fill", BattleLogColor(kBattleLogFillIdle), 2.0f);
+
+  auto* label_rect = unity::CreateUiObject("Label", root_rect, label_object);
+  auto* label = label_rect ? label_object.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!label)
+    return nullptr;
+  label_rect->Place({0.0f, 0.0f}, {1.0f, 1.0f}, {0.5f, 0.5f}, {0.0f, 0.0f}, {0.0f, 0.0f});
+  label->SetFont(font);
+  label->SetFontSize(0.45f * height);
+  label->SetAlignment(unity::TMP_Text::Alignment::Center);
+  label->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
+  label->SetEnableWordWrapping(false);
+  label->SetRaycastTarget(false);
+  label->SetFontSizeRange(0.25f * height, 0.45f * height);
+  label->SetEnableAutoSizing(true);
+  label->SetText(text);
+  label_object.Get<unity::GameObject>()->SetActive(true);
+
+  toggle->SetTargetGraphic(border);
+  root.Get<unity::GameObject>()->SetActive(true);
+  failure = nullptr;
+  return toggle;
+}
+
+// The filter button: a funnel, with the number of ticked options beside it while there are any, and a brighter fill.
+// A toggle the mod reads and puts back, like the other buttons. Null on failure, with `failure` saying why.
+unity::Toggle* CreateBattleLogFilterButton(unity::RectTransform* parent, il2cpp::Object* font, float height,
+                                           const char*& failure)
+{
+  failure = "the filter button could not be drawn";
+  il2cpp::GcHandle root, icon_object, count_object;
+  auto*            root_rect = unity::CreateUiObject("CommunityMod_BattleLogFilters", parent, root);
+  auto*            toggle    = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::Toggle>() : nullptr;
+  auto*            layout = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::LayoutElement>() : nullptr;
+  auto*            border = root_rect ? root.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
+  if (!toggle || !layout || !border)
+    return nullptr;
+  layout->SetIgnoreLayout(true);
+  border->SetColor(BattleLogColor(kBattleLogBorder));
+  auto* fill   = AddHideMaxImage(root_rect, "Fill", BattleLogColor(kBattleLogFillIdle), 2.0f);
+  auto* sprite = BattleLogFunnelSprite();
+  if (!fill || !sprite) {
+    failure = "the funnel could not be drawn";
+    return nullptr;
+  }
+
+  // The funnel sits at the left, square, with the same room above and below as to its left.
+  auto*       icon_rect = unity::CreateUiObject("Funnel", root_rect, icon_object);
+  auto*       icon      = icon_rect ? icon_object.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
+  const float side      = kBattleLogIconShare * height;
+  const float pad       = (height - side) / 2.0f;
+  if (!icon)
+    return nullptr;
+  icon_rect->Place({0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 0.5f}, {side, -(height - side)}, {pad, 0.0f});
+  icon->SetSprite(sprite);
+  icon->SetPreserveAspect(true);
+  icon->SetColor({0.85f, 0.95f, 1.0f, 1.0f});
+  icon->SetRaycastTarget(false);
+  icon_object.Get<unity::GameObject>()->SetActive(true);
+
+  // The count takes the rest of the button, and stays hidden while nothing is ticked.
+  auto* count_rect = unity::CreateUiObject("Count", root_rect, count_object);
+  auto* count = count_rect ? count_object.Get<unity::GameObject>()->AddComponent<unity::TextMeshProUGUI>() : nullptr;
+  if (!count)
+    return nullptr;
+  const float left  = pad + side + 0.08f * height;
+  const float right = 0.14f * height;
+  count_rect->Place({0.0f, 0.0f}, {1.0f, 1.0f}, {0.5f, 0.5f}, {-(left + right), 0.0f}, {(left - right) / 2.0f, 0.0f});
+  count->SetFont(font);
+  count->SetFontSize(0.5f * height);
+  count->SetAlignment(unity::TMP_Text::Alignment::Center);
+  count->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
+  count->SetEnableWordWrapping(false);
+  count->SetRaycastTarget(false);
+  count->SetText("");
+  count_object.Get<unity::GameObject>()->SetActive(false);
+
+  toggle->SetTargetGraphic(border);
+  root.Get<unity::GameObject>()->SetActive(true);
+  battle_log_filter_fill  = il2cpp::GcHandle::Weak(fill);
+  battle_log_filter_count = il2cpp::GcHandle::Weak(count);
+  failure                 = nullptr;
+  return toggle;
+}
+
+unity::RectTransform* BattleLogPanelRect()
+{
+  auto* panel = battle_log_filter_panel.Get<unity::RectTransform>();
+  return unity::Alive(panel) ? panel : nullptr;
+}
+
+// Puts each heading and option where `layout` says: the groups down their columns, and Close and Reset at the
+// bottom.
+void ArrangeBattleLogPanel(const BattleLogPanelLayout& layout)
+{
+  float cursor[kBattleLogColumns];
+  std::ranges::fill(cursor, layout.pad);
+  const auto place = [&](unity::RectTransform* rect, float x, float y) {
+    if (rect)
+      rect->Place({0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 1.0f}, {layout.item_width, layout.row}, {x, -y});
+  };
+  for (std::size_t index = 0; index < std::size(kBattleLogGroups); ++index) {
+    const auto& group = kBattleLogGroups[index];
+    float&      y     = cursor[group.column];
+    const float x     = layout.pad + static_cast<float>(group.column) * (layout.item_width + layout.pad);
+    if (y > layout.pad)
+      y += 0.5f * layout.row;
+    auto* heading = battle_log_headings[index].Get<unity::RectTransform>();
+    place(unity::Alive(heading) ? heading : nullptr, x, y);
+    y += layout.row;
+    for (std::size_t option = group.first; option < group.first + group.count; ++option) {
+      auto* toggle = BattleLogToggle(battle_log_option_toggles[option]);
+      place(toggle ? SearchRectOf(toggle) : nullptr, x, y);
+      y += layout.row;
+    }
+  }
+  // Close and Reset sit side by side under the last two columns.
+  auto* reset = BattleLogToggle(battle_log_reset_button);
+  place(reset ? SearchRectOf(reset) : nullptr,
+        layout.pad + static_cast<float>(kBattleLogColumns - 1) * (layout.item_width + layout.pad),
+        layout.height - layout.pad - layout.row);
+  auto* close = BattleLogToggle(battle_log_close_button);
+  place(close ? SearchRectOf(close) : nullptr,
+        layout.pad + static_cast<float>(kBattleLogColumns - 2) * (layout.item_width + layout.pad),
+        layout.height - layout.pad - layout.row);
+}
+
+// The game's own buttons in the toolbar's row, such as the page arrows that appear on a later page of reports, as the
+// span each covers in the space of the row. Found now and then, not every frame, and kept.
+struct BattleLogSpan {
+  float left;
+  float right;
+};
+std::vector<BattleLogSpan> battle_log_obstacles;
+int                        battle_log_obstacle_countdown = 0;
+
+// Whether `transform` is one of the mod's own controls here, or inside one.
+bool InBattleLogControls(unity::Transform* transform)
+{
+  unity::Transform* own[3] = {};
+  if (auto* filter = BattleLogToggle(battle_log_filter_button))
+    own[0] = SearchRectOf(filter);
+  own[1] = BattleLogPanelRect();
+  if (auto* box = BattleLogSearchBox())
+    own[2] = SearchRectOf(box);
+  for (int32_t depth = 0; transform && depth < 8; ++depth, transform = transform->parent())
+    for (auto* control : own)
+      if (control && transform == control)
+        return true;
+  return false;
+}
+
+void RefreshBattleLogObstacles(InboxCombatReportsViewController* view, unity::RectTransform* view_rect,
+                               const BattleLogRow& row)
+{
+  const auto at = [&](unity::Transform* transform, float x, float y) {
+    return view_rect->InverseTransformPoint(transform->TransformPoint({x, y, 0.0f}));
+  };
+  battle_log_obstacles.clear();
+  auto* object  = view->gameObject();
+  auto* buttons = object ? object->GetComponentsInChildren<unity::Button>(false) : nullptr;
+  for (auto* button : il2cpp::Items(buttons)) {
+    if (!button || !unity::Alive(button) || !unity::ActiveAndEnabled(button))
+      continue;
+    auto* rect = SearchRectOf(button);
+    if (!rect || InBattleLogControls(rect))
+      continue;
+    const auto  area  = rect->rect();
+    const auto  left  = at(rect, area.x, area.y + area.height / 2.0f);
+    const auto  right = at(rect, area.x + area.width, area.y + area.height / 2.0f);
+    const float tall  = std::abs(at(rect, area.x, area.y + area.height).y - at(rect, area.x, area.y).y);
+    // Only what sits in the toolbar's row: centred within half a row of its middle, no taller than the row, and no
+    // wider than a few of its heights. A report row scrolling through is one wide button, and is not in the way.
+    const float wide = right.x - left.x;
+    if (std::abs(left.y - row.mid_y) < 0.5f * row.height && tall < 1.6f * row.height && wide > 0.0f
+        && wide < 2.5f * row.height)
+      battle_log_obstacles.push_back({left.x, right.x});
+  }
+}
+
+// The Battle Reports tab's left and right edges in the space of `view_rect`, which may be only the part of the
+// toolbar that holds its buttons. The row's own edges when the tab cannot be measured.
+BattleLogSpan BattleLogTabSpan(InboxCombatReportsViewController* view, unity::RectTransform* view_rect)
+{
+  const auto    view_area = view_rect->rect();
+  BattleLogSpan span{view_area.x, view_area.x + view_area.width};
+  if (auto* tab = SearchRectOf(view)) {
+    const auto area  = tab->rect();
+    const auto left  = view_rect->InverseTransformPoint(tab->TransformPoint({area.x, area.y, 0.0f})).x;
+    const auto right = view_rect->InverseTransformPoint(tab->TransformPoint({area.x + area.width, area.y, 0.0f})).x;
+    if (right > left)
+      span = {left, right};
+  }
+  return span;
+}
+
+// Puts the filter button left of the search box, or of the buttons where there is none, at the buttons' height. A
+// game button in its way, such as the page arrows, moves it further left, as long as it stays well inside the tab.
+// The panel goes under the row at the tab's right end, kept inside the tab.
+void PlaceBattleLogFilters(InboxCombatReportsViewController* view)
+{
+  auto*        filter    = BattleLogToggle(battle_log_filter_button);
+  auto*        rect      = filter ? SearchRectOf(filter) : nullptr;
+  auto*        parent    = rect ? rect->parent() : nullptr;
+  auto*        view_rect = parent ? parent->As<unity::RectTransform>() : nullptr;
+  BattleLogRow row;
+  if (!view_rect || !BattleLogRowOf(view, view_rect, row))
+    return;
+  const auto  view_area = view_rect->rect();
+  const float centre_x  = view_area.x + view_area.width / 2.0f;
+  const float centre_y  = view_area.y + view_area.height / 2.0f;
+  const float width     = (battle_log_count_shown > 0 ? kBattleLogCountWidth : 1.0f) * row.height;
+  const auto  tab       = BattleLogTabSpan(view, view_rect);
+  const float tab_width = tab.right - tab.left;
+
+  float right  = row.left - kArtifactSearchGap;
+  auto* search = battle_log_search_shown ? BattleLogSearchBox() : nullptr;
+  if (auto* box_rect = search ? SearchRectOf(search) : nullptr) {
+    const auto area = box_rect->rect();
+    right = view_rect->InverseTransformPoint(box_rect->TransformPoint({area.x, area.y + area.height / 2.0f, 0.0f})).x
+            - kArtifactSearchGap;
+  }
+  if (--battle_log_obstacle_countdown <= 0) {
+    battle_log_obstacle_countdown = 30;
+    RefreshBattleLogObstacles(view, view_rect, row);
+  }
+  // Each pass moves the button left of one game button that overlaps where it would go.
+  float       left   = right - width;
+  const float wanted = left;
+  for (std::size_t pass = 0; pass <= battle_log_obstacles.size(); ++pass) {
+    bool moved = false;
+    for (const auto& span : battle_log_obstacles)
+      if (span.left < left + width && span.right > left) {
+        left  = span.left - kArtifactSearchGap - width;
+        moved = true;
+      }
+    if (!moved)
+      break;
+  }
+  if (left < tab.left + 0.2f * tab_width)
+    left = wanted;
+  // Anchored at the parent's centre.
+  rect->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.0f, 0.5f}, {width, row.height}, {left - centre_x, row.mid_y - centre_y});
+
+  // The panel keeps its columns' measures until the tab or the row changes size.
+  const auto layout = BattleLogPanelLayoutFor(row.height, tab_width);
+  if (auto* panel = BattleLogPanelRect()) {
+    if (std::abs(layout.item_width - battle_log_layout.item_width) > 0.5f
+        || std::abs(layout.row - battle_log_layout.row) > 0.5f) {
+      battle_log_layout = layout;
+      ArrangeBattleLogPanel(layout);
+    }
+    const float edge       = 0.2f * row.height;
+    const float panel_left = std::max(tab.left + edge, tab.right - layout.width - edge);
+    const float top        = row.mid_y - row.height / 2.0f - kBattleLogPanelGap - centre_y;
+    panel->Place({0.5f, 0.5f}, {0.5f, 0.5f}, {0.0f, 1.0f}, {layout.width, layout.height}, {panel_left - centre_x, top});
+  }
+}
+
+// Adds the filter button and its panel to the row of buttons under the list, in the font of the nearest text. Null
+// when built, otherwise what is missing.
+const char* CreateBattleLogFilters(InboxCombatReportsViewController* view)
+{
+  auto* button      = view->markAsReadButton();
+  auto* button_rect = button && unity::Alive(button) ? SearchRectOf(button) : nullptr;
+  auto* row_parent  = button_rect ? button_rect->parent() : nullptr;
+  auto* parent      = row_parent ? row_parent->As<unity::RectTransform>() : SearchRectOf(view);
+  if (!parent)
+    return "the Battle Reports tab has no transform to add the filters to";
+  BattleLogRow row;
+  if (!BattleLogRowOf(view, parent, row))
+    return "the Battle Reports tab has no buttons to place the filters by";
+  auto* font_source = SearchFontSource(parent);
+  if (!font_source)
+    return "no text nearby to take a font from";
+  auto*       font    = font_source->font();
+  const char* failure = nullptr;
+
+  auto* filter = CreateBattleLogFilterButton(parent, font, row.height, failure);
+  if (!filter)
+    return failure;
+  battle_log_filter_button = il2cpp::GcHandle::Weak(filter);
+
+  // The panel is a border with a fill inside it. Its image takes the clicks, so none reach the list under it.
+  il2cpp::GcHandle panel_object;
+  auto*            panel  = unity::CreateUiObject("CommunityMod_BattleLogFilterPanel", parent, panel_object);
+  auto*            border = panel ? panel_object.Get<unity::GameObject>()->AddComponent<unity::Image>() : nullptr;
+  if (!border)
+    return "the filter panel could not be drawn";
+  border->SetColor(BattleLogColor(kBattleLogBorder));
+  AddHideMaxImage(panel, "Fill", {0.04f, 0.09f, 0.14f, 1.0f}, 2.0f);
+  // PlaceBattleLogFilters finds the panel through this handle.
+  battle_log_filter_panel = il2cpp::GcHandle::Weak(panel);
+
+  for (std::size_t index = 0; index < std::size(kBattleLogGroups); ++index) {
+    const auto& group = kBattleLogGroups[index];
+    auto* heading = CreateModText(panel, std::string("Heading_") + std::string(group.heading), Translate(group.heading),
+                                  font, 0.8f * row.height, BattleLogColor(kBattleLogBorder), failure);
+    if (!heading)
+      return failure;
+    battle_log_headings[index] = il2cpp::GcHandle::Weak(heading);
+    for (std::size_t option = group.first; option < group.first + group.count; ++option) {
+      const auto& definition = kBattleLogOptionDefs[option];
+      auto*       toggle =
+          CreateModCheckbox(panel, std::string("CommunityMod_BattleLog") + std::string(definition.name),
+                            Translate(definition.label), font, 0.8f * row.height, battle_log_selected[option], failure);
+      if (!toggle)
+        return failure;
+      battle_log_option_toggles[option] = il2cpp::GcHandle::Weak(toggle);
+    }
+  }
+  auto* reset =
+      CreateModButton(panel, "CommunityMod_BattleLogReset", Translate("Reset"), font, 0.8f * row.height, failure);
+  if (!reset)
+    return failure;
+  battle_log_reset_button = il2cpp::GcHandle::Weak(reset);
+  auto* close =
+      CreateModButton(panel, "CommunityMod_BattleLogClose", Translate("Close"), font, 0.8f * row.height, failure);
+  if (!close)
+    return failure;
+  battle_log_close_button = il2cpp::GcHandle::Weak(close);
+  // Measured against the whole tab: the row holding the buttons can be much narrower than the tab.
+  const auto tab    = BattleLogTabSpan(view, parent);
+  battle_log_layout = BattleLogPanelLayoutFor(row.height, tab.right - tab.left);
+  ArrangeBattleLogPanel(battle_log_layout);
+  PlaceBattleLogFilters(view);
+  spdlog::info("[BattleLogSearch] added the filter button to the Inbox's battle reports");
+  return nullptr;
+}
+
+// Adds the button when the tab is on screen, follows it, the panel and the setting, and says whether the list needs
+// filtering again. The options keep their state while the setting is off, so they come back as they were.
+bool UpdateBattleLogFilters(InboxCombatReportsViewController* view)
+{
+  const bool enabled = Config::Get().ui.battlelog_type_filter;
+  auto*      filter  = BattleLogToggle(battle_log_filter_button);
+  if (enabled && !filter && !std::exchange(battle_log_filters_failed, true)) {
+    if (const char* failure = CreateBattleLogFilters(view)) {
+      static bool warned = false;
+      if (!std::exchange(warned, true))
+        spdlog::warn("[BattleLogSearch] no filter button: {}", failure);
+    }
+    filter = BattleLogToggle(battle_log_filter_button);
+  }
+  if (!filter)
+    return false;
+  auto* panel = BattleLogPanelRect();
+  if (auto* object = filter->gameObject())
+    object->SetActive(enabled);
+  if (auto* object = panel ? panel->gameObject() : nullptr)
+    object->SetActive(enabled && battle_log_panel_open);
+  if (enabled) {
+    PlaceBattleLogFilters(view);
+    // A click flips a button's toggle; read it and put it back.
+    if (filter->isOn()) {
+      filter->SetIsOn(false);
+      battle_log_panel_open = !battle_log_panel_open;
+    }
+    if (auto* close = BattleLogToggle(battle_log_close_button); close && close->isOn()) {
+      close->SetIsOn(false);
+      battle_log_panel_open = false;
+    }
+    if (auto* reset = BattleLogToggle(battle_log_reset_button); reset && reset->isOn()) {
+      reset->SetIsOn(false);
+      for (auto& handle : battle_log_option_toggles)
+        if (auto* toggle = BattleLogToggle(handle))
+          toggle->SetIsOn(false);
+    }
+    for (std::size_t option = 0; option < kBattleLogOptionCount; ++option)
+      if (auto* toggle = BattleLogToggle(battle_log_option_toggles[option]))
+        battle_log_selected[option] = toggle->isOn();
+    const auto count = static_cast<int32_t>(std::ranges::count(battle_log_selected, true));
+    if (count != battle_log_count_shown) {
+      battle_log_count_shown = count;
+      if (auto* label = battle_log_filter_count.Get<unity::TextMeshProUGUI>(); unity::Alive(label)) {
+        label->SetText(count > 0 ? std::to_string(count) : std::string());
+        if (auto* object = label->gameObject())
+          object->SetActive(count > 0);
+      }
+      if (auto* fill = battle_log_filter_fill.Get<unity::Image>(); unity::Alive(fill))
+        fill->SetColor(BattleLogColor(count > 0 ? kBattleLogFillActive : kBattleLogFillIdle));
+    }
+  }
+  const BattleLogSelection effective = enabled ? battle_log_selected : BattleLogSelection{};
+  const bool               changed   = effective != battle_log_applied;
+  battle_log_applied                 = effective;
+  return changed;
+}
+
 void ShowBattleLogSearchBox(bool show)
 {
   battle_log_search_shown = show;
@@ -813,7 +1547,12 @@ void InboxCombatReportsViewController_AboutToShow_Hook(auto original, InboxComba
 {
   // The search stays for the session, so it is still there after reading a report.
   original(_this);
-  battle_log_view = il2cpp::GcHandle::Weak(_this);
+  // A tab built again gets its own filter button, so a failure on the last one does not carry over. The panel starts
+  // closed each time the tab opens.
+  if (battle_log_view.Get<InboxCombatReportsViewController>() != _this)
+    battle_log_filters_failed = false;
+  battle_log_panel_open = false;
+  battle_log_view       = il2cpp::GcHandle::Weak(_this);
   if (!Config::Get().ui.battlelog_search) {
     ShowBattleLogSearchBox(false);
     return;
@@ -860,23 +1599,25 @@ bool InstallBattleLogSearch()
   return hooks.Commit();
 }
 
-// Follows the box's text, and the setting, while the tab is on screen.
+// Follows the box's text, the checkboxes and the settings while the tab is on screen.
 void BattleLogSearchFrame()
 {
   auto* view = BattleLogView();
-  auto* box  = view ? BattleLogSearchBox() : nullptr;
-  if (!box || !CanvasController::OnScreen(view))
+  if (!view || !CanvasController::OnScreen(view))
     return;
-  const bool enabled = Config::Get().ui.battlelog_search;
-  if (enabled != battle_log_search_shown)
-    ShowBattleLogSearchBox(enabled);
-  if (enabled)
-    PlaceBattleLogSearchBox(view, box);
-  auto       text = enabled ? box->text() : std::string();
-  const bool changed =
-      enabled != battle_log_filter_enabled || StripAsciiWhitespace(text) != StripAsciiWhitespace(battle_log_query);
-  battle_log_query          = std::move(text);
-  battle_log_filter_enabled = enabled;
+  bool changed = UpdateBattleLogFilters(view);
+  if (auto* box = BattleLogSearchBox()) {
+    const bool enabled = Config::Get().ui.battlelog_search;
+    if (enabled != battle_log_search_shown)
+      ShowBattleLogSearchBox(enabled);
+    if (enabled)
+      PlaceBattleLogSearchBox(view, box);
+    auto text = enabled ? box->text() : std::string();
+    changed |=
+        enabled != battle_log_filter_enabled || StripAsciiWhitespace(text) != StripAsciiWhitespace(battle_log_query);
+    battle_log_query          = std::move(text);
+    battle_log_filter_enabled = enabled;
+  }
   // The tab fills its list again, which runs the filter.
   if (changed)
     view->PopulateBattleReportList();
@@ -890,6 +1631,25 @@ void ResetBattleLogSearch()
   battle_log_filter_enabled = true;
   battle_log_search_shown   = false;
   battle_log_names.clear();
+  battle_log_filter_button.Reset();
+  battle_log_filter_fill.Reset();
+  battle_log_filter_count.Reset();
+  battle_log_filter_panel.Reset();
+  battle_log_reset_button.Reset();
+  battle_log_close_button.Reset();
+  for (auto& handle : battle_log_option_toggles)
+    handle.Reset();
+  for (auto& handle : battle_log_headings)
+    handle.Reset();
+  battle_log_funnel.Reset();
+  battle_log_obstacles.clear();
+  battle_log_obstacle_countdown = 0;
+  battle_log_layout             = {};
+  battle_log_selected           = {};
+  battle_log_applied            = {};
+  battle_log_panel_open         = false;
+  battle_log_count_shown        = -1;
+  battle_log_filters_failed     = false;
 }
 
 // --- Officer presets ---

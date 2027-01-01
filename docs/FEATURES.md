@@ -83,6 +83,9 @@ The [shortcut reference](KEYMAPPING.md) lists the defaults.
 - List avatars, frames, and player titles marked new first on the avatar selection screen. This is off by default.
 - Sort the faction store's reputation popup: Federation, Klingon and Romulan, then factions still in progress in tab
   order, then completed ones by name.
+- Filter the Inbox's battle reports with the funnel beside the search box: by result, how recent, opponent (players,
+  hostiles, armadas), attacks or defenses, outposts, stations and mission hostiles, and unread or rewarded reports.
+  Ticks within a group widen the list; groups combine. `ui.battlelog_type_filter` turns it off.
 - Restore the native **Research** actions on Alliance Games Store items, and refresh the store's currencies and
   visible offers after it reloads them.
 

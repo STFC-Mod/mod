@@ -401,6 +401,8 @@ public:
     bool artifact_hide_max_default_on = false;
     // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
     bool battlelog_search = true;
+    // Adds a filter button to the Inbox's battle reports: by result, time, opponent, role, type and status.
+    bool battlelog_type_filter = true;
     // Adds a search box to Officer Presets that filters them by preset, synergy group and officer names.
     bool officer_preset_search = true;
     // Adds a search box to the Exocomps screen that filters the owned exocomps by name.

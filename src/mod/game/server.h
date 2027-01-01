@@ -9,6 +9,7 @@
 #include <il2cpp/il2cpp.h>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -550,6 +551,13 @@ enum class BattleType : int32_t {
   DefensiveOutpost            = 18,
 };
 
+// Digit.PrimeServer.Models.BattleResultType: how a battle ended for the player.
+enum class BattleResultType : int32_t {
+  Defeat         = 0,
+  Victory        = 1,
+  PartialVictory = 2,
+};
+
 struct AllianceProfile : il2cpp::Object {
   using Class = il2cpp::Class<"Digit.Client.PrimeLib.Runtime", "Digit.PrimeServer.Models", "AllianceProfile">;
 
@@ -582,6 +590,27 @@ struct BattleResultHeader : il2cpp::Object {
   { return Get<"PlayerShipHullId", int64_t>(); }
   int64_t EnemyShipHullId()
   { return Get<"EnemyShipHullId", int64_t>(); }
+  // An armada fought the enemy, whichever side the player was on.
+  bool IsArmadaBattle()
+  { return Get<"IsArmadaBattle", bool>(); }
+  // The enemy was another player, not an NPC.
+  bool IsPlayerVersusPlayer()
+  { return Get<"IsPlayerVersusPlayer", bool>(); }
+  // The BattleResultType property; named ResultType so it does not hide the enum.
+  ::BattleResultType ResultType()
+  { return Get<"BattleResultType", ::BattleResultType>(); }
+  // The player's side started the battle, rather than being attacked.
+  bool IsPlayerInitiator()
+  { return Get<"IsPlayerInitiator", bool>(); }
+  // Not read yet.
+  bool IsNew()
+  { return Get<"IsNew", bool>(); }
+  // The report has a chest.
+  bool HasReward()
+  { return Get<"HasReward", bool>(); }
+  // When the battle started, in Unix seconds; empty when the report has no time.
+  std::optional<int64_t> StartUnixSeconds()
+  { return Get<"BattleStartTime", unity::DateTime>().UnixSeconds(); }
 };
 
 // What an ArmadaCreated toast's Data is. These classes are read on their runtime classes: the toast payload types

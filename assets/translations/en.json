@@ -334,6 +334,10 @@
         "label": "Battle log search",
         "help": "Add a search box to the Inbox's battle reports."
       },
+      "battlelog_type_filter": {
+        "label": "Battle log filters",
+        "help": "Add a filter button to the Inbox's battle reports, by result, time, opponent, role, type and status."
+      },
       "officer_preset_search": {
         "label": "Officer Presets search",
         "help": "Add a search box to Officer Presets that matches preset, synergy and officer names."
@@ -1154,6 +1158,26 @@
     "search": "Search",
     "hide_max": "Hide max",
     "can_build": "Can build",
+    "filter_result": "Result",
+    "filter_role": "Role",
+    "filter_opponent": "Opponent",
+    "filter_status": "Status",
+    "filter_when": "When",
+    "filter_type": "Type",
+    "filter_last_hour": "Last hour",
+    "filter_last_day": "Last day",
+    "filter_last_week": "Last week",
+    "filter_stations": "Stations",
+    "filter_mission_hostiles": "Mission hostiles",
+    "filter_players": "Players",
+    "filter_hostiles": "Hostiles",
+    "filter_armadas": "Armadas",
+    "filter_attacks": "Attacks",
+    "filter_defenses": "Defenses",
+    "filter_unread": "Unread",
+    "filter_rewards": "With rewards",
+    "filter_reset": "Reset",
+    "filter_close": "Close",
     "equipped_on": "Equipped on: {{ship}}",
     "mining": "Mining",
     "amount_left": "{{amount}} left",

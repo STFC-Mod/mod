@@ -535,6 +535,8 @@ namespace
                "Start each session with the Artifact Gallery's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, battlelog_search, "Battle log search", kReopen,
                "Add a search box to the Inbox's battle reports."),
+        TOGGLE(kSearch, ui, battlelog_type_filter, "Battle log filters", kReopen,
+               "Add a filter button to the Inbox's battle reports, by result, time, opponent, role, type and status."),
         TOGGLE(kSearch, ui, officer_preset_search, "Officer Presets search", kReopen,
                "Add a search box to Officer Presets that matches preset, synergy and officer names."),
         TOGGLE(kSearch, ui, exocomp_search, "Exocomp search", kReopen, "Add a search box for owned exocomps."),
