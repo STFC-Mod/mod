@@ -65,6 +65,10 @@ namespace
       Spec{Stream::kActiveMissions, &SyncConfig::missions, "active_mission"},
       Spec{Stream::kCompletedMissions, &SyncConfig::missions, "mission"},
       Spec{Stream::kMissionRequirements, &SyncConfig::mission_requirements, "mission_requirement"},
+      Spec{Stream::kArchivedMissions, &SyncConfig::mission_status, "archived_mission"},
+      // A counter moves with every kill, so at most once a minute.
+      Spec{Stream::kMissionProgress, &SyncConfig::mission_status, "mission_progress", FullSync::kNever, nullptr,
+           nullptr, 0, std::chrono::seconds(60)},
       Spec{Stream::kOfficers, &SyncConfig::officers, "officer"},
       Spec{Stream::kProfile, &SyncConfig::profile, "profile", FullSync::kInitial},
       Spec{Stream::kResearch, &SyncConfig::research, "research"},

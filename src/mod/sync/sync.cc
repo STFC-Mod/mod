@@ -11,6 +11,7 @@
 #include "file.h"
 
 #include "game/app.h"
+#include "game/missions.h"
 #include "game/server.h"
 #include "game/ui.h"
 
@@ -275,12 +276,44 @@ namespace
       pending_jobs.Push({ProcessEventTextResults, {.generation = *generation}});
   }
 
+  // --- Archived missions ---
+
+  // The archive is part of the game's cloud save, which no response carries, so the list the missions screen holds is
+  // read once a second. If the cloud save fails to load, the game itself goes on with an empty archive.
+  void WatchArchivedMissions()
+  {
+    static Clock::time_point    next_read{};
+    static uint64_t             sent_generation = 0;
+    static std::vector<int64_t> sent;
+    if (!Config::Sync::Get()->options.mission_status)
+      return;
+    const auto now = Clock::now();
+    if (now < next_read)
+      return;
+    next_read             = now + std::chrono::seconds(1);
+    const auto generation = SessionGeneration();
+    auto*      manager    = generation ? MissionManager::Existing() : nullptr;
+    auto*      archive    = manager ? manager->archivedMissions() : nullptr;
+    auto*      list       = archive ? archive->MissionIds() : nullptr;
+    if (!list)
+      return;
+    std::vector<int64_t> ids;
+    for (const auto id : il2cpp::Items(list))
+      ids.push_back(id);
+    if (generation == sent_generation && ids == sent)
+      return;
+    pending_jobs.Push({ProcessArchivedMissions, {.generation = generation, .bytes = json(ids).dump()}});
+    sent_generation = generation;
+    sent            = std::move(ids);
+  }
+
   // Frame work: settings changes reach the targets, then fleet state is polled.
   void SyncFrame()
   {
     FollowSettings();
     UpdateFleetSync();
     LookUpEventTexts();
+    WatchArchivedMissions();
   }
 
   // --- Acknowledged battle journals ---
