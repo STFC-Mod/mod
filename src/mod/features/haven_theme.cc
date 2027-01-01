@@ -1,16 +1,16 @@
 // The Haven's winter theme, behind [graphics] use_haven_winter_theme: snowy ground, frozen water, firs and Christmas
 // trees in place of the purple and golden growth, a snowstorm in place of the fog, falling snowflakes, and snow on
 // buildings, roads and rocks. That last part is painted on the game's own textures, on threads of its own, from the
-// asset bundles the game has downloaded; the rest is built into the mod. Nothing on disk changes: the theme goes onto
+// asset bundles the game has downloaded; the rest comes from the optional haven.pak. The theme goes onto
 // the game's objects while the Haven is open, and comes off when the setting is turned off. The Haven's loading screen
 // waits for it.
 
 #include "config.h"
 #include "features/features.h"
 #include "file.h"
+#include "haven/pack.h"
 #include "haven/snow.h"
 #include "haven/theme_file.h"
-#include "haven/winter_files.h"
 #include "text.h"
 
 #include "game/app.h"
@@ -250,12 +250,6 @@ unity::Mesh* CreateHavenMesh(const HavenThemeModel& model)
                              as(model.tangents, unity::Vector4{}), as(model.uv, unity::Vector2{}), model.triangles);
 }
 
-std::span<const uint8_t> HavenFileBytes(std::string_view name)
-{
-  const auto file = std::ranges::find(HavenWinterFiles(), name, &HavenWinterFile::name);
-  return file == HavenWinterFiles().end() ? std::span<const uint8_t>() : file->bytes;
-}
-
 // The loaded asset behind `handle`, or the one `create` makes for it, which Unity then keeps while nothing uses it.
 template <typename T> T* KeptHavenAsset(il2cpp::GcHandle& handle, auto create)
 {
@@ -272,7 +266,7 @@ template <typename T> T* KeptHavenAsset(il2cpp::GcHandle& handle, auto create)
 unity::Texture2D* HavenTexture(std::string_view file)
 {
   return KeptHavenAsset<unity::Texture2D>(haven_theme.textures[file], [&]() -> unity::Texture2D* {
-    const auto image = ReadHavenThemeImage(HavenFileBytes(file));
+    const auto image = ReadHavenThemeImage(HavenAssets().Read(file));
     return image ? unity::Texture2D::FromDxt(image->width, image->height, image->alpha, image->data.data(),
                                              image->data.size())
                  : nullptr;
@@ -284,7 +278,7 @@ unity::Mesh* HavenMesh(const HavenThemeMesh& mesh)
   return KeptHavenAsset<unity::Mesh>(haven_theme.meshes[&mesh], [&]() -> unity::Mesh* {
     if (mesh.file.empty())
       return CreateHavenMesh({});
-    auto model = ReadHavenThemeModel(HavenFileBytes(mesh.file));
+    auto model = ReadHavenThemeModel(HavenAssets().Read(mesh.file));
     if (!model)
       return nullptr;
     for (auto& [x, y, z] : model->positions) {
@@ -980,10 +974,28 @@ void ClearHavenTheme()
   haven_theme = {};
 }
 
+// Called only for an enabled theme on a Haven visit. A missing pack must
+// never delay the game's loading screen. Check once per game session.
+bool HavenPackReady()
+{
+  static const bool ready = [] {
+    const auto path = File::Path("haven.pak");
+    if (HavenAssets().Open(path))
+      return true;
+#if defined(_WIN32)
+    if (path.has_parent_path() && HavenAssets().Open("haven.pak"))
+      return true;
+#endif
+    spdlog::info("[HavenTheme] haven.pak missing or incompatible, using game visuals");
+    return false;
+  }();
+  return ready;
+}
+
 // Follows the setting. Whether the theme is on.
 bool FollowHavenThemeSetting()
 {
-  if (const bool on = Config::Get().graphics.use_haven_winter_theme; on != haven_theme.on) {
+  if (const bool on = Config::Get().graphics.use_haven_winter_theme && HavenPackReady(); on != haven_theme.on) {
     ClearHavenTheme();
     haven_theme.on = on;
     if (on)
@@ -1062,15 +1074,21 @@ bool InstallHavenThemeLoading()
 
 void HavenThemeFrame()
 {
-  if (!FollowHavenThemeSetting())
-    return;
   static bool inside = false;
+  if (!Config::Get().graphics.use_haven_winter_theme) {
+    if (haven_theme.on)
+      ClearHavenTheme();
+    inside = false;
+    return;
+  }
   if (Hub::CurrentSection() != SectionID::Starbase_Planetary) {
     inside = false;
     if (haven_snow.camera.Get())
       ClearHavenSnow();
     return;
   }
+  if (!FollowHavenThemeSetting())
+    return;
   // Buildings stream in one by one, and a move or an upgrade loads new ones.
   static Throttle throttle(std::chrono::milliseconds(500));
   if (throttle.Due() || !inside) {

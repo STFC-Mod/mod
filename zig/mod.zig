@@ -56,7 +56,7 @@ pub fn unity(ctx: *const Ctx, runtime: Lib, spud: Lib) Lib {
 
 /// The `mods` static library and the binary the game loads: version.dll on Windows, the injected dylib and its
 /// loader on macOS. `libs` is everything the mod compiles against.
-pub fn add(ctx: *const Ctx, libs: []const Lib) void {
+pub fn add(ctx: *const Ctx, libs: []const Lib, haven: HavenPack) void {
     const b = ctx.b;
     const flags = ctx.cxxFlags("c++23", &.{
         "-fms-extensions",
@@ -73,6 +73,8 @@ pub fn add(ctx: *const Ctx, libs: []const Lib) void {
     if (ctx.options.moddbg) module.addCMacro("_MODDBG", "1");
     if (ctx.options.use_original_bg) module.addCMacro("_USE_ORIGINAL_BG", "1");
     for (libs) |lib| lib.includeInto(module);
+    module.addIncludePath(haven.include_dir);
+    b.getInstallStep().dependOn(&b.addInstallBinFile(haven.file, "haven.pak").step);
     embedImages(ctx, module);
     embedTranslations(ctx, module);
     addModSources(ctx, module, flags);
@@ -136,10 +138,10 @@ fn addModSources(ctx: *const Ctx, module: *std.Build.Module, flags: []const []co
         // Batches follow file order: adding, renaming or merging a feature regroups them. This configuration is
         // the only one that catches a clash, so check feature changes with a macOS ReleaseFast build.
         ctx.addCxxBatches(module, "features", root, globFiles(b, root, "features", &.{".cc"}, &.{}), flags);
-        const rest = globFiles(b, root, "", &.{".cc"}, &.{"features/"});
+        const rest = globFiles(b, root, "", &.{".cc"}, &.{ "features/", "haven/winter_files.cc" });
         module.addCSourceFiles(.{ .root = root, .files = rest, .flags = flags });
     } else {
-        module.addCSourceFiles(.{ .root = root, .files = globFiles(b, root, "", &.{".cc"}, &.{}), .flags = flags });
+        module.addCSourceFiles(.{ .root = root, .files = globFiles(b, root, "", &.{".cc"}, &.{"haven/winter_files.cc"}), .flags = flags });
     }
 
     if (ctx.isMacos()) {
@@ -172,6 +174,34 @@ fn identityDefines(ctx: *const Ctx) []const []const u8 {
         flags.appendSlice(b.allocator, &.{ "/D", b.fmt("{s}=\"{s}\"", .{ name, value }) }) catch @panic("OOM");
     }
     return flags.items;
+}
+
+pub const HavenPack = struct { file: std.Build.LazyPath, include_dir: std.Build.LazyPath };
+
+/// Only the table of contents goes into the mod. Keep the embedded originals in
+/// the test fixture so it can compare every packaged byte against the source.
+pub fn havenPack(ctx: *const Ctx) HavenPack {
+    const b = ctx.b;
+    var pack: std.Io.Writer.Allocating = .init(b.allocator);
+    var index: std.Io.Writer.Allocating = .init(b.allocator);
+    var names = std.StringHashMap(void).init(b.allocator);
+    pack.writer.writeAll("HAVEN00100000000") catch @panic("OOM");
+    const paths = globFiles(b, b.path("assets"), "", &.{ ".dds", ".mesh", ".png" }, &.{});
+    for (paths) |path| {
+        if (!std.mem.startsWith(u8, path, "haven_") or std.mem.indexOfScalar(u8, path, '/') == null) continue;
+        const name = std.fs.path.basename(path);
+        if ((names.getOrPut(name) catch @panic("OOM")).found_existing)
+            std.debug.panic("duplicate Haven asset {s}", .{name});
+        const data = compat.readFile(b, b.path(b.fmt("assets/{s}", .{path})), .limited(64 * 1024 * 1024));
+        index.writer.print("    {{\"{s}\", {d}, {d}, 0x{x}u}},\n", .{ name, pack.written().len, data.len, std.hash.Crc32.hash(data) }) catch @panic("OOM");
+        pack.writer.writeAll(data) catch @panic("OOM");
+    }
+    if (names.count() == 0) @panic("missing Haven assets");
+    const signature = b.fmt("HAVEN001{x:0>8}", .{std.hash.Crc32.hash(index.written())});
+    @memcpy(pack.written()[0..16], signature);
+    const header = b.addWriteFiles();
+    _ = header.add("haven_index.inc", b.fmt("static constexpr std::string_view signature = \"{s}\";\nstatic constexpr Entry entries[] = {{\n{s}}};\n", .{ signature, index.written() }));
+    return .{ .include_dir = header.getDirectory(), .file = b.addWriteFiles().add("haven.pak", pack.written()) };
 }
 
 /// Generate one header per image, holding the PNG bytes the mod draws at run time.

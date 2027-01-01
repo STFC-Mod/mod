@@ -504,7 +504,7 @@
       },
       "use_haven_winter_theme": {
         "label": "Haven winter theme",
-        "help": "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."
+        "help": "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes. Requires the optional haven.pak file."
       },
       "galactic_anomaly_timer": {
         "label": "Galactic Anomaly timer",

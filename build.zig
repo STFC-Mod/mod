@@ -53,7 +53,9 @@ pub fn build(b: *std.Build) void {
     const proto_runtime = protobuf.protobufLite(ctx, protobuf.abseil(ctx));
     // A null result means Zig still has to fetch a lazy dependency; it reruns build() once it has.
     const proto = protobuf.generate(ctx, proto_runtime) orelse return;
+    const haven = mod.havenPack(ctx);
     tests.add(ctx, .{
+        .haven = haven,
         .il2cpp = il2cpp,
         .spdlog = spdlog,
         .spud = spud,
@@ -68,7 +70,7 @@ pub fn build(b: *std.Build) void {
     const curl = deps.curl(ctx, zlib) orelse return;
     const cpr = deps.cpr(ctx, curl);
     const unity = mod.unity(ctx, il2cpp, spud);
-    mod.add(ctx, &.{ il2cpp, unity, spdlog, spud, proto, proto_runtime, cpr, curl, toml, deps.nlohmannJson(ctx) });
+    mod.add(ctx, &.{ il2cpp, unity, spdlog, spud, proto, proto_runtime, cpr, curl, toml, deps.nlohmannJson(ctx) }, haven);
     launcher.add(ctx);
     tests.addDependencySmoke(ctx, &.{ proto, proto_runtime, cpr, curl, zlib });
 

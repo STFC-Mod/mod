@@ -381,7 +381,8 @@ namespace
         NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
                "Scale of the system planet backdrop."),
         TOGGLE(kInterface, graphics, use_haven_winter_theme, "Haven winter theme", kLive,
-               "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."),
+               "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes. Requires the "
+               "optional haven.pak file."),
 #if _WIN32
         TOGGLE(kInterface, graphics, allow_cursor, "Allow cursor changes", kLive,
                "Let the game replace the mouse cursor."),
