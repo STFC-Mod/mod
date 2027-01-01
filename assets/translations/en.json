@@ -358,6 +358,10 @@
         "label": "Show player titles",
         "help": "Show player title rows in chat messages."
       },
+      "hide_broadcast_button": {
+        "label": "Hide broadcast button",
+        "help": "Hide the alliance broadcast button in side chat. Full-screen chat keeps it."
+      },
       "streamer_mode": {
         "label": "Streamer mode",
         "help": "Hide what tells viewers who and where you are. The Streamer settings choose what."

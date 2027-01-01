@@ -358,6 +358,10 @@
         "label": "Afficher les titres de joueur",
         "help": "Affiche la ligne du titre de joueur dans les messages de discussion."
       },
+      "hide_broadcast_button": {
+        "label": "Masquer le bouton de diffusion",
+        "help": "Masque le bouton de diffusion à l'alliance dans la discussion latérale. La discussion en plein écran le conserve."
+      },
       "streamer_mode": {
         "label": "Mode streamer",
         "help": "Masque ce qui indique aux spectateurs qui et où vous êtes. Les paramètres Streamer choisissent quoi."

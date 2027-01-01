@@ -357,6 +357,8 @@ public:
     bool disable_galaxy_chat      = false;
     bool disable_veil_chat        = false;
     bool show_player_title        = true;
+    // The alliance broadcast button beside Send, in side chat only.
+    bool hide_broadcast_button = true;
     // Hides what would tell viewers who and where the player is. -streamer on the command line turns it on. The
     // others choose what it covers, and do nothing without it: the system name and level in the HUD, the player id,
     // the names of bookmarks shared in chat, and side chat opening on login.
