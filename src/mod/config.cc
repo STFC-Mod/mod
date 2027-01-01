@@ -1072,12 +1072,15 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "show_dock_letters", u.show_dock_letters);
   r.Read("ui", "focus_search", u.focus_search);
   r.Read("ui", "artifact_search", u.artifact_search);
+  r.Read("ui", "artifact_hide_max_default_on", u.artifact_hide_max_default_on);
   r.Read("ui", "battlelog_search", u.battlelog_search);
   r.Read("ui", "officer_preset_search", u.officer_preset_search);
   r.Read("ui", "exocomp_search", u.exocomp_search);
   r.Read("ui", "store_search", u.store_search);
   r.Read("ui", "ship_can_build", u.ship_can_build);
+  r.Read("ui", "ship_can_build_default_on", u.ship_can_build_default_on);
   r.Read("ui", "officer_hide_max", u.officer_hide_max);
+  r.Read("ui", "officer_hide_max_default_on", u.officer_hide_max_default_on);
   r.Read("ui", "tech_search", u.tech_search);
   r.Read("ui", "orbit_menu_left", u.orbit_menu_left);
   r.Read("ui", "orbit_menu_right", u.orbit_menu_right);

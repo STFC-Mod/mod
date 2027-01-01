@@ -326,6 +326,10 @@
         "label": "Busca na galeria de artefatos",
         "help": "Adiciona uma caixa de busca e um filtro Ocultar máx. à galeria de artefatos."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Ocultar máx. de artefatos ativado",
+        "help": "Começa cada sessão com a caixa Ocultar máx. da galeria de artefatos marcada."
+      },
       "battlelog_search": {
         "label": "Busca nos registros de batalha",
         "help": "Adiciona uma caixa de busca aos relatórios de batalha da caixa de entrada."
@@ -346,9 +350,17 @@
         "label": "Filtro Construível",
         "help": "Adiciona uma caixa Construível que oculta os cascos sem todos os projetos."
       },
+      "ship_can_build_default_on": {
+        "label": "Construível ativado",
+        "help": "Começa cada sessão com a caixa Construível da construção de naves marcada."
+      },
       "officer_hide_max": {
         "label": "Filtro Ocultar máx. de oficiais",
         "help": "Adiciona uma caixa Ocultar máx. que oculta os oficiais no máximo na tela de oficiais."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Ocultar máx. de oficiais ativado",
+        "help": "Começa cada sessão com a caixa Ocultar máx. da tela de oficiais marcada."
       },
       "tech_search": {
         "label": "Busca de tecnologia proibida e do caos",

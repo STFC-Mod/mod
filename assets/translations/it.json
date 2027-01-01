@@ -326,6 +326,10 @@
         "label": "Ricerca nella galleria artefatti",
         "help": "Aggiunge una casella di ricerca e il filtro Nascondi max alla galleria artefatti."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Nascondi max artefatti attivo",
+        "help": "Inizia ogni sessione con la casella Nascondi max della galleria artefatti selezionata."
+      },
       "battlelog_search": {
         "label": "Ricerca nei registri di battaglia",
         "help": "Aggiunge una casella di ricerca ai rapporti di battaglia nella posta."
@@ -346,9 +350,17 @@
         "label": "Filtro Costruibile",
         "help": "Aggiunge una casella Costruibile che nasconde gli scafi senza tutti i progetti."
       },
+      "ship_can_build_default_on": {
+        "label": "Costruibile attivo",
+        "help": "Inizia ogni sessione con la casella Costruibile della costruzione navi selezionata."
+      },
       "officer_hide_max": {
         "label": "Filtro Nascondi max per gli ufficiali",
         "help": "Aggiunge una casella Nascondi max che nasconde gli ufficiali al massimo nella schermata Ufficiali."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Nascondi max ufficiali attivo",
+        "help": "Inizia ogni sessione con la casella Nascondi max della schermata Ufficiali selezionata."
       },
       "tech_search": {
         "label": "Ricerca tecnologie proibite e del caos",

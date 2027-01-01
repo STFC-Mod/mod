@@ -326,6 +326,10 @@
         "label": "Recherche dans la galerie d'artefacts",
         "help": "Ajoute un champ de recherche et un filtre Masquer max à la galerie d'artefacts."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Masquer max des artefacts par défaut",
+        "help": "Commence chaque session avec la case Masquer max de la galerie d'artefacts cochée."
+      },
       "battlelog_search": {
         "label": "Recherche dans les journaux de combat",
         "help": "Ajoute un champ de recherche aux rapports de combat de la boîte de réception."
@@ -346,9 +350,17 @@
         "label": "Filtre Constructible",
         "help": "Ajoute une case Constructible qui masque les coques dont il manque des plans."
       },
+      "ship_can_build_default_on": {
+        "label": "Constructible par défaut",
+        "help": "Commence chaque session avec la case Constructible de la construction de vaisseaux cochée."
+      },
       "officer_hide_max": {
         "label": "Filtre Masquer max des officiers",
         "help": "Ajoute une case Masquer max qui masque les officiers au niveau maximal sur l'écran des officiers."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Masquer max des officiers par défaut",
+        "help": "Commence chaque session avec la case Masquer max de l'écran des officiers cochée."
       },
       "tech_search": {
         "label": "Recherche de technologies interdites et du chaos",

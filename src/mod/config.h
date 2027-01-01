@@ -397,6 +397,8 @@ public:
     bool focus_search      = true;
     // Adds a search box and a Hide max checkbox to the Artifact Gallery, to filter its artifacts.
     bool artifact_search = true;
+    // Whether that Hide max checkbox starts ticked each session.
+    bool artifact_hide_max_default_on = false;
     // Adds a search box to the Inbox's battle reports that filters them by player, alliance, NPC and ship names.
     bool battlelog_search = true;
     // Adds a search box to Officer Presets that filters them by preset, synergy group and officer names.
@@ -407,8 +409,12 @@ public:
     bool store_search = true;
     // Adds a "Can build" checkbox to ship construction that hides the hulls whose blueprints are not all there.
     bool ship_can_build = true;
+    // Whether the Can build checkbox starts ticked each session.
+    bool ship_can_build_default_on = false;
     // Adds a "Hide max" checkbox to the Officers screen that hides the officers at their highest rank and level.
     bool officer_hide_max = true;
+    // Whether the Officers screen's Hide max checkbox starts ticked each session.
+    bool officer_hide_max_default_on = false;
     // Adds a search box to the Forbidden Tech and Chaos Tech screen that filters the techs by name.
     bool tech_search = true;
     // Fold the buttons in a bottom corner of the HUD into one, which opens a ring: shortcuts left, views right.
