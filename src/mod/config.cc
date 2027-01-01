@@ -949,6 +949,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.ReadValid("graphics", "interior_zoom_scale", g.interior_zoom_scale,
               [](float v) { return std::isfinite(v) && v >= 1.0f; });
   r.Read("graphics", "fr_scale", g.fr_scale);
+  r.Read("graphics", "plain_system_background", g.plain_system_background);
   const auto read_label = [&r](const std::string& prefix, FleetLabelProfile& profile) {
     r.Choose("graphics", prefix + "_detail", profile.detail, kFleetLabelDetail);
     r.ReadValid("graphics", prefix + "_threshold", profile.zoom_threshold,

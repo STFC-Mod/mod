@@ -506,6 +506,10 @@
         "label": "Escala del planeta de fondo",
         "help": "Escala del planeta de fondo del sistema."
       },
+      "plain_system_background": {
+        "label": "Fondo de sistema liso",
+        "help": "Sustituye las estrellas y nebulosas del fondo de un sistema por negro y un gran logotipo tenue del mod."
+      },
       "use_haven_winter_theme": {
         "label": "Tema de invierno de Haven",
         "help": "Cubre Haven de nieve, con agua helada, árboles de Navidad y copos que caen."

@@ -395,6 +395,8 @@ namespace
                "Scale of the ship and officer viewers."),
         NUMBER(kInterface, graphics, fr_scale, "Planet backdrop scale", kRestart, "x", 0.5f, 4.0f, 0.1f,
                "Scale of the system planet backdrop."),
+        TOGGLE(kInterface, graphics, plain_system_background, "Plain system background", kLive,
+               "Replace the stars and nebulas behind a system with black and a large, faint mod logo."),
         TOGGLE(kInterface, graphics, use_haven_winter_theme, "Haven winter theme", kLive,
                "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."),
 #if _WIN32

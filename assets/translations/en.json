@@ -506,6 +506,10 @@
         "label": "Planet backdrop scale",
         "help": "Scale of the system planet backdrop."
       },
+      "plain_system_background": {
+        "label": "Plain system background",
+        "help": "Replace the stars and nebulas behind a system with black and a large, faint mod logo."
+      },
       "use_haven_winter_theme": {
         "label": "Haven winter theme",
         "help": "Cover the Haven in snow, with frozen water, Christmas trees and falling snowflakes."

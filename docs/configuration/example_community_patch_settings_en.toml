@@ -168,6 +168,9 @@ save_settings = false
 # Frame-rate scaling factor
 fr_scale = 2.0
 
+# Replace the stars and nebulas behind a system with black and a large, faint mod logo, so that ships, planets and labels are easier to see.
+plain_system_background = false
+
 # Show the remaining Mirror Space time.
 mirror_space_timer = false
 

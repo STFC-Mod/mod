@@ -506,6 +506,10 @@
         "label": "Échelle du décor de planète",
         "help": "Échelle de la planète en arrière-plan du système."
       },
+      "plain_system_background": {
+        "label": "Fond de système uni",
+        "help": "Remplace les étoiles et les nébuleuses derrière un système par du noir et un grand logo discret du mod."
+      },
       "use_haven_winter_theme": {
         "label": "Thème d'hiver du Haven",
         "help": "Couvre le Haven de neige, avec de l'eau gelée, des sapins de Noël et des flocons qui tombent."

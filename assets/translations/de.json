@@ -506,6 +506,10 @@
         "label": "Skalierung des Planetenhintergrunds",
         "help": "Skalierung des Planeten im Hintergrund des Systems."
       },
+      "plain_system_background": {
+        "label": "Schlichter Systemhintergrund",
+        "help": "Ersetzt die Sterne und Nebel hinter einem System durch Schwarz und ein großes, blasses Mod-Logo."
+      },
       "use_haven_winter_theme": {
         "label": "Winterthema für den Haven",
         "help": "Bedeckt den Haven mit Schnee, dazu gefrorenes Wasser, Weihnachtsbäume und fallende Schneeflocken."
