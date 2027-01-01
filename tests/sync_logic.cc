@@ -203,6 +203,7 @@ void AwayAndEmerald()
   auto                         target = Target();
   game::AwayAssignmentInstance away;
   away.set_id(4);
+  away.mutable_idrefs()->set_locaid(77);
   (*away.mutable_officerids())[3]                                = 30;
   (*away.mutable_officerids())[1]                                = 10;
   (*away.mutable_officerids())[2]                                = 0;
@@ -213,6 +214,7 @@ void AwayAndEmerald()
   Check(records.size() == 1 && records[0]["aid"] == 4 && records[0]["officer_ids"] == json::parse("[10,30]")
             && records[0]["critical_trait_scores"] == json::parse(R"([{"tid":7,"score":6},{"tid":9,"score":5}])"),
         "away assignment lists go out in key order without empty slots");
+  Check(records[0]["loca_id"] == 77, "an away assignment carries its name number");
   game::AllianceGamePropertiesResponse properties;
   auto*                                other = properties.add_properties();
   other->set_propertyname("other");
