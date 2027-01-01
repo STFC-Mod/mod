@@ -1574,17 +1574,25 @@ void AllianceLeague()
   game::UserProfilesResponse profiles;
   auto*                      own = profiles.add_userprofiles();
   own->set_userid("me");
+  own->set_name("captain");
+  own->set_gameworldid(99);
   own->set_allianceid(55);
   ProcessOwnProfile({store.Generation(), profiles.SerializeAsString(), "me", 10});
-  Drain(target);
+  const auto profile = Drain(target);
+  Check(profile.contains("profile") && profile.at("profile")[0].at("name") == "captain"
+            && profile.at("profile")[0].at("alliance_id") == 55 && profile.at("profile")[0].at("gameworld_id") == 99,
+        "the own profile carries the name, the alliance id and the game server");
 
   league(AllianceBytes(66, 3, 9));
   Check(!Drain(target).contains("alliance_league"), "another alliance sends nothing");
   league(AllianceBytes(55, 4, 45));
   const auto first = Drain(target);
-  Check(first.contains("alliance_league") && first.at("alliance_league").size() == 1
-            && first.at("alliance_league")[0] == json::parse(R"({"type":"alliance_league","league":4,"level":45})"),
-        "only the league and level are sent");
+  Check(
+      first.contains("alliance_league") && first.at("alliance_league").size() == 1
+          && first.at("alliance_league")[0]
+                 == json::parse(
+                     R"({"type":"alliance_league","alliance_id":55,"name":"name","tag":"tag","league":4,"level":45})"),
+      "only the id, name, tag, league and level are sent");
   league(AllianceBytes(55, 4, 45));
   Check(!Drain(target).contains("alliance_league"), "unchanged values are sent once");
   league(AllianceBytes(55, 5, 45));

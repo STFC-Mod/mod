@@ -1959,10 +1959,10 @@ void ProcessEventChests(const Input& input)
     Publish(Stream::kEventChests, std::move(chests), input.generation);
 }
 
-// AllianceDetails is an AllianceProfile. Only the league and level are kept: no id, name, tag, slogan or members.
+// AllianceDetails is an AllianceProfile. Its id, name, tag, league and level are kept: no slogan or members.
 // The group may describe an alliance the player is looking at, so it counts only when it is the alliance the own
 // profile record lists; before that record has been read, nothing is sent. Nothing resets the record, so after
-// leaving an alliance the last league and level stay for the session.
+// leaving an alliance the last one stays for the session; the profile record's alliance_id tells that it is over.
 void ProcessAllianceLeague(const Input& input)
 {
   const auto parsed = Parse<pb::AllianceProfile>(input, "alliance details");
@@ -1971,7 +1971,11 @@ void ProcessAllianceLeague(const Input& input)
   if (own_alliance.generation != input.generation || own_alliance.id == 0 || parsed->id() != own_alliance.id)
     return;
   RecordSet records;
-  records["alliance_league"] = {{"league", parsed->league()}, {"level", parsed->level()}};
+  records["alliance_league"] = {{"alliance_id", parsed->id()},
+                                {"name", parsed->name()},
+                                {"tag", parsed->tag()},
+                                {"league", parsed->league()},
+                                {"level", parsed->level()}};
   Publish(Stream::kAlliance, std::move(records), input.generation);
 }
 
@@ -1992,10 +1996,13 @@ void ProcessOwnProfile(const Input& input)
   OwnAllianceListed(input.generation, own->allianceid());
   RecordSet records;
   records[input.user_id] = {{"uid", input.user_id},
+                            {"name", own->name()},
+                            {"alliance_id", own->allianceid()},
                             {"level", input.level},
                             {"xp", own->xp()},
                             {"military_might", own->militarymight()},
-                            {"planetary_base_unlocked", own->planetarybaseunlocked()}};
+                            {"planetary_base_unlocked", own->planetarybaseunlocked()},
+                            {"gameworld_id", own->gameworldid()}};
   Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
   // Territories may have been read before the own alliance was known.
   PublishTerritories(input.generation);
