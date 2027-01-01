@@ -865,7 +865,7 @@ auto_confirm_alliance_contribution = false
 # Confirm Forbidden Tech level and tier upgrades automatically
 auto_confirm_ft_upgrade = false
 
-# Enter closer to the target or home station on recall. A shorter impulse trip may mean a longer warp.
+# Check up to two alternate approaches on warp and recall. Require at least 3 seconds saved across warp and impulse.
 smart_warp = true
 
 # Instant-warp action to confirm automatically: none, warp, or jump

@@ -154,7 +154,7 @@
       },
       "smart_warp": {
         "label": "Smart Warp",
-        "help": "Pick a route that brings your ship out of warp closer to its target or home station. Warp may take longer."
+        "help": "Check up to two alternate approaches when warping or recalling. Switch only if warp and impulse together save at least 3 seconds."
       },
       "auto_confirm_instant_warp": {
         "label": "Instant warp auto-confirm",

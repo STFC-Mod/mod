@@ -407,8 +407,8 @@ namespace
         TOGGLE(kTravel, graphics, mirror_space_timer, "Mirror Space timer", kLive,
                "Show the remaining Mirror Space time."),
         TOGGLE(kTravel, ui, smart_warp, "Smart Warp", kLive,
-               "Pick a route that brings your ship out of warp closer to its target or home station. "
-               "Warp may take longer."),
+               "Check up to two alternate approaches when warping or recalling. "
+               "Switch only if warp and impulse together save at least 3 seconds."),
         Row{kTravel, "ui", "auto_confirm_instant_warp", "Instant warp auto-confirm",
             "Answer the instant-warp prompt automatically with regular warp or instant jump.", Timing::kLive,
             Choice{{"Ask", "Warp", "Jump"},
