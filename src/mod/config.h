@@ -206,6 +206,7 @@ public:
     bool forbiddentechconfirmhooks  = true;
     bool forbiddentechshipnamehooks = true;
     bool freeresizehooks            = true;
+    bool smartwarphooks             = true;
     bool galacticanomalytimerhooks  = true;
     bool game_version               = true;
     bool giftsbulkclaimhooks        = true;
@@ -366,6 +367,7 @@ public:
     std::vector<std::string> daily_bulk_claim_factions{"federation", "klingon", "romulan"};
     bool                     daily_bulk_claim_toggle_default_on = false;
 
+    bool smart_warp = true;
     InstantWarpConfirmation auto_confirm_instant_warp = InstantWarpConfirmation::kNone;
     // Seconds of warp from which a ship jumps instead; zero never does.
     int                                   instant_warp_jump_after = 0;

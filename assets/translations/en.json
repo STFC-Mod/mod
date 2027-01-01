@@ -1,4 +1,8 @@
 {
+  "smart_warp_status": {
+    "on": "Smart Warp On",
+    "off": "Smart Warp Off"
+  },
   "pages": {
     "mod_settings": "Mod Settings",
     "controls": "Controls",
@@ -147,6 +151,10 @@
       "new_cosmetics_first": {
         "label": "New cosmetics first",
         "help": "List new avatars, frames and player titles first on the avatar selection screen."
+      },
+      "smart_warp": {
+        "label": "Smart Warp",
+        "help": "Check up to two alternate approaches when warping or recalling. Switch only if warp and impulse together save at least 3 seconds."
       },
       "sort_faction_reputation": {
         "label": "Sort faction reputation",
@@ -992,6 +1000,10 @@
     "show_lookup": {
       "label": "Find coordinates",
       "help": "Open the coordinate search of the bookmarks."
+    },
+    "toggle_smart_warp": {
+      "label": "Toggle Smart Warp",
+      "help": "Turn Smart Warp on or off for this session."
     },
     "toggle_instant_warp": {
       "label": "Cycle instant warp auto-confirm",

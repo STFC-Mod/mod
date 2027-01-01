@@ -10,6 +10,7 @@
 #include "features/station_attack.h"
 #include "features/streamer_text.h"
 #include "features/toast_text.h"
+#include "features/smart_warp_routes.h"
 #include "reload.h"
 #include "settings/catalog.h"
 #include "settings/shortcut_editing.h"
@@ -255,6 +256,56 @@ void Loading()
   parsed = Load("", false);
   Check(Shortcut::Describe(Action::kShowBookmarks).empty(), "extended shortcuts are skipped otherwise");
   Check(Value(parsed, "shortcuts", "show_bookmarks") == "<missing>", "skipped shortcuts are not recorded");
+}
+
+void SmartWarpApproaches()
+{
+  // Destination 1. Its direct approach is from the west. The eastern neighbor
+  // appears twice and the distant northern neighbor must not win on length.
+  constexpr int64_t  ids[] = {1, 2, 3, 4};
+  constexpr int32_t  x[] = {0, -8, 1, 0}, z[] = {0, 0, 0, 100};
+  constexpr int64_t  from[] = {1, 3, 1, 4}, to[] = {2, 1, 3, 1};
+  smart_warp::Galaxy map{ids, x, z, from, to};
+  using smart_warp::BetterApproaches;
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5, 100, 1) == std::vector<int64_t>{3, 4},
+        "rank unique incoming approaches by impulse distance");
+  Check(BetterApproaches(map, 2, 1, 2, -10, 0, 100, 1).empty(), "keep the best native approach");
+  Check(BetterApproaches(map, 2, 1, 2, 0, 0, 100, 1).empty(), "keep the native route on a tie at system center");
+  Check(BetterApproaches(map, 3, 1, 2, 10, 5, 100, 1) == std::vector<int64_t>{4}, "do not route back to the origin");
+  Check(BetterApproaches(map, 2, 1, 42, 10, 5, 100, 1).empty(), "require a known baseline");
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5, 100, 10).empty(), "skip tiny impulse savings for a fast ship");
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5, 100, 0).empty(), "require known impulse speed");
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5, 0, 1).empty(), "require a valid system radius");
+  using smart_warp::Faster;
+  Check(!Faster({40, 10}, {90, 1}, 60), "a longer course must not trigger a paid jump");
+  Check(!Faster({40, 10}, {41, 5}, 60), "protect sub-threshold warps when auto jump is enabled");
+  Check(Faster({40, 10}, {41, 5}, 0), "allow a longer warp when the whole trip is clearly faster");
+  Check(!Faster({40, 10}, {40, 7.01}, 0), "keep the normal course for close armada calls");
+  Check(Faster({40, 10}, {40, 7}, 0), "three seconds saved qualifies");
+  Check(!Faster({40, 10}, {0, 1}, 0), "reject incomplete sections");
+  const double invalid = std::numeric_limits<double>::quiet_NaN();
+  Check(!Faster({40, 10}, {1, invalid}, 0) && !Faster({40, invalid}, {1, 1}, 0), "reject missing timings");
+  Check(!Faster({40, 10}, {1, -1}, 0), "reject negative section times");
+  Check(BetterApproaches(map, 2, 1, 2, invalid, 0, 100, 1).empty(), "reject an invalid target");
+  Check(BetterApproaches(map, 2, 1, 2, 1.49, 0, 100, 1).empty(), "skip near-center targets");
+  Check(BetterApproaches(map, 2, 1, 2, 1.5, 0, 100, 1) == std::vector<int64_t>{3},
+        "do not discard an exact three-second improvement");
+  constexpr int64_t hub_ids[] = {1, 2, 3, 4, 5};
+  constexpr int32_t hub_x[] = {0, -8, 1, 2, 3}, hub_z[] = {0, 0, 0, 1, 2};
+  constexpr int64_t sources[] = {1, 1, 1, 1}, targets[] = {2, 3, 4, 5};
+  Check(BetterApproaches({hub_ids, hub_x, hub_z, sources, targets}, 2, 1, 2, 10, 0, 100, 1).size() == 2,
+        "bound high-degree systems to two candidates");
+  map.targets = {};
+  Check(BetterApproaches(map, 2, 1, 2, 10, 5, 100, 1).empty(), "ignore incomplete galaxy data");
+}
+
+void SmartWarpSettings()
+{
+  toml::table effective;
+  const auto  defaults = Config::Parse({}, effective, false);
+  Check(defaults->ui.smart_warp, "Smart Warp defaults on");
+  const auto disabled = Config::Parse(toml::parse("[ui]\nsmart_warp = false\n"), effective, false);
+  Check(!disabled->ui.smart_warp, "Smart Warp accepts an explicit off setting");
 }
 
 void MiningPreviewSettings()
@@ -1168,6 +1219,8 @@ int main()
   KeyRanges();
   DefaultBindings();
   Loading();
+  SmartWarpApproaches();
+  SmartWarpSettings();
   MiningPreviewSettings();
   ExampleSettings();
   NotificationAudio();

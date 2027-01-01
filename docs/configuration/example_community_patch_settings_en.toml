@@ -368,6 +368,9 @@ forbiddentechconfirmhooks = true
 forbiddentechshipnamehooks = true
 freeresizehooks = true
 galacticanomalytimerhooks = true
+
+# Install the Smart Warp hooks
+smartwarphooks = true
 game_version = true
 giftsbulkclaimhooks = true
 
@@ -483,6 +486,9 @@ toggle_cargo_player = "ALT-2"
 
 # Whether to show Station cargo by default
 toggle_cargo_station = "ALT-3"
+
+# Toggle Smart Warp for this session
+toggle_smart_warp = "ALT-P"
 
 # Cycle instant-warp auto-confirm between none, warp, and jump
 toggle_instant_warp = "ALT-I"
@@ -861,6 +867,9 @@ auto_confirm_alliance_contribution = false
 
 # Confirm Forbidden Tech level and tier upgrades automatically
 auto_confirm_ft_upgrade = false
+
+# Check up to two alternate approaches on warp and recall. Require at least 3 seconds saved across warp and impulse.
+smart_warp = true
 
 # Instant-warp action to confirm automatically: none, warp, or jump
 #   "none" - Do not choose an action automatically; show the confirmation dialog

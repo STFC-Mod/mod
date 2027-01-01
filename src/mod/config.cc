@@ -823,6 +823,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
       {"forbiddentechconfirmhooks", &Patches::forbiddentechconfirmhooks},
       {"forbiddentechshipnamehooks", &Patches::forbiddentechshipnamehooks},
       {"freeresizehooks", &Patches::freeresizehooks},
+      {"smartwarphooks", &Patches::smartwarphooks},
       {"galacticanomalytimerhooks", &Patches::galacticanomalytimerhooks},
       {"game_version", &Patches::game_version},
       {"giftsbulkclaimhooks", &Patches::giftsbulkclaimhooks},
@@ -1003,6 +1004,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("ui", "auto_open_bulk_claim_flyout", u.auto_open_bulk_claim_flyout);
   u.daily_bulk_claim_factions = ReadFactions(r);
   r.Read("ui", "daily_bulk_claim_toggle_default_on", u.daily_bulk_claim_toggle_default_on);
+  r.Read("ui", "smart_warp", u.smart_warp);
   r.Choose("ui", "auto_confirm_instant_warp", u.auto_confirm_instant_warp, kInstantWarp);
   r.Read("ui", "instant_warp_jump_after", u.instant_warp_jump_after);
   u.instant_warp_auto_jump  = ReadShipFilter(r, "instant_warp_auto_jump");

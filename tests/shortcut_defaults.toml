@@ -88,6 +88,7 @@ show_stationexterior = "SHIFT-G"
 show_stationinterior = "SHIFT-H"
 show_haven = "ALT-H"
 toggle_queue = "CTRL-Q"
+toggle_smart_warp = "ALT-P"
 toggle_instant_warp = "ALT-I"
 
 [extended]
