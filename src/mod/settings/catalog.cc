@@ -531,6 +531,8 @@ namespace
         // Search & Filters
         TOGGLE(kSearch, ui, artifact_search, "Artifact Gallery search", kReopen,
                "Add a search box and a Hide max filter to the Artifact Gallery."),
+        TOGGLE(kSearch, ui, artifact_hide_max_default_on, "Artifact Hide max on by default", kReopen,
+               "Start each session with the Artifact Gallery's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, battlelog_search, "Battle log search", kReopen,
                "Add a search box to the Inbox's battle reports."),
         TOGGLE(kSearch, ui, officer_preset_search, "Officer Presets search", kReopen,
@@ -539,8 +541,12 @@ namespace
         TOGGLE(kSearch, ui, store_search, "Store search", kReopen, "Add a search box to the stores."),
         TOGGLE(kSearch, ui, ship_can_build, "Can build filter", kReopen,
                "Add a Can build checkbox that hides hulls without all their blueprints."),
+        TOGGLE(kSearch, ui, ship_can_build_default_on, "Can build on by default", kReopen,
+               "Start each session with ship construction's Can build checkbox ticked."),
         TOGGLE(kSearch, ui, officer_hide_max, "Officers Hide max filter", kReopen,
                "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."),
+        TOGGLE(kSearch, ui, officer_hide_max_default_on, "Officers Hide max on by default", kReopen,
+               "Start each session with the Officers screen's Hide max checkbox ticked."),
         TOGGLE(kSearch, ui, tech_search, "Forbidden and Chaos Tech search", kReopen,
                "Add a search box to Forbidden Tech and Chaos Tech."),
 

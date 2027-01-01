@@ -1008,6 +1008,9 @@ hud_q_trials = "auto"
 # Add search and Hide max filtering to the Artifact Gallery.
 artifact_search = true
 
+# Start each session with the Artifact Gallery's Hide max checkbox ticked.
+artifact_hide_max_default_on = false
+
 # Add a search box to filter the Inbox's battle reports by player, alliance, NPC and ship names.
 battlelog_search = true
 
@@ -1039,6 +1042,9 @@ officer_grey_unavailable = true
 # Add a Hide max checkbox to the Officers screen that hides officers at their highest rank and level.
 officer_hide_max = true
 
+# Start each session with the Officers screen's Hide max checkbox ticked.
+officer_hide_max_default_on = false
+
 # Add a search box to filter Officer Presets by preset, synergy group and officer names.
 officer_preset_search = true
 
@@ -1062,6 +1068,9 @@ orbit_galaxy_button = "game"
 
 # Add a Can build checkbox to hide ship hulls without all required blueprints.
 ship_can_build = true
+
+# Start each session with ship construction's Can build checkbox ticked.
+ship_can_build_default_on = false
 
 # Show equipped Forbidden Tech on the left and Chaos Tech on the right of each Swap Ship tile.
 show_ship_tech_indicators = true

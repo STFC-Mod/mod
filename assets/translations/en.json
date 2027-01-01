@@ -326,6 +326,10 @@
         "label": "Artifact Gallery search",
         "help": "Add a search box and a Hide max filter to the Artifact Gallery."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Artifact Hide max on by default",
+        "help": "Start each session with the Artifact Gallery's Hide max checkbox ticked."
+      },
       "battlelog_search": {
         "label": "Battle log search",
         "help": "Add a search box to the Inbox's battle reports."
@@ -346,9 +350,17 @@
         "label": "Can build filter",
         "help": "Add a Can build checkbox that hides hulls without all their blueprints."
       },
+      "ship_can_build_default_on": {
+        "label": "Can build on by default",
+        "help": "Start each session with ship construction's Can build checkbox ticked."
+      },
       "officer_hide_max": {
         "label": "Officers Hide max filter",
         "help": "Add a Hide max checkbox that hides fully upgraded officers on the Officers screen."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Officers Hide max on by default",
+        "help": "Start each session with the Officers screen's Hide max checkbox ticked."
       },
       "tech_search": {
         "label": "Forbidden and Chaos Tech search",

@@ -326,6 +326,10 @@
         "label": "Suche in der Artefaktgalerie",
         "help": "Ergänzt die Artefaktgalerie um ein Suchfeld und den Filter Max ausblenden."
       },
+      "artifact_hide_max_default_on": {
+        "label": "Artefakte: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden in der Artefaktgalerie ist zu Beginn jeder Sitzung angehakt."
+      },
       "battlelog_search": {
         "label": "Suche in Kampfprotokollen",
         "help": "Ergänzt die Kampfberichte im Posteingang um ein Suchfeld."
@@ -346,9 +350,17 @@
         "label": "Filter Baubar",
         "help": "Ergänzt ein Kästchen Baubar, das Schiffe ohne vollständige Baupläne ausblendet."
       },
+      "ship_can_build_default_on": {
+        "label": "Baubar ab Start an",
+        "help": "Das Kästchen Baubar im Schiffsbau ist zu Beginn jeder Sitzung angehakt."
+      },
       "officer_hide_max": {
         "label": "Offiziersfilter Max ausblenden",
         "help": "Ergänzt ein Kästchen Max ausblenden, das voll ausgebaute Offiziere auf dem Offiziersbildschirm ausblendet."
+      },
+      "officer_hide_max_default_on": {
+        "label": "Offiziere: Max ausblenden ab Start an",
+        "help": "Das Kästchen Max ausblenden auf dem Offiziersbildschirm ist zu Beginn jeder Sitzung angehakt."
       },
       "tech_search": {
         "label": "Suche in verbotener und Chaostechnologie",
