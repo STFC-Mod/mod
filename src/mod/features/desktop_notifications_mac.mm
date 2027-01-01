@@ -8,6 +8,7 @@
 #include <spdlog/spdlog.h>
 
 #include <optional>
+#include <utility>
 
 namespace
 {
@@ -21,20 +22,27 @@ UNUserNotificationCenter* MacDesktopNotificationCenter()
     return nil;
   }
 }
+
+// Both kinds of notification share authorization, but retire their pending deliveries independently.
+auto MacNotificationSelection()
+{
+  return std::pair{mac_banners::generation.load(std::memory_order_relaxed),
+                   mac_banners::private_messages.load(std::memory_order_relaxed)};
+}
 } // namespace
 
 void InitializeMacDesktopNotifications()
 {
   // Called on the game thread. A new selection allows another attempt after a transient service error.
-  static std::optional<uint64_t> requested;
-  const auto generation = mac_banners::generation.load(std::memory_order_relaxed);
-  if (requested == generation)
+  static std::optional<std::pair<uint64_t, uint64_t>> requested;
+  const auto selection = MacNotificationSelection();
+  if (requested == selection)
     return;
-  requested = generation;
+  requested = selection;
   dispatch_async(dispatch_get_main_queue(), ^{
     @autoreleasepool {
       std::lock_guard lock(mac_banners::submission);
-      if (mac_banners::generation.load(std::memory_order_relaxed) != generation)
+      if (MacNotificationSelection() != selection)
         return;
       UNUserNotificationCenter* center = MacDesktopNotificationCenter();
       if (!center) {
