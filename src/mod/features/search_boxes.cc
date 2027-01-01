@@ -1112,10 +1112,32 @@ void OfficerPresetsViewController_OnDidBindCanvasContext_Hook(auto original, Off
   }
 }
 
-// Saving a crew or a name fills the list again; the search, and where the list was, stay.
+// Puts the crew just saved in the screen's own list. The game makes a new row for it, but only in the list the scroller
+// holds, which is a copy once there was a search; filtering again would then bring the old crew back.
+void UpdateSavedOfficerPreset(OfficerPresetsViewController* view)
+{
+  auto* context  = view->context();
+  auto* presets  = context ? context->PresetsItemsContext() : nullptr;
+  auto* saved    = context ? context->CurrentCachedItemContext() : nullptr;
+  auto* scroller = view->smartScroller();
+  if (!presets || !saved || !scroller || scroller->data() == static_cast<il2cpp::Object*>(presets))
+    return;
+  const int32_t order = saved->OrderId();
+  auto*         row   = il2cpp::At(presets, order);
+  if (!row || row->SlotId() != saved->SlotId())
+    return;
+  if (auto* updated = OfficerPresetItemContext::GenerateContext(OfficerPresetItemContext::PresentationType::MiddleItem,
+                                                                context, context->CurrentCrew(), saved->SlotId(), order,
+                                                                saved->PresetName()))
+    presets->Set(order, updated);
+}
+
+// Saving a crew fills the list again; the search, and where the list was, stay.
 void OfficerPresetsViewController_OnSaveSlotsSuccess_Hook(auto original, OfficerPresetsViewController* _this,
                                                           bool increase)
 {
+  if (officer_presets_view.Get() == _this)
+    UpdateSavedOfficerPreset(_this);
   original(_this, increase);
   if (officer_presets_view.Get() == _this && Config::Get().ui.officer_preset_search
       && !StripAsciiWhitespace(officer_presets_query).empty())
