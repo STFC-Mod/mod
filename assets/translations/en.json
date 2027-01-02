@@ -17,6 +17,7 @@
     "hud_buttons": "HUD Buttons",
     "fleet_labels": "Fleet Labels",
     "loading_screens": "Loading Screens",
+    "exports": "Exports",
     "advanced_configuration": "Advanced & Configuration",
     "camera_shortcuts": "Camera Shortcuts",
     "chat_shortcuts": "Chat Shortcuts",
@@ -618,6 +619,24 @@
         "label": "Private message sound",
         "help": "The sound played for a new private message from a player you have not muted."
       }
+    },
+    "local_export": {
+      "battlelogs": {
+        "label": "Save battle logs",
+        "help": "Save every new battle as a file on this computer, for battle log viewers and your own tools. Each battle is downloaded from the game server once. This does not need a sync target."
+      },
+      "battle_limit": {
+        "label": "Battle logs to keep",
+        "help": "How many battle logs to keep. Once there are more, each new battle deletes the oldest, two at most. Only battle logs this export saved are counted or deleted, never others in the folder. Zero keeps all of them.",
+        "zero": "No limit"
+      },
+      "folder": {
+        "label": "Export folder",
+        "help": "The parent folder for everything the mod exports. The mod creates subfolders in it, such as one for the battle logs of each account. Clear the box to go back to the default. Files already saved are not moved.",
+        "not_full": "Enter the full path of a folder.",
+        "no_drive": "There is no such drive.",
+        "is_file": "That path is a file, not a folder."
+      }
     }
   },
   "banners": {
@@ -1079,6 +1098,15 @@
       "help": "Write this session's changes to the settings file once, including those made with shortcuts. Later changes are only saved if Save changes to TOML is on.",
       "unsaved": "Unsaved changes: {{count}}",
       "saved": "All changes saved"
+    },
+    "saved_battle_logs": {
+      "label": "Saved battle logs",
+      "help": "How many battle logs are saved, and the space and days of battles the limit amounts to. Both are estimates from the ones saved so far.",
+      "open": "OPEN",
+      "unlimited": "{{count}} saved, {{size}}",
+      "limited": "{{count}} of {{limit}} (about {{size}})",
+      "limited_days": "{{count}} of {{limit}} (about {{size}}, {{days}} days)",
+      "failing": "Could not save. Check the folder."
     },
     "settings_file": {
       "label": "Settings file",

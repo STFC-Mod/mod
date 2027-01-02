@@ -216,18 +216,24 @@ namespace
   }
   void ProcessInventory(const Input& input)
   {
+    const bool                  save_chests = Config::Sync::Get()->local_export.battlelogs;
+    std::vector<InventoryChest> chests;
     Read<pb::InventoryResponse>(
         input, Stream::kInventory,
-        [](const auto& response, auto& records) {
+        [&](const auto& response, auto& records) {
           for (const auto& inventory : response.inventories() | std::views::values)
             for (const auto& item : inventory.items())
               if (item.has_commonparams()) {
                 const auto id                           = item.commonparams().refid();
                 records[json::array({item.type(), id})] = {
                     {"item_type", item.type()}, {"refid", id}, {"count", item.count()}};
+                if (save_chests && item.has_chestparams())
+                  chests.push_back({id, item.SerializeAsString()});
               }
         },
         Update::kFull);
+    if (!chests.empty())
+      RememberChests(std::move(chests), input.generation);
   }
   std::optional<json> Job(const pb::Job& job)
   {
@@ -552,7 +558,7 @@ namespace
   // The game's JSON response mixes categories, one section each.
   void ProcessJson(const Input& input)
   {
-    const bool battle_logs = Config::Sync::Get()->options.battlelogs;
+    const bool battle_logs = Config::Sync::Get()->FetchesJournals();
     const auto result      = json::parse(input.bytes, nullptr, false);
     if (!result.is_object()) {
       logging::Error("process", "JSON response", "the response does not parse");
@@ -728,7 +734,7 @@ namespace
   struct Route {
     EntityGroup::Kind type;
     Processor         process;
-    // Battle log routes only run while a target wants battle logs.
+    // Battle log routes only run while a target wants battle logs or they are saved as files.
     bool battle_logs = false;
   };
   constexpr Route kRoutes[] = {
@@ -1999,6 +2005,7 @@ void ProcessOwnProfile(const Input& input)
   Publish(Stream::kProfile, std::move(records), input.generation, Update::kFull);
   // Territories may have been read before the own alliance was known.
   PublishTerritories(input.generation);
+  SetExportAccount(input);
 }
 
 // Every category is parsed and stored, and each target filters what it receives at delivery: a target or category
@@ -2009,6 +2016,6 @@ Processor ProcessorFor(EntityGroup::Kind kind)
   const auto route = std::ranges::find(kRoutes, kind, &Route::type);
   if (route == std::end(kRoutes))
     return nullptr;
-  return !route->battle_logs || Config::Sync::Get()->options.battlelogs ? route->process : nullptr;
+  return !route->battle_logs || Config::Sync::Get()->FetchesJournals() ? route->process : nullptr;
 }
 } // namespace data_sync

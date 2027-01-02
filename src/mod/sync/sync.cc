@@ -1,6 +1,7 @@
 // [sync]: watches the game's server responses and realtime updates, turns them into records on one processing
 // thread (records.cc), and keeps the shared state: records, the game session and the targets. Each target uploads
-// on its own thread (upload.cc); battle journals are fetched on another (battlelogs.cc).
+// on its own thread (upload.cc); battle journals are fetched on another (battlelogs.cc), which also saves them as files
+// (battle_export.cc).
 //
 // TODO: sync has no shutdown. Its threads are detached and run until the process exits, which can interrupt an
 // HTTP request mid-flight. The shared state is leaked so they never see it destroyed.
@@ -450,8 +451,9 @@ void FollowSettings()
   const auto                                 config = Config::Sync::Get();
   if (applied == config)
     return;
-  auto& state   = State();
-  bool  requeue = false;
+  auto& state = State();
+  // Files that are now to be saved can be of battles already listed this session.
+  bool requeue = config->local_export.battlelogs && (!applied || config->local_export != applied->local_export);
   {
     std::scoped_lock lock(state.mutex);
     // Dropping the registry's reference ends the target's thread after its current request (see UploadTarget).

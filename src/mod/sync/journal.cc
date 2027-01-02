@@ -499,7 +499,7 @@ namespace
     return result;
   }
 
-  std::optional<json> Fail(std::string* error, const char* reason)
+  std::nullopt_t Fail(std::string* error, const char* reason)
   {
     if (error)
       *error = reason;
@@ -513,7 +513,7 @@ bool IsJsonBody(std::string_view body)
   return start != std::string_view::npos && body[start] == '{';
 }
 
-std::optional<json> JournalFromProtobuf(std::string_view body, std::string* error)
+std::optional<std::string> JournalMessage(std::string_view body, std::string* error)
 {
   try {
     if (body.empty())
@@ -533,9 +533,20 @@ std::optional<json> JournalFromProtobuf(std::string_view body, std::string* erro
     if (group == groups.end())
       return Fail(error, "there is no battle report entity group");
 
+    return group->group();
+  } catch (const std::exception&) {
+    return Fail(error, "the body could not be read");
+  }
+}
+
+std::optional<json> JournalFromProtobuf(std::string_view body, std::string* error)
+{
+  try {
+    const auto message = JournalMessage(body, error);
+    if (!message)
+      return std::nullopt;
     pb::JournalResponse journal;
-    if (group->group().size() > static_cast<size_t>(std::numeric_limits<int>::max())
-        || !journal.ParseFromArray(group->group().data(), static_cast<int>(group->group().size())))
+    if (!journal.ParseFromString(*message))
       return Fail(error, "the JournalResponse does not parse");
     if (journal.id() == 0)
       return Fail(error, "the JournalResponse has no id");

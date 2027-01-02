@@ -5,6 +5,7 @@
 
 #include "file.h"
 #include "settings/shortcut_editing.h"
+#include "sync/battle_files.h"
 #include "text.h"
 #include "translations.h"
 
@@ -58,12 +59,14 @@ namespace
   constexpr double LowestNumber(double slider_min)
   { return slider_min > 0.0 ? std::numeric_limits<double>::min() : slider_min; }
 
-  // The row with its slider reading Off at zero.
-  Row OffAtZero(Row row)
+  // The row with its slider reading `name` at zero.
+  Row NamedZero(Row row, std::string_view name)
   {
-    std::get<Number>(row.control).zero = "Off";
+    std::get<Number>(row.control).zero = name;
     return row;
   }
+  Row OffAtZero(Row row)
+  { return NamedZero(std::move(row), "Off"); }
 
   // The row of a setting that needs [control] enable_experimental.
   Row Experimental(Row row)
@@ -158,6 +161,74 @@ namespace
     if (type == ".png" || type == ".jpg" || type == ".jpeg")
       return {};
     return std::string(Translate("Choose a PNG or JPEG image."));
+  }
+
+  // --- Saved battle logs ---
+
+  std::string RefuseFolder(std::string_view text)
+  {
+    text = StripAsciiWhitespace(text);
+    if (text.empty())
+      return {};
+    const auto      path = File::FromUtf8(text);
+    std::error_code error;
+    if (!path.is_absolute())
+      return std::string(Translate("Enter the full path of a folder."));
+    if (!std::filesystem::exists(path.root_path(), error))
+      return std::string(Translate("There is no such drive."));
+    if (std::filesystem::exists(path, error) && !std::filesystem::is_directory(path, error))
+      return std::string(Translate("That path is a file, not a folder."));
+    return {};
+  }
+
+  std::string DefaultExportFolder()
+  {
+    std::error_code error;
+    const auto      path = std::filesystem::absolute(File::Path(data_sync::kExportFolder), error).u8string();
+    return {reinterpret_cast<const char*>(path.data()), path.size()};
+  }
+
+  // "0.9 GB", "35 MB".
+  std::string SizeText(uint64_t bytes)
+  {
+    const auto megabytes = static_cast<double>(bytes) / 1e6;
+    return megabytes >= 1000.0 ? std::format("{:.1f} GB", megabytes / 1000.0) : std::format("{:.0f} MB", megabytes);
+  }
+
+  // How many are saved and what the limit amounts to, which follows the slider as it moves.
+  std::string SavedBattlesText()
+  {
+    const auto saved = data_sync::SavedBattleFiles();
+    const auto limit = static_cast<uint64_t>(Config::Get().local_export.battle_limit);
+    if (saved.failing)
+      return std::string(Translate("Could not save. Check the folder."));
+    if (limit == 0)
+      return Translate("{{count}} saved, {{size}}",
+                       {{"count", std::to_string(saved.count)}, {"size", SizeText(saved.bytes)}});
+    const auto days = std::floor(data_sync::EstimatedDays(saved, limit));
+    const auto room = SizeText(data_sync::EstimatedBytes(saved, limit));
+    if (days < 2.0)
+      return Translate("{{count}} of {{limit}} (about {{size}})",
+                       {{"count", std::to_string(saved.count)}, {"limit", std::to_string(limit)}, {"size", room}});
+    return Translate("{{count}} of {{limit}} (about {{size}}, {{days}} days)", {{"count", std::to_string(saved.count)},
+                                                                                {"limit", std::to_string(limit)},
+                                                                                {"size", room},
+                                                                                {"days", std::format("{:.0f}", days)}});
+  }
+
+  // The folder can be missing until the first battle is saved.
+  bool HasSavedBattles()
+  {
+    std::error_code error;
+    const auto      folder = data_sync::SavedBattleFiles().folder;
+    return open_folder && !folder.empty() && std::filesystem::is_directory(folder, error);
+  }
+
+  bool OpenSavedBattles()
+  {
+    std::error_code error;
+    open_folder(std::filesystem::absolute(data_sync::SavedBattleFiles().folder, error));
+    return true;
   }
 
   int BannerState(std::string_view name)
@@ -256,6 +327,7 @@ namespace
   constexpr std::string_view kHud      = "HUD Buttons";
   constexpr std::string_view kLabels   = "Fleet Labels";
   constexpr std::string_view kLoading  = "Loading Screens";
+  constexpr std::string_view kExports  = "Exports";
   constexpr std::string_view kAdvanced = "Advanced & Configuration";
 
   // Followed by a page below Shortcuts for each group of them.
@@ -267,7 +339,8 @@ namespace
 #if _WIN32 || __APPLE__
       {kNotify, kNotifications},
 #endif
-      {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},   {kAdvanced, kRootTitle},
+      {kHud, kRootTitle},        {kLabels, kRootTitle},   {kLoading, kRootTitle},   {kExports, kRootTitle},
+      {kAdvanced, kRootTitle},
   };
 
   // --- Choices ---
@@ -640,6 +713,31 @@ namespace
         NUMBER(kLoading, graphics, loader_logo_scale, "Loading logo scale", kRestart, "x", 0.25f, 3.0f, 0.05f,
                "Size of the logo on the loading screen."),
 
+        // Exports
+        TOGGLE(kExports, local_export, battlelogs, "Save battle logs", kLive,
+               "Save every new battle as a file on this computer, for battle log viewers and your own tools. Each "
+               "battle is downloaded from the game server once. This does not need a sync target."),
+        NamedZero(NUMBER(kExports, local_export, battle_limit, "Battle logs to keep", kLive, "", 0.0f, 20000.0f, 500.0f,
+                         "How many battle logs to keep. Once there are more, each new battle deletes the oldest, two "
+                         "at most. Only battle logs this export saved are counted or deleted, never others in the "
+                         "folder. Zero keeps all of them."),
+                  "No limit"),
+        Row{kExports, "local_export", "folder", "Export folder",
+            "The parent folder for everything the mod exports. The mod creates subfolders in it, such as one for the "
+            "battle logs of each account. Clear the box to go back to the default. Files already saved are not moved.",
+            Timing::kLive,
+            Text{RefuseFolder,
+                 [](Config& to, const Config& from) { to.local_export.folder = from.local_export.folder; },
+                 {}, false, DefaultExportFolder}},
+        Row{kExports,
+            {},
+            {},
+            "Saved battle logs",
+            "How many battle logs are saved, and the space and days of battles the limit amounts to. Both are "
+            "estimates from the ones saved so far.",
+            Timing::kLive,
+            Button{"OPEN", SavedBattlesText, HasSavedBattles, OpenSavedBattles}},
+
         // Advanced & Configuration
         Row{kAdvanced, {}, {}, "Settings file", "Where the mod reads its settings.", Timing::kLive, Info{ConfigPath}},
         Row{kAdvanced,
@@ -754,6 +852,20 @@ int ChoiceValue(const Row& row)
 std::string TextValue(const Row& row)
 { return Config::SettingText(row.section, row.key); }
 
+std::string TypedText(const Row& row)
+{
+  const auto* text  = std::get_if<Text>(&row.control);
+  auto        value = TextValue(row);
+  return value.empty() && text && text->fallback ? text->fallback() : value;
+}
+
+std::string ShownText(const Row& row)
+{
+  const auto* text  = std::get_if<Text>(&row.control);
+  auto        value = TypedText(row);
+  return value.empty() && text ? std::string(Translate(text->blank)) : value;
+}
+
 std::string KeysText(const Row& row)
 {
   const auto* keys = std::get_if<Keys>(&row.control);
@@ -807,6 +919,9 @@ bool SetText(const Row& row, std::string_view text)
 {
   const auto* control = std::get_if<Text>(&row.control);
   text                = StripAsciiWhitespace(text);
+  // The default stays blank in the settings file, so it follows the game to another folder.
+  if (control && control->fallback && text == control->fallback())
+    text = {};
   return control && control->refuse(text).empty() && SetParsedText(row, std::string(text), control->copy);
 }
 
@@ -893,8 +1008,11 @@ namespace
       return std::string(Translate(choice->labels.at(choice->read(config))));
     if (const auto* keys = std::get_if<Keys>(&row.control))
       return Shortcut::ChordsText(DefaultKeys(*keys));
-    const auto text = DefaultSettingText(row);
-    return text.empty() ? std::string(Translate(std::get<Text>(row.control).blank)) : text;
+    const auto& control = std::get<Text>(row.control);
+    const auto  text    = DefaultSettingText(row);
+    if (!text.empty())
+      return text;
+    return control.fallback ? control.fallback() : std::string(Translate(control.blank));
   }
 } // namespace
 

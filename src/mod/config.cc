@@ -1126,6 +1126,11 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   u.disabled_banner_types = ReadBannerTypes(r, "disabled_banner_types");
   u.notify_banner_types   = ReadBannerTypes(r, "notify_banner_types");
 
+  // [local_export]
+  r.Read("local_export", "battlelogs", local_export.battlelogs);
+  r.ReadValid("local_export", "battle_limit", local_export.battle_limit, [](int limit) { return limit >= 0; });
+  r.Read("local_export", "folder", local_export.folder);
+
   // [sync]
   auto sync = std::make_shared<Sync>();
   r.Read("sync", "debug", sync->debug);
@@ -1154,6 +1159,7 @@ void Config::Read(const toml::table& file, toml::table& effective, bool log_valu
   r.Read("config", "assets_url_override", game.assets_url_override);
   r.Read("config", "dump_proto_schemas", game.dump_proto_schemas);
 
-  shortcuts_ = Shortcut::Parse(file, effective, control.hotkeys_extended, control.enable_experimental);
-  sync_      = std::move(sync);
+  shortcuts_         = Shortcut::Parse(file, effective, control.hotkeys_extended, control.enable_experimental);
+  sync->local_export = local_export;
+  sync_              = std::move(sync);
 }

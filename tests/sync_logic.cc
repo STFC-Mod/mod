@@ -1,7 +1,10 @@
 // Production encoders against independent wire fixtures, and delivery against controlled HTTP outcomes and time.
 // Check throws instead of asserting, so one run reports every failing case.
 
+#include "file.h"
+#include "sync/battle_files.h"
 #include "sync/journal.h"
+#include "sync/proto_json.h"
 #include "sync/sync.h"
 
 #include <Digit.PrimePlatform.Content.pb.h>
@@ -14,7 +17,9 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -40,6 +45,7 @@ using namespace data_sync;
 RecordStore          store;
 auto                 settings = std::make_shared<Config::Sync>();
 std::vector<int64_t> rereads;
+int                  requeued = 0;
 Clock::time_point    now{};
 SyncTargetConfig     Options()
 {
@@ -3138,10 +3144,210 @@ void ProtobufJournals()
         "a body without a battle report group is refused");
   Check(!JournalFromProtobuf(BattleReportBody(game::JournalResponse{})), "a journal without an id is refused");
 }
+// The protobuf JSON mapping, from the generated field table.
+void ProtoJsonMapping()
+{
+  constexpr std::string_view kJournal = "Digit.PrimeServer.Models.JournalResponse";
+  game::JournalResponse      journal;
+  journal.set_id(2872239108398048434);
+  journal.set_battletype(3);
+  journal.set_initiatorid("abc");
+  journal.mutable_battletime()->set_seconds(1778478870);
+  journal.mutable_battletime()->set_nanos(5000000);
+  journal.mutable_coords()->set_x(1.1f);
+  journal.mutable_coords()->set_y(std::numeric_limits<float>::quiet_NaN());
+  journal.add_battlelog("-96");
+  journal.add_battlelog("1.2000000000000002");
+  (*journal.mutable_resourcesdropped())[-5] = 9007199254740993;
+  auto* chest                               = journal.mutable_chestdrop()->add_chestsgained();
+  chest->set_type(game::INVENTORYITEMTYPE_INVENTORYCHEST);
+  chest->mutable_commonparams()->set_refid(77);
+  chest->mutable_chestparams()->set_buyerid("x");
+
+  ProtoJsonNotes notes;
+  const auto     converted = ProtoJson(kJournal, journal.SerializeAsString(), nullptr, &notes);
+  Check(converted.has_value(), "a journal converts");
+  if (!converted)
+    return;
+  const auto& j = *converted;
+  Check(j["id"] == "2872239108398048434" && j["systemId"] == "0" && j["battleType"] == 3 && j["initiatorWins"] == false,
+        "64-bit integers are strings, 32-bit ones numbers, and zeros are written");
+  Check(j["battleTime"] == "2026-05-11T05:54:30.005Z", "a timestamp is RFC 3339 in UTC");
+  Check(j["coords"]["x"].dump() == "1.1" && j["coords"]["y"] == "NaN", "floats are shortest, NaN is text");
+  Check(j["battleLog"] == json::array({"-96", "1.2000000000000002"}), "repeated strings stay strings");
+  Check(j["resourcesDropped"] == json{{"-5", "9007199254740993"}}, "map keys are text and 64-bit values strings");
+  Check(!j.contains("initiatorFleetData") && j["resourcesTransferred"] == json::object(),
+        "an unsent message is left out, an empty map is written");
+  const auto& item = j["chestDrop"]["chestsGained"][0];
+  Check(item["commonParams"]["refId"] == "77" && item["chestParams"]["buyerId"] == "x"
+            && !item.contains("resourceParams") && item["chestParams"]["chestItems"] == json::array(),
+        "a oneof writes only the member that is set");
+  Check(notes.skipped.empty() && notes.unknown.empty(), "a well-formed journal has nothing to note");
+
+  // A newer client's field, a field sent with another wire type, and a message whose own bytes are bad.
+  auto bytes = journal.SerializeAsString();
+  bytes += std::string("\x98\x06\x01", 3);     // field 99, varint
+  bytes += std::string("\x22\x01\x00", 3);     // field 4 (battleType), length-delimited
+  bytes += std::string("\x62\x02\xff\xff", 4); // field 12 (initiatorFleetData), a bad varint inside
+  const auto drifted = ProtoJson(kJournal, bytes, nullptr, &notes);
+  Check(drifted && (*drifted)["battleType"] == 3 && !drifted->contains("initiatorFleetData")
+            && (*drifted)["id"] == "2872239108398048434",
+        "fields the schema cannot read are left out and the rest converts");
+  Check(notes.unknown == "Digit.PrimeServer.Models.JournalResponse#99", "an unknown field is named");
+  Check(notes.skipped.contains("JournalResponse.battleType")
+            && notes.skipped.contains("JournalResponse.initiatorFleetData"),
+        "a field left out is named");
+
+  std::string error;
+  Check(!ProtoJson(kJournal, bytes.substr(0, bytes.size() - 1), &error) && !error.empty(),
+        "bytes that end mid-field are refused");
+  Check(!ProtoJson("No.Such.Message", "", &error), "an unknown type is refused");
+  Check(ProtoJson(kJournal, "") == ProtoJson(kJournal, game::JournalResponse{}.SerializeAsString()),
+        "an empty message has every field at its zero");
+}
+
+// --- Saved battle logs ---
+
+// A folder of its own for each test, removed afterwards.
+struct TemporaryFolder {
+  std::filesystem::path path = std::filesystem::temp_directory_path() / "stfc_battle_files_test";
+  TemporaryFolder()
+  { std::filesystem::remove_all(path); }
+  ~TemporaryFolder()
+  {
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+  }
+};
+std::set<std::string> FilesIn(const std::filesystem::path& folder)
+{
+  std::set<std::string> names;
+  for (const auto& entry : std::filesystem::directory_iterator(folder))
+    if (entry.path().filename() != kSavedList)
+      names.insert(entry.path().filename().string());
+  return names;
+}
+
+void BattleFolderLimit()
+{
+  using Ids = std::vector<uint64_t>;
+  const TemporaryFolder temporary;
+  const auto            path = temporary.path / "battles";
+  BattleFolder          folder(path);
+  Check(folder.Missing({5, 3, 4}, 0) == Ids{5, 3, 4}, "an empty folder lacks every battle");
+  Check(folder.Missing({5, 3, 4}, 2) == Ids{5, 4}, "battles the limit would delete again are not downloaded");
+
+  for (const uint64_t id : {3, 5, 4})
+    Check(folder.Save(id, "{}", 3), "a battle log is saved");
+  Check(FilesIn(path) == std::set<std::string>{"3.json", "4.json", "5.json"}, "no temporary file is left");
+  Check(folder.Save(10, "{\"a\":1}", 3), "a battle log is saved at the limit");
+  // As text 10 sorts before 4.
+  Check(FilesIn(path) == std::set<std::string>{"10.json", "4.json", "5.json"}, "the oldest battle is deleted");
+  Check(folder.Save(10, "{}", 3) && folder.Summary().count == 3 && folder.Summary().bytes == 6,
+        "saving a battle again replaces it");
+  Check(folder.Missing({3, 6, 10, 11}, 3) == Ids{6, 11}, "only battles newer than the oldest kept are missing");
+  Check(folder.Missing({3, 6, 10, 11}, 0) == Ids{3, 6, 11}, "without a limit every battle is");
+
+  // Files the mod did not save are never touched, old battle logs among them. They are not downloaded again either.
+  const std::set<std::string> mine{"1.json", "1.txt", "2.json", "2.json.bak", "99.json", "notes.json"};
+  for (const auto& name : mine)
+    std::ofstream(path / name) << "mine";
+  BattleFolder reopened(path);
+  const auto   summary = reopened.Summary();
+  Check(summary.count == 3 && summary.bytes == 6 && summary.oldest == 4 && summary.newest == 10 && !summary.failing,
+        "what the mod saved is listed again after a restart, and nothing else");
+  Check(reopened.Missing({2, 12, 99}, 3) == Ids{12}, "a battle log that is already there is not downloaded");
+  const auto with_mine = [&mine](std::set<std::string> names) {
+    names.insert(mine.begin(), mine.end());
+    return names;
+  };
+  // A limit lowered by mistake only costs two battle logs for each new battle.
+  Check(reopened.Save(12, "{}", 1), "a battle log is saved after a restart");
+  Check(FilesIn(path) == with_mine({"10.json", "12.json"}), "a lowered limit deletes the two oldest the mod saved");
+  Check(reopened.Save(13, "{}", 1) && FilesIn(path) == with_mine({"13.json"}), "and the next ones with later battles");
+
+  // Without the list, every battle log there could be the player's.
+  std::filesystem::remove(path / kSavedList);
+  BattleFolder unlisted(path);
+  Check(unlisted.Summary().count == 0 && unlisted.Save(14, "{}", 1) && unlisted.Save(15, "{}", 1)
+            && FilesIn(path) == with_mine({"13.json", "15.json"}),
+        "without its list the mod only deletes what it saves from then on");
+
+  // A folder that cannot be made: its parent is a file.
+  BattleFolder blocked(path / "notes.json" / "battles");
+  Check(!blocked.Save(20, "{}", 0) && blocked.Summary().failing && blocked.Summary().count == 0,
+        "a log that cannot be written is reported");
+  Check(blocked.Missing({20, 21}, 0) == Ids{21}, "its battle is not downloaded again");
+}
+
+// An own profile, a battle and its chests, as the sync threads see them.
+void BattleExport()
+{
+  const TemporaryFolder temporary;
+  const auto            generation = store.Generation();
+  const uint64_t        id         = SyntheticJournal().id();
+  const auto            reply      = BattleReportBody(SyntheticJournal());
+  settings->local_export           = {.battlelogs = true, .battle_limit = 10, .folder = temporary.path.string()};
+  const auto restore               = std::shared_ptr<void>(nullptr, [](void*) { settings->local_export = {}; });
+
+  requeued = 0;
+  Check(BattlesToSave({id}, generation).empty(), "nothing is saved before the player is known");
+  SetExportAccount({.generation = generation, .user_id = "player1"});
+  Check(requeued == 1, "the battles listed before the player was known are decided again");
+  SetExportAccount({.generation = generation, .user_id = "player1"});
+  Check(requeued == 1, "a repeated profile changes nothing");
+  Check(BattlesToSave({id}, generation) == std::vector<uint64_t>{id}, "a new battle is to be saved");
+  Check(BattlesToSave({id}, generation + 1).empty(), "another session's battle is not");
+
+  SaveBattle(id, generation, reply);
+  const auto file = temporary.path / UrlFingerprint("player1") / "battles" / (std::to_string(id) + ".json");
+  const auto read = [&file] {
+    std::ifstream in(file, std::ios::binary);
+    return json::parse(in, nullptr, false);
+  };
+  auto document = read();
+  Check(document["schema_version"] == 4 && document["journal_format"] == "pb-json-1"
+            && document["journal_id"] == std::to_string(id) && document["journal"]["id"] == std::to_string(id)
+            && document["inventory_chests"].empty(),
+        "a battle is saved as protobuf JSON");
+  Check(BattlesToSave({id}, generation).empty(), "a saved battle is not downloaded again");
+  Check(SavedBattleFiles().count == 1 && SavedBattleFiles().folder == file.parent_path(), "Mod Settings is told");
+
+  // The inventory shows the battle's chest afterwards, among other things.
+  game::InventoryResponse inventories;
+  auto&                   inventory = (*inventories.mutable_inventories())[2];
+  auto*                   chest     = inventory.add_items();
+  chest->set_type(game::INVENTORYITEMTYPE_INVENTORYCHEST);
+  chest->mutable_commonparams()->set_refid(77);
+  auto* held = chest->mutable_chestparams()->add_chestitems();
+  held->set_type(game::INVENTORYITEMTYPE_INVENTORYRESOURCE);
+  held->set_count(500);
+  auto* resource = inventory.add_items();
+  resource->set_type(game::INVENTORYITEMTYPE_INVENTORYRESOURCE);
+  resource->mutable_commonparams()->set_refid(5);
+  ProcessorFor(EntityGroup::Kind::PlayerInventories)(
+      {.generation = generation, .bytes = inventories.SerializeAsString()});
+  document = read();
+  Check(document["inventory_chests"].size() == 1
+            && document["inventory_chests"]["77"]["chestParams"]["chestItems"][0]["count"] == "500",
+        "a chest the inventory shows later is added to its battle");
+
+  // A chest known beforehand is there from the start.
+  const auto first = read();
+  std::filesystem::remove(file);
+  SaveBattle(id, generation, reply);
+  Check(read() == first, "a chest the inventory showed first is saved with the battle");
+
+  SaveBattle(id + 1, generation, reply);
+  Check(FilesIn(file.parent_path()).size() == 1 && BattlesToSave({id + 1}, generation).empty(),
+        "another battle's journal is refused and not asked for again");
+  settings->local_export.battlelogs = false;
+  Check(BattlesToSave({id + 2}, generation).empty(), "nothing is saved while the setting is off");
+}
 } // namespace
 
-// Stand-ins for config.cc, sync.cc, battlelogs.cc and fleets.cc, which this test does not link: no threads, no game,
-// one store.
+// Stand-ins for config.cc, file.cc, sync.cc, battlelogs.cc and fleets.cc, which this test does not link: no threads, no
+// game, one store.
 std::shared_ptr<const Config::Sync> Config::Sync::Get()
 { return settings; }
 
@@ -3155,11 +3361,20 @@ void Publish(Stream stream, RecordSet records, uint64_t generation, Update mode)
 std::shared_ptr<const json> LoadRecord(Stream stream, const json& key, uint64_t generation)
 { return generation == store.Generation() ? store.Find(stream, key) : nullptr; }
 void QueueNewBattles(const std::vector<uint64_t>&, uint64_t) {}
+void RequeueLastBattles(const Input&)
+{ ++requeued; }
 void CachePlayerNames(const Input&) {}
 void CacheAllianceNames(const Input&) {}
 void RereadFleet(int64_t fleet_id)
 { rereads.push_back(fleet_id); }
 } // namespace data_sync
+namespace File
+{
+std::filesystem::path Path(std::string_view name, bool)
+{ return std::filesystem::temp_directory_path() / name; }
+std::filesystem::path FromUtf8(std::string_view text)
+{ return std::u8string(text.begin(), text.end()); }
+} // namespace File
 int main()
 {
   for (const auto& option : SyncOptions)
@@ -3214,6 +3429,9 @@ int main()
   run("name caches", NameCaches);
   run("logging", SyncLogging);
   run("protobuf journals", ProtobufJournals);
+  run("protobuf JSON", ProtoJsonMapping);
+  run("battle folder", BattleFolderLimit);
+  run("battle export", BattleExport);
   run("wire types", WireTypes);
   run("store offer counts", StoreOfferCounts);
   run("store bundles", StoreBundles);

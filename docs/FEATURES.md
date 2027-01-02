@@ -135,6 +135,19 @@ Target changes apply on reload and trigger a fresh snapshot.
 Battle journals replay after a restart or login only to targets that have not acknowledged them; each target's last 600 acknowledged journals are kept in `community_patch_battlelogs.json`, and deleting it replays everything at the next login. A target whose token changes but whose URL stays the same keeps its record.
 Proxy, certificate verification, name-cache, and diagnostic options are in the settings example.
 
+## Battle log files
+
+Save every new battle as a file on your computer, for battle log viewers and your own tools. No sync target is needed.
+Turn it on under **Mod Settings > Exports**, or with `battlelogs = true` under `[local_export]`. It is off by default.
+
+- **Battle logs to keep** is 5,000 unless you change it. Once there are more, each new battle deletes the oldest, two at most, so a lowered limit takes effect gradually. Zero keeps all of them.
+- **Saved battle logs** shows how many there are, and the space and days of battles the limit amounts to. Its button opens the folder.
+- **Export folder** is the parent folder, `exports` beside the settings file unless you choose another. The mod creates subfolders in it: each account's battle logs go to `<account>/battles`.
+
+At login, recent battles that are not saved yet are downloaded from the game server, up to 300.
+The mod only ever deletes battle logs it saved itself, which `saved_by_mod.txt` in the same folder lists. Battle logs you put there yourself are not counted or deleted, and without that list nothing is.
+The [file format](BATTLE_LOG_FORMAT.md) is not the one sync targets receive.
+
 ## Compatibility switches
 
 During an in-process game restart, including one initiated by the server, the mod pauses its frame work and

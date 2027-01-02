@@ -8,6 +8,7 @@
 #include "shortcuts.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -64,6 +65,8 @@ struct Text {
   std::string_view blank;
   // The text is the path of an image, which the text box can also pick with the system's file dialog.
   bool image = false;
+  // The text a blank setting stands for, shown in its place, in the text box too. Null when there is none.
+  std::string (*fallback)() = nullptr;
 };
 
 // One name of a setting that lists some of a fixed set of names, shown as its own on/off row.
@@ -94,6 +97,9 @@ struct Button {
   // False when the settings file could not be changed.
   bool (*press)();
 };
+
+// Opens a folder in the system's file browser. Set by features/settings.cc; null in tests.
+inline void (*open_folder)(const std::filesystem::path& folder) = nullptr;
 
 struct Page {
   // Also the page's title; unique among pages.
@@ -137,6 +143,9 @@ bool        ToggleValue(const Row& row);
 double      NumberValue(const Row& row);
 int         ChoiceValue(const Row& row);
 std::string TextValue(const Row& row);
+// The text as the text box starts with it, and as the row shows it: what a blank setting stands for, if anything.
+std::string TypedText(const Row& row);
+std::string ShownText(const Row& row);
 // A shortcut's keys: "CTRL-G | F8", "None", or "Off" while its group of shortcuts is.
 std::string KeysText(const Row& row);
 // Why a shortcut cannot be changed, as its group of shortcuts is off; empty when it can.

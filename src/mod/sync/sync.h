@@ -539,12 +539,33 @@ GameSession Session();
 // upload.cc: one thread per target, until the target leaves the settings.
 void UploadTarget(std::weak_ptr<Delivery> target, std::string name);
 
+// battle_export.cc: battle logs saved as files, for [local_export] battlelogs.
+// An unclaimed chest in the player's inventory.
+struct InventoryChest {
+  // The id a journal names it with.
+  int64_t ref_id;
+  // Its InventoryItem message, serialized.
+  std::string message;
+};
+// Takes the player's id from an own profile; until then nothing is saved. Processing thread.
+void SetExportAccount(const Input& input);
+// Those of `ids` whose journal is to be downloaded for a file. Any thread.
+std::vector<uint64_t> BattlesToSave(const std::vector<uint64_t>& ids, uint64_t generation);
+// Saves the journal in a protobuf /journals/get reply. Battle-log thread.
+void SaveBattle(uint64_t id, uint64_t generation, std::string_view reply);
+// Stops asking for a battle the game server does not hand over.
+void GiveUpSaving(uint64_t id);
+// Keeps the contents of unclaimed chests for the battles that gave them, including one already saved.
+void RememberChests(std::vector<InventoryChest> chests, uint64_t generation);
+
 // battlelogs.cc. Journals are cached per session; each target also remembers across sessions which ones it acknowledged
-// (AckedBattles), so a journal replays only to targets that lack it and is fetched only while one does.
+// (AckedBattles), so a journal replays only to targets that lack it and is fetched only while one does, or while its
+// file is to be saved.
 // RunBattleLogs is the battle-log thread and never returns.
 void RunBattleLogs();
 void QueueNewBattles(const std::vector<uint64_t>& ids, uint64_t generation);
-// Decides again for the last header list of this session, after a target came on or lost its record. Processing thread.
+// Decides again for the last header list of this session, after a target came on or lost its record, or after saving
+// files came on. Processing thread.
 void RequeueLastBattles(const Input& input);
 void CachePlayerNames(const Input& input);
 void CacheAllianceNames(const Input& input);
