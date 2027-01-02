@@ -432,6 +432,10 @@
       "notify_banner_types": {
         "help": "Also send this type of banner as a desktop notification."
       },
+      "notify_incoming_player_attack": {
+        "label": "Incoming player attack",
+        "help": "Send a desktop notification when another player targets one of your ships."
+      },
       "instant_cargo_counter": {
         "label": "Instant cargo counter",
         "help": "Show cargo used and capacity at once instead of counting up."
@@ -594,6 +598,10 @@
       }
     },
     "audio": {
+      "alert_incoming_player_attack": {
+        "label": "Incoming player attack sound",
+        "help": "Play a sound when another player targets one of your ships."
+      },
       "alert_victory": {
         "label": "Victory sound",
         "help": "The sound played for a victory banner."
@@ -1288,6 +1296,7 @@
       "member": "An alliance member",
       "target": "Armada target",
       "armada": "{{player}} started an Armada!",
+      "incoming_player_attack": "Another player is targeting your ship.",
       "no_details": "(no details available)"
     }
   }
