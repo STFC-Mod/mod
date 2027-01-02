@@ -54,6 +54,25 @@ constexpr std::vector<std::string> StrSplit(std::string_view input, char delimit
   return result;
 }
 
+// Standard base64 with padding, as protobuf JSON writes bytes.
+constexpr std::string Base64(std::string_view bytes)
+{
+  constexpr std::string_view kDigits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string                text;
+  text.reserve((bytes.size() + 2) / 3 * 4);
+  for (size_t i = 0; i < bytes.size(); i += 3) {
+    const size_t   left  = bytes.size() - i;
+    const uint32_t group = static_cast<uint32_t>(static_cast<uint8_t>(bytes[i])) << 16
+                           | (left > 1 ? static_cast<uint32_t>(static_cast<uint8_t>(bytes[i + 1])) << 8 : 0)
+                           | (left > 2 ? static_cast<uint32_t>(static_cast<uint8_t>(bytes[i + 2])) : 0);
+    text += kDigits[group >> 18];
+    text += kDigits[group >> 12 & 63];
+    text += left > 1 ? kDigits[group >> 6 & 63] : '=';
+    text += left > 2 ? kDigits[group & 63] : '=';
+  }
+  return text;
+}
+
 // Seconds since the Unix epoch for a "YYYY-MM-DDTHH:MM:SS" server timestamp, which is UTC. A fraction or
 // zone suffix after the seconds is ignored.
 inline std::optional<int64_t> ParseUtcTimestamp(std::string_view timestamp)

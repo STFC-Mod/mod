@@ -27,8 +27,10 @@
 #include <unity/ui.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <future>
 #include <map>
@@ -925,7 +927,7 @@ void OpenModText(DropdownDrawerOptionWidget* widget, const Row& row, const mod_s
 {
   TextEntry entry;
   entry.title  = row.DisplayLabel();
-  entry.value  = mod_settings::TextValue(row);
+  entry.value  = mod_settings::TypedText(row);
   entry.help   = Translate(row.help);
   entry.refuse = text.refuse;
   entry.save   = [&row](const std::string& typed) { return mod_settings::SetText(row, typed); };
@@ -971,11 +973,15 @@ std::string ChoiceValueText(DropdownDrawerOptionContext* option)
 {
   if (const auto* row = ModDrawerRowOf(option)) {
     if (const auto* typed = std::get_if<mod_settings::Text>(&row->control)) {
-      auto text = mod_settings::TextValue(*row);
-      if (text.empty())
-        return std::string(Translate(typed->blank));
-      // The row has no room for a whole path.
-      return typed->image ? text.substr(text.find_last_of("/\\") + 1) : text;
+      auto text = mod_settings::ShownText(*row);
+      // The row has no room for a whole path: an image shows its name, and a folder the end of its path.
+      if (typed->image)
+        return text.substr(text.find_last_of("/\\") + 1);
+      constexpr size_t kRoom = 40;
+      if (typed->fallback && text.size() > kRoom)
+        if (const auto end = text.find_first_of("/\\", text.size() - kRoom); end != std::string::npos)
+          return "..." + text.substr(end);
+      return text;
     }
     if (std::holds_alternative<mod_settings::Keys>(row->control))
       return mod_settings::KeysText(*row);
@@ -1931,8 +1937,29 @@ void ModSettingsFrame()
 bool ShortcutsManager_get_CanUseShortcuts_Hook(auto original)
 { return original() && !unity::Key::IsInputHeld(); }
 
+void OpenModFolder(const std::filesystem::path& folder)
+{
+  const auto path = folder.u8string();
+#if _WIN32
+  unity::Application::OpenURL({reinterpret_cast<const char*>(path.data()), path.size()});
+#else
+  // The system only takes a URL, with everything but plain characters escaped.
+  std::string url = "file://";
+  for (const auto c : path) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (std::isalnum(byte) || byte == '/' || byte == '-' || byte == '_' || byte == '.')
+      url += static_cast<char>(byte);
+    else
+      url += std::format("%{:02X}", byte);
+  }
+  unity::Application::OpenURL(url);
+#endif
+}
+
 bool InstallModSettings()
 {
+  mod_settings::open_folder = OpenModFolder;
+
   using Director       = SettingsSectionDirector;
   const auto bool_get  = Director::Donor(IL2CPP_TYPE_BOOLEAN, {});
   const auto bool_set  = Director::Donor(IL2CPP_TYPE_VOID, {IL2CPP_TYPE_BOOLEAN});

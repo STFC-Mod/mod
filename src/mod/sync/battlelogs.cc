@@ -1,5 +1,6 @@
 // Battle logs: the game only sends battle headers, so each new battle's journal is fetched from the game server
-// with the participants' player and alliance names resolved, then uploaded.
+// with the participants' player and alliance names resolved, then uploaded. It is also saved as a file when
+// [local_export] battlelogs asks for that (battle_export.cc).
 
 #include "sync/journal.h"
 #include "sync/sync.h"
@@ -184,6 +185,10 @@ namespace
     return response.text;
   }
 
+  // Whether a target still lacks the battle and this session has not published it yet.
+  bool WantedByTargets(uint64_t id, uint64_t generation)
+  { return Config::Sync::Get()->options.battlelogs && !HasBattle(id, generation) && !BattleAckedEverywhere(id); }
+
   // The players in a battle. Fleet battles list them in deployed_fleets, an object keyed by fleet id (fleet data
   // with ref_ids is an NPC's); cracked stations have no fleet, so a base raid's defender only shows up in the
   // journal's own ids.
@@ -303,14 +308,23 @@ namespace
     return names;
   }
 
-  // Fetches one journal and publishes it with its names. False when the game server did not hand it over.
+  // Fetches one journal for whoever still needs it: saves it as a file, and publishes it with its names for the
+  // targets. False when the game server did not hand it over.
   bool FetchBattle(const Battle& battle)
   {
     const auto& session = battle.session;
+    const bool  save    = !BattlesToSave({battle.id}, session.generation).empty();
+    const bool  publish = WantedByTargets(battle.id, session.generation);
+    if (!save && !publish)
+      return true;
     logging::Trace("download", "battle log", "fetching the journal of battle {}", battle.id);
     const auto text = RequestGameData(session, "/journals/get", json{{"journal_id", battle.id}}.dump());
     if (text.empty())
       return false;
+    if (save)
+      SaveBattle(battle.id, session.generation, text);
+    if (!publish)
+      return true;
     json reply;
     if (IsJsonBody(text)) {
       reply = json::parse(text, nullptr, false);
@@ -342,7 +356,7 @@ void RunBattleLogs()
   for (;;) {
     auto battle = battles.Pop();
     // A battle from an older session, or one queued before battle logs were switched off, is only forgotten.
-    if (battle.session.generation == SessionGeneration() && Config::Sync::Get()->options.battlelogs) {
+    if (battle.session.generation == SessionGeneration() && Config::Sync::Get()->FetchesJournals()) {
       // A retried journal goes to the back of the queue, so everything queued before it has been fetched; only
       // what arrived later waits for it.
       if (const auto now = Clock::now(); battle.retry_at > now)
@@ -357,6 +371,7 @@ void RunBattleLogs()
         if (++battle.attempts >= kJournalAttempts) {
           logging::Error("download", "battle log", "giving up on battle {} after {} attempts", battle.id,
                          kJournalAttempts);
+          GiveUpSaving(battle.id);
         } else if (battle.session.generation == SessionGeneration()) {
           battle.retry_at =
               Clock::now() + std::chrono::seconds(std::min(1 << (battle.attempts - 1), kJournalMaxBackoff));
@@ -378,13 +393,15 @@ void QueueNewBattles(const std::vector<uint64_t>& ids, uint64_t generation)
   const auto session = Session();
   if (session.generation != generation)
     return;
-  std::scoped_lock lock(battle_mutex);
+  const auto                         missing = BattlesToSave(ids, generation);
+  const std::unordered_set<uint64_t> to_save(missing.begin(), missing.end());
+  std::scoped_lock                   lock(battle_mutex);
   // Kept, merged with what other reports said, so a target that comes on later has the ids it lacks fetched.
   MergeHeaderList(last_headers, generation, ids);
   // Older sessions' entries can never match again; the run loop drops their battles without fetching.
   std::erase_if(pending, [&](const auto& entry) { return entry.first != generation; });
   for (auto id : ids | std::views::reverse) {
-    if (HasBattle(id, generation) || BattleAckedEverywhere(id) || !pending.emplace(generation, id).second)
+    if ((!to_save.contains(id) && !WantedByTargets(id, generation)) || !pending.emplace(generation, id).second)
       continue;
     if (auto dropped = battles.Push({id, session}))
       pending.erase({dropped->session.generation, dropped->id});

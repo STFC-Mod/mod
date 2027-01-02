@@ -144,6 +144,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/sync/battle_files.cc",
                 "src/mod/translations.cc",
             },
             .flags = mod_flags,
@@ -173,6 +174,7 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
                 "src/mod/features/notification_audio.cc",
                 "src/mod/settings/catalog.cc",
                 "src/mod/settings/shortcut_editing.cc",
+                "src/mod/sync/battle_files.cc",
                 "src/mod/translations.cc",
             },
             .flags = mod_flags,
@@ -194,7 +196,15 @@ pub fn add(build_ctx: *const Ctx, libs: Libs) void {
         inline for (.{ libs.proto, libs.proto_runtime, libs.spdlog, libs.toml, deps.nlohmannJson(ctx) }) |lib|
             lib.linkInto(module);
         module.addCSourceFiles(.{
-            .files = &.{ "tests/sync_logic.cc", "src/mod/sync/journal.cc", "src/mod/sync/records.cc", "src/mod/sync/state.cc" },
+            .files = &.{
+                "tests/sync_logic.cc",
+                "src/mod/sync/battle_export.cc",
+                "src/mod/sync/battle_files.cc",
+                "src/mod/sync/journal.cc",
+                "src/mod/sync/proto_json.cc",
+                "src/mod/sync/records.cc",
+                "src/mod/sync/state.cc",
+            },
             .flags = mod_flags,
         });
         addFixture(ctx, build_tests, test_sync, "sync-logic-tests", module);

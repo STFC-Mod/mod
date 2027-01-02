@@ -376,6 +376,10 @@ int main()
     // Every row of the in-game pages can be changed and put back.
     write_bytes("[control]\nsave_settings = true\nenable_experimental = true\n");
     Check(Config::Reload(), "the settings are read again");
+    const auto* folder = mod_settings::FindRow("mod.local_export.folder");
+    Check(folder && mod_settings::SetText(*folder, mod_settings::TypedText(*folder))
+              && Config::Get().local_export.folder.empty() && mod_settings::IsDefault(*folder),
+          "applying the default export folder leaves the setting blank");
     for (const auto& row : mod_settings::Rows()) {
       if (row.section.empty() || row.key == "save_settings")
         continue;
@@ -388,7 +392,8 @@ int main()
         changed = mod_settings::SetChoice(row, mod_settings::ChoiceValue(row) == 0 ? 1 : 0);
       else if (const auto* text = std::get_if<mod_settings::Text>(&row.control))
         // An image must exist, so its row can only be cleared here.
-        changed = text->image || mod_settings::SetText(row, "Botany Bay");
+        changed = text->image
+                  || mod_settings::SetText(row, row.section == "local_export" ? directory.string() : "Botany Bay");
       else if (const auto* keys = std::get_if<mod_settings::Keys>(&row.control))
         changed = mod_settings::SetKeys(row, Shortcut::ParseChords("CTRL-SHIFT-KEY9 | \""))
                   && Shortcut::Describe(keys->action) == "CTRL-SHIFT-KEY9 | \"" && mod_settings::SetKeys(row, {})

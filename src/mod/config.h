@@ -476,6 +476,17 @@ public:
     std::vector<int> notify_banner_types;
   } ui;
 
+  // Battle logs saved as files on this computer. They are downloaded like those for a sync target, but need none.
+  struct LocalExport {
+    bool battlelogs = false;
+    // The newest saved battle logs kept; older ones are deleted as new ones are saved. Zero keeps all of them.
+    int battle_limit = 5000;
+    // The parent of every exported file's subfolder. Blank for `exports` beside the settings file.
+    std::string folder;
+
+    bool operator==(const LocalExport&) const = default;
+  } local_export;
+
   struct Sync {
     // Workers keep this snapshot alive while reading; reloads publish a separate immutable copy.
     [[nodiscard]] static std::shared_ptr<const Sync> Get();
@@ -488,6 +499,12 @@ public:
     // regardless, so a target switched on later gets them at once.
     SyncConfig                              options;
     std::map<std::string, SyncTargetConfig> targets;
+    // A copy for the workers, which write the files.
+    LocalExport local_export;
+
+    // Whether anything needs battle journals, which the mod downloads itself.
+    bool FetchesJournals() const
+    { return options.battlelogs || local_export.battlelogs; }
   };
 
   // [config], named Game because Config is taken: overrides for the game's own server settings.
