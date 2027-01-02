@@ -28,14 +28,16 @@ runs:
         restore-keys: |
           zig-build-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-
 
-    # Every run adds to the build cache, so start over once it passes 2 GiB.
-    - name: Limit build cache size
+    # Every run adds to the build cache, so start over once it passes 2 GiB. On macOS, Zig fails
+    # with FileNotFound when a restored cache has no tmp folder, which the cache above leaves out.
+    - name: Prepare build cache
       shell: bash
       run: |
         if [[ -d .zig-cache && $(du -sk .zig-cache | cut -f1) -gt 2097152 ]]; then
           echo "The build cache is over 2 GiB; starting a new one"
           rm -rf .zig-cache
         fi
+        mkdir -p .zig-cache/tmp
 
     # The downloads have their own cache, which changes only with build.zig.zon. It is saved before the
     # build, so a failed build or a build cache that starts over does not cost another download.
