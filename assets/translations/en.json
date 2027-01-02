@@ -12,6 +12,7 @@
     "search_filters": "Search & Filters",
     "chat": "Chat",
     "notifications": "Notifications",
+    "desktop_notification_privacy": "Desktop notification privacy",
     "hidden_banners": "Hidden Banners",
     "mac_notifications": "Mac Notifications",
     "hud_buttons": "HUD Buttons",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Disable Veil chat",
         "help": "Remove Veil chat."
+      },
+      "notify_private_message": {
+        "label": "Private message",
+        "help": "Show a desktop notification for a new private message from an unmuted player."
+      },
+      "private_message_hide_sender": {
+        "label": "Hide Sender",
+        "help": "Hide the sender's name in private message notifications."
+      },
+      "private_message_hide_message": {
+        "label": "Hide Message",
+        "help": "Hide the message text in private message notifications."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Allow PM previews in Streamer Mode",
+        "help": "Use your private message preview settings even while Streamer Mode is on. Details may be visible in desktop captures, on the lock screen, or in notification history."
       },
       "hud_q_trials": {
         "label": "Q's Trials",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "An alliance member",
       "target": "Armada target",
+      "private_message": "You received a new private message.",
+      "private_message_from": "Private message from {{sender}}",
       "armada": "{{player}} started an Armada!",
       "no_details": "(no details available)"
     }

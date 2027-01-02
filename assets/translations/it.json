@@ -12,6 +12,7 @@
     "search_filters": "Ricerca e filtri",
     "chat": "Chat",
     "notifications": "Notifiche",
+    "desktop_notification_privacy": "Privacy delle notifiche desktop",
     "hidden_banners": "Avvisi nascosti",
     "mac_notifications": "Notifiche Mac",
     "hud_buttons": "Pulsanti dell'HUD",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Disattiva la chat del Velo",
         "help": "Rimuove la chat del Velo."
+      },
+      "notify_private_message": {
+        "label": "Messaggio privato",
+        "help": "Mostra una notifica desktop quando ricevi un messaggio privato da un giocatore che non hai silenziato."
+      },
+      "private_message_hide_sender": {
+        "label": "Nascondi mittente",
+        "help": "Nasconde il nome del mittente nelle notifiche dei messaggi privati."
+      },
+      "private_message_hide_message": {
+        "label": "Nascondi messaggio",
+        "help": "Nasconde il testo nelle notifiche dei messaggi privati."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Consenti anteprime dei MP in modalità streamer",
+        "help": "Usa le tue impostazioni di anteprima dei messaggi privati anche in modalità streamer. I dettagli possono apparire nelle acquisizioni del desktop, nella schermata di blocco o nella cronologia delle notifiche."
       },
       "hud_q_trials": {
         "label": "Prove di Q",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "Un membro dell'alleanza",
       "target": "Bersaglio dell'armata",
+      "private_message": "Hai ricevuto un nuovo messaggio privato.",
+      "private_message_from": "Messaggio privato da {{sender}}",
       "armada": "{{player}} ha avviato un'armata!",
       "no_details": "(nessun dettaglio disponibile)"
     }

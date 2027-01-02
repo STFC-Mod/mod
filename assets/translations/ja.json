@@ -12,6 +12,7 @@
     "search_filters": "検索とフィルター",
     "chat": "チャット",
     "notifications": "通知",
+    "desktop_notification_privacy": "デスクトップ通知のプライバシー",
     "hidden_banners": "非表示のバナー",
     "mac_notifications": "Macの通知",
     "hud_buttons": "HUDボタン",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "ヴェールチャットを無効化",
         "help": "ヴェールチャットを取り除きます。"
+      },
+      "notify_private_message": {
+        "label": "プライベートメッセージ",
+        "help": "ミュートしていないプレイヤーから新しいプライベートメッセージが届くとデスクトップに通知します。"
+      },
+      "private_message_hide_sender": {
+        "label": "送信者を隠す",
+        "help": "プライベートメッセージの通知で送信者の名前を隠します。"
+      },
+      "private_message_hide_message": {
+        "label": "メッセージを隠す",
+        "help": "プライベートメッセージの通知で本文を隠します。"
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "配信者モードでもPMのプレビューを許可",
+        "help": "配信者モードでも通常のプライベートメッセージのプレビュー設定を使います。デスクトップのキャプチャ、ロック画面、通知履歴に詳細が表示されることがあります。"
       },
       "hud_q_trials": {
         "label": "Qの試練",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "同盟メンバー",
       "target": "アルマダ目標",
+      "private_message": "新しいプライベートメッセージが届きました。",
+      "private_message_from": "{{sender}}さんからのプライベートメッセージ",
       "armada": "{{player}}がアルマダを開始しました！",
       "no_details": "（詳細はありません）"
     }

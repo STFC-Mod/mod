@@ -248,11 +248,6 @@ namespace
   constexpr std::string_view kChat          = "Chat";
   constexpr std::string_view kNotifications = "Notifications";
   constexpr std::string_view kHidden        = "Hidden Banners";
-#if _WIN32
-  constexpr std::string_view kNotify = "Windows Notifications";
-#elif __APPLE__
-  constexpr std::string_view kNotify = "Mac Notifications";
-#endif
   constexpr std::string_view kHud      = "HUD Buttons";
   constexpr std::string_view kLabels   = "Fleet Labels";
   constexpr std::string_view kLoading  = "Loading Screens";
@@ -583,6 +578,17 @@ namespace
                kSoundValues, "The sound played for an Armada victory."),
         CHOICE(kNotifications, audio, alert_armada_battle_lost, "Armada defeat sound", kLive, kSoundLabels,
                kSoundValues, "The sound played for an Armada defeat."),
+#if _WIN32 || __APPLE__
+        TOGGLE(kNotify, ui, notify_private_message, "Private message", kLive,
+               "Show a desktop notification for a new private message from an unmuted player."),
+        TOGGLE(kNotify, ui, private_message_hide_sender, "Hide Sender", kLive,
+               "Hide the sender's name in private message notifications."),
+        TOGGLE(kNotify, ui, private_message_hide_message, "Hide Message", kLive,
+               "Hide the message text in private message notifications."),
+        TOGGLE(kNotify, ui, streamer_allow_private_message_previews, "Allow PM previews in Streamer Mode", kLive,
+               "Use your private message preview settings even while Streamer Mode is on. Details may be visible in "
+               "desktop captures, on the lock screen, or in notification history."),
+#endif
         CHOICE(kNotifications, audio, alert_private_message, "Private message sound", kLive, kSoundLabels, kSoundValues,
                "The sound played for a new private message from a player you have not muted."),
 

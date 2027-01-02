@@ -12,6 +12,7 @@
     "search_filters": "Búsqueda y filtros",
     "chat": "Chat",
     "notifications": "Notificaciones",
+    "desktop_notification_privacy": "Privacidad de las notificaciones de escritorio",
     "hidden_banners": "Avisos ocultos",
     "mac_notifications": "Notificaciones de Mac",
     "hud_buttons": "Botones del HUD",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Desactivar el chat del Velo",
         "help": "Quita el chat del Velo."
+      },
+      "notify_private_message": {
+        "label": "Mensaje privado",
+        "help": "Muestra una notificación de escritorio cuando recibes un mensaje privado de un jugador que no has silenciado."
+      },
+      "private_message_hide_sender": {
+        "label": "Ocultar remitente",
+        "help": "Oculta el nombre del remitente en las notificaciones de mensajes privados."
+      },
+      "private_message_hide_message": {
+        "label": "Ocultar mensaje",
+        "help": "Oculta el texto en las notificaciones de mensajes privados."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Permitir vistas previas de MP en modo streamer",
+        "help": "Usa tus ajustes de vista previa de mensajes privados incluso en modo streamer. Los detalles pueden aparecer en capturas del escritorio, en la pantalla de bloqueo o en el historial de notificaciones."
       },
       "hud_q_trials": {
         "label": "Pruebas de Q",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "Un miembro de la alianza",
       "target": "Objetivo de armada",
+      "private_message": "Has recibido un nuevo mensaje privado.",
+      "private_message_from": "Mensaje privado de {{sender}}",
       "armada": "¡{{player}} ha iniciado una armada!",
       "no_details": "(sin detalles disponibles)"
     }

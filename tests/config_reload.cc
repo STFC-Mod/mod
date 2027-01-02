@@ -2,6 +2,7 @@
 #include "config.h"
 #include "config_save.h"
 #include "features/desktop_notifications_mac.h"
+#include "features/private_message_audio.h"
 #include "file.h"
 #include "settings/catalog.h"
 #include "settings/shortcut_editing.h"
@@ -26,7 +27,8 @@ namespace
 const auto directory = std::filesystem::temp_directory_path()
                        / ("stfc-config-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 const std::string config_name = "settings.toml", vars_name = "runtime.vars";
-bool              fail_vars = false;
+bool              fail_vars      = false;
+bool              force_streamer = false;
 
 void Check(bool ok, const char* message)
 {
@@ -59,7 +61,7 @@ void                  MigrateLegacyFiles() {}
 std::filesystem::path FromUtf8(std::string_view text)
 { return std::filesystem::path(text); }
 bool Streamer()
-{ return false; }
+{ return force_streamer; }
 } // namespace File
 
 namespace unity::Key
@@ -83,6 +85,8 @@ int main()
     Check(Config::Get().patches.uiscalehooks, "generated settings activate default hooks");
     auto       generated = toml::parse_file((directory / config_name).string());
     const auto vars      = toml::parse_file((directory / vars_name).string());
+    Check(generated["ui"]["streamer_allow_private_message_previews"].value<bool>() == false,
+          "generated settings keep streamer previews off");
     Check(!generated["shortcuts"]["cycle_mining_preview"] && !vars["shortcuts"]["cycle_mining_preview"],
           "first-run settings leave the experimental mining shortcut out");
     generated["control"].as_table()->insert_or_assign("enable_experimental", true);
@@ -299,6 +303,60 @@ int main()
     Check(mod_settings::SetToggle(*banner, false) && fallback != mac_banners::generation.load(),
           "a session edit still retires old banners when a reload fails");
     fail_vars = false;
+
+#endif
+#if _WIN32 || __APPLE__
+    private_message_audio::Inbox inbox;
+    const auto*                  allow_pm    = mod_settings::FindRow("mod.ui.streamer_allow_private_message_previews");
+    const auto*                  hide_sender = mod_settings::FindRow("mod.ui.private_message_hide_sender");
+    const auto*                  pm          = mod_settings::FindRow("mod.ui.notify_private_message");
+    Check(allow_pm && hide_sender && pm, "desktop privacy controls are available");
+    force_streamer = true;
+    Write(
+        "[control]\nsave_settings = true\n[ui]\nnotify_private_message = true\nprivate_message_hide_sender = false\n");
+    Check(Config::Reload() && Config::Get().ui.streamer_mode && !inbox.Capture().preview.sender,
+          "-streamer keeps old configurations private by default");
+    Check(mod_settings::SetToggle(*allow_pm, true) && inbox.Capture().preview.sender && !inbox.Capture().preview.text,
+          "opting in under -streamer immediately allows only the configured sender");
+    const auto saved_pm = toml::parse_file(path.string());
+    Check(saved_pm["ui"]["streamer_allow_private_message_previews"].value<bool>() == true
+              && saved_pm["ui"]["private_message_hide_sender"].value<bool>() == false
+              && !saved_pm["ui"]["private_message_hide_message"] && !saved_pm["ui"]["streamer_mode"],
+          "the exception saves without rewriting preview or streamer settings");
+#if __APPLE__
+    const auto banners = mac_banners::generation.load();
+    const auto preview = mac_banners::private_messages.load();
+    Check(SetTimer(false) && mac_banners::private_messages.load() == preview, "unrelated edits keep pending previews");
+#endif
+    Check(mod_settings::SetToggle(*hide_sender, true) && !inbox.Capture().preview.sender,
+          "hiding a field under -streamer takes effect before the next frame");
+#if __APPLE__
+    Check(mac_banners::private_messages.load() != preview, "hiding a field retires pending detailed previews");
+    const auto generic = mac_banners::private_messages.load();
+#endif
+    Check(mod_settings::SetToggle(*pm, false) && !Config::Get().ui.notify_private_message,
+          "the streamer exception cannot force notifications on");
+#if __APPLE__
+    Check(mac_banners::private_messages.load() != generic, "disabling notifications retires pending generic alerts");
+#endif
+    Check(mod_settings::SetToggle(*hide_sender, false) && mod_settings::SetToggle(*pm, true)
+              && inbox.Capture().preview.sender,
+          "restore sender previews");
+#if __APPLE__
+    const auto pending_pm = mac_banners::private_messages.load();
+#endif
+    fail_vars = true;
+    Check(mod_settings::SetToggle(*allow_pm, false) && !inbox.Capture().preview.sender
+              && Config::Get().ui.streamer_mode,
+          "the live fallback tightens privacy even when reloading the file fails");
+    fail_vars = false;
+#if __APPLE__
+    Check(mac_banners::private_messages.load() != pending_pm && mac_banners::generation.load() == banners,
+          "a failed reload retires unsafe private previews without cancelling other banners");
+#endif
+    force_streamer = false;
+    Check(Config::Reload() && !Config::Get().ui.streamer_mode && inbox.Capture().preview.sender,
+          "leaving streamer mode restores the original preview preferences");
 #endif
 
     // Numbers and named choices save as TOML literals and apply through the reader, like the switches.

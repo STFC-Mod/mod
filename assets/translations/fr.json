@@ -12,6 +12,7 @@
     "search_filters": "Recherche et filtres",
     "chat": "Discussion",
     "notifications": "Notifications",
+    "desktop_notification_privacy": "Confidentialité des notifications du bureau",
     "hidden_banners": "Bannières masquées",
     "mac_notifications": "Notifications Mac",
     "hud_buttons": "Boutons de l'ATH",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "Désactiver la discussion du Voile",
         "help": "Retire la discussion du Voile."
+      },
+      "notify_private_message": {
+        "label": "Message privé",
+        "help": "Affiche une notification sur le bureau à la réception d’un message privé d’un joueur que vous n’avez pas masqué."
+      },
+      "private_message_hide_sender": {
+        "label": "Masquer l’expéditeur",
+        "help": "Masque le nom de l’expéditeur dans les notifications de messages privés."
+      },
+      "private_message_hide_message": {
+        "label": "Masquer le message",
+        "help": "Masque le texte dans les notifications de messages privés."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "Autoriser les aperçus de MP en mode streamer",
+        "help": "Utilise vos réglages d’aperçu des messages privés même en mode streamer. Les détails peuvent apparaître dans les captures du bureau, sur l’écran verrouillé ou dans l’historique des notifications."
       },
       "hud_q_trials": {
         "label": "Procès de Q",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "Un membre de l'alliance",
       "target": "Cible d'armada",
+      "private_message": "Vous avez reçu un nouveau message privé.",
+      "private_message_from": "Message privé de {{sender}}",
       "armada": "{{player}} a lancé une armada !",
       "no_details": "(aucun détail disponible)"
     }

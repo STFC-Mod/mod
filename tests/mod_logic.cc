@@ -399,10 +399,30 @@ void PrivateMessageAudio()
   toml::table effective;
   const auto  defaults = Config::Parse(toml::table{}, effective, false);
   Check(defaults->audio.alert_private_message == NotificationSound::kNone, "private message sound is opt-in");
+  Check(!defaults->ui.notify_private_message && defaults->ui.private_message_hide_sender
+            && defaults->ui.private_message_hide_message && !defaults->ui.streamer_allow_private_message_previews,
+        "desktop alerts are opt-in and private by default");
+  const auto desktop = Config::Parse(toml::parse("[ui]\nnotify_private_message = true"), effective, false);
+  Check(desktop->ui.notify_private_message && desktop->audio.alert_private_message == NotificationSound::kNone,
+        "private message desktop notifications work without a sound");
   const auto configured = Config::Parse(toml::parse("[audio]\nalert_private_message = 'PiNg'"), effective, false);
   Check(configured->audio.alert_private_message == NotificationSound::kPing
             && Value(effective, "audio", "alert_private_message") == "ping",
         "private message sound uses the same cue choices as existing alerts");
+  Check(!configured->ui.notify_private_message, "choosing a private message sound leaves desktop notifications off");
+  const auto both = Config::Parse(
+      toml::parse("[ui]\nnotify_private_message = true\n[audio]\nalert_private_message = 'ping'"), effective, false);
+  Check(both->ui.notify_private_message && both->audio.alert_private_message == NotificationSound::kPing,
+        "private message sound and desktop notifications can both be enabled");
+
+  const auto preview = Config::Parse(
+      toml::parse("[ui]\nprivate_message_hide_sender=false\nprivate_message_hide_message=true"), effective, false);
+  Check(!preview->ui.private_message_hide_sender && preview->ui.private_message_hide_message
+            && !preview->ui.notify_private_message,
+        "changing sender visibility leaves message privacy and alert preferences unchanged");
+  const auto text_only = Config::Parse(toml::parse("[ui]\nprivate_message_hide_message=false"), effective, false);
+  Check(text_only->ui.private_message_hide_sender && !text_only->ui.private_message_hide_message,
+        "showing the message leaves its sender hidden");
 
   private_message_audio::Gate gate;
   Check(gate.Observe({"incoming", "friend", "local"}, "local", true), "a new incoming private message can play");
@@ -419,21 +439,86 @@ void PrivateMessageAudio()
         "unobserved message or account identities stay silent");
 
   private_message_audio::Inbox inbox;
-  const auto                   before_reload = inbox.Epoch();
+  const auto                   before_reload = inbox.Capture().epoch;
   inbox.Push(before_reload, {"queued", "friend", "local"});
   inbox.Reset();
   inbox.Push(before_reload, {"in-flight", "friend", "local"});
   Check(inbox.Take().empty(), "reload drops pending messages and old callbacks");
-  inbox.Push(inbox.Epoch(), {"incoming", "friend", "local"});
+  inbox.Push(inbox.Capture().epoch, {"incoming", "friend", "local"});
   const auto resumed = inbox.Take();
   Check(resumed.size() == 1 && !gate.Observe(resumed.front(), "local", true), "a duplicate stays silent after reload");
   Check(inbox.Take().empty(), "the frame consumes each handoff once");
-  inbox.Push(inbox.Epoch(), {"new-after-reload", "local", "local"});
+  inbox.Push(inbox.Capture().epoch, {"new-after-reload", "local", "local"});
   const auto previous_account = inbox.Take();
   Check(previous_account.size() == 1 && !gate.Observe(previous_account.front(), "other-account", true),
         "a callback from the old account cannot sound for the new account after reload");
   Check(gate.Observe({"incoming", "friend", "other-account"}, "other-account", true),
         "a different account uses a fresh ID cache");
+}
+
+void PrivateMessagePreviews()
+{
+  using namespace private_message_audio;
+  Check(PlainText("Hit <b>ships</b> < 20,<br>avoid ships > 30") == "Hit ships < 20, avoid ships > 30"
+            && PlainText("<Alex> 1<2 and 3>2") == "<Alex> 1<2 and 3>2",
+        "remove chat markup without swallowing comparisons or bracketed names");
+  const Message message{"msg", "sender-id", "local-id"};
+  Config::Ui    ui;
+  for (bool desktop : {false, true})
+    for (bool streaming : {false, true})
+      for (bool allow : {false, true})
+        for (bool hide_sender : {false, true})
+          for (bool hide_text : {false, true}) {
+            ui.notify_private_message                  = desktop;
+            ui.streamer_mode                           = streaming;
+            ui.streamer_allow_private_message_previews = allow;
+            ui.private_message_hide_sender             = hide_sender;
+            ui.private_message_hide_message            = hide_text;
+            const auto fields                          = VisibleFields(ui, false);
+            const bool name                            = desktop && (!streaming || allow) && !hide_sender;
+            const bool body                            = desktop && (!streaming || allow) && !hide_text;
+            Check(fields.sender == name && fields.text == body, "streaming opt-in respects both preview choices");
+            ui.streamer_mode  = false;
+            const auto forced = VisibleFields(ui, streaming);
+            Check(forced.sender == name && forced.text == body, "-streamer uses the same preview choices");
+            for (const auto captured : {Preview{}, Preview{true, false}, Preview{false, true}, Preview{true, true}}) {
+              int names = 0, texts = 0, emitted = 0;
+              Notify(
+                  message, captured, fields,
+                  [&] {
+                    ++names;
+                    return " <b>Alex</b> ";
+                  },
+                  [&] {
+                    ++texts;
+                    return "<color=red>Hello</color>\r\nthere!";
+                  },
+                  [&](std::string_view title, std::string_view text) {
+                    ++emitted;
+                    Check(
+                        title == (captured.sender && name ? "Private message from Alex" : "Private message")
+                            && text == (captured.text && body ? "Hello there!" : "You received a new private message."),
+                        "only allowed details reach the desktop as plain text");
+                  });
+              Check(emitted == 1 && names == (captured.sender && name) && texts == (captured.text && body),
+                    "a hidden detail must never be read, including after a privacy change");
+            }
+          }
+  Notify(
+      message, {true, true}, {true, true}, [&] { return message.sender; }, [] { return "<b></b>"; },
+      [](std::string_view title, std::string_view body) {
+        Check(title == "Private message" && body == "You received a new private message.",
+              "empty previews and account IDs fall back to generic text");
+      });
+  Inbox inbox;
+  current_preview.store({true, false});
+  const auto ticket = inbox.Capture();
+  inbox.Reset();
+  Check(ticket.preview.sender && !ticket.preview.text && !inbox.Capture().preview.sender,
+        "the inbox forgets preview permissions on session reset");
+  inbox.Take();
+  Check(inbox.Capture().preview.sender, "the first frame resumes previews for the new session");
+  current_preview.store({});
 }
 
 void DailyFactionSettings()
@@ -1128,6 +1213,16 @@ void Translations()
   Check(translations::Fill("open {{a", {{"a", "1"}}) == "open {{a", "a placeholder left open is text");
   for (const auto& page : Pages())
     listed(page.title, "every page title can be translated");
+#if _WIN32 || __APPLE__
+  listed(kDesktopPrivacy, "the desktop notification shortcut can be translated");
+  const auto* anchor   = FindRow("mod.ui.streamer_keep_chat_closed");
+  const auto* previews = FindRow("mod.ui.streamer_allow_private_message_previews");
+  Check(anchor && anchor->page == "Chat" && previews && previews->page == kNotify && previews->timing == Timing::kLive
+            && !previews->experimental,
+        "Chat links to the desktop notification page with a live preview exception");
+#else
+  Check(!FindRow("mod.ui.streamer_allow_private_message_previews"), "no desktop preview row on other platforms");
+#endif
   for (const auto& row : Rows()) {
     listed(row.label, "every setting's name can be translated");
     listed(row.help, "every setting's help can be translated");
@@ -1182,6 +1277,7 @@ int main()
   ExampleSettings();
   NotificationAudio();
   PrivateMessageAudio();
+  PrivateMessagePreviews();
   DailyFactionSettings();
   UpstreamSettings();
   RenamedSettings();

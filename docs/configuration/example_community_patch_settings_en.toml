@@ -906,8 +906,20 @@ disable_veil_chat = false
 # Hide the alliance broadcast button in side chat. Full-screen chat keeps it.
 hide_broadcast_button = true
 
+# Show a Windows or Mac notification for private messages from unmuted players.
+# Requires patches.chatpatches. Works independently of [audio] alert_private_message.
+notify_private_message = false
+
+# Set either option to false to show that detail on the desktop and in notification history.
+private_message_hide_sender = true
+private_message_hide_message = true
+
 # Show player title rows in chat messages.
 show_player_title = true
+
+# Streamer mode (including -streamer) hides both details unless you allow your usual preview settings.
+# Previews can appear in desktop captures, on the lock screen and in notification history.
+streamer_allow_private_message_previews = false
 
 # In streamer mode, shorten the names of bookmarks shared in chat to their first letter.
 streamer_hide_bookmarks = true

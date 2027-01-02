@@ -12,6 +12,7 @@
     "search_filters": "검색과 필터",
     "chat": "채팅",
     "notifications": "알림",
+    "desktop_notification_privacy": "데스크톱 알림 개인정보 보호",
     "hidden_banners": "숨긴 배너",
     "mac_notifications": "Mac 알림",
     "hud_buttons": "HUD 버튼",
@@ -409,6 +410,22 @@
       "disable_veil_chat": {
         "label": "장막 채팅 끄기",
         "help": "장막 채팅을 제거합니다."
+      },
+      "notify_private_message": {
+        "label": "개인 메시지",
+        "help": "음소거하지 않은 플레이어에게서 새 개인 메시지를 받으면 데스크톱 알림을 표시합니다."
+      },
+      "private_message_hide_sender": {
+        "label": "보낸 사람 숨기기",
+        "help": "개인 메시지 알림에서 보낸 사람의 이름을 숨깁니다."
+      },
+      "private_message_hide_message": {
+        "label": "메시지 숨기기",
+        "help": "개인 메시지 알림에서 메시지 내용을 숨깁니다."
+      },
+      "streamer_allow_private_message_previews": {
+        "label": "스트리머 모드에서 개인 메시지 미리 보기 허용",
+        "help": "스트리머 모드에서도 평소의 개인 메시지 미리 보기 설정을 사용합니다. 데스크톱 캡처, 잠금 화면 또는 알림 기록에 세부 정보가 표시될 수 있습니다."
       },
       "hud_q_trials": {
         "label": "Q의 재판",
@@ -1287,6 +1304,8 @@
     "body": {
       "member": "동맹원",
       "target": "함대 대상",
+      "private_message": "새 개인 메시지를 받았습니다.",
+      "private_message_from": "{{sender}} 님이 보낸 개인 메시지",
       "armada": "{{player}} 님이 함대를 시작했습니다!",
       "no_details": "(상세 정보 없음)"
     }
